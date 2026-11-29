@@ -82,9 +82,11 @@ func overrideOBI(src *Config, dst *obi.Config) {
 }
 
 // OverrideOBIGlobalConfig overrides some OBI globals to adapt it to the Beyla configuration and naming conventions:
+// - applies Beyla defaults for config v2
 // - duplicates any BEYLA_ prefixed environment variables with the OTEL_EBPF_ prefix
 // - overrides some custom global variables related to custom metric naming
 func OverrideOBIGlobalConfig() {
+	overrideOBIV2Defaults()
 	replacingPrefix := regexp.MustCompile("^BEYLA_(OTEL_)?")
 	for _, env := range os.Environ() {
 		newEnv := replacingPrefix.ReplaceAllString(env, "OTEL_EBPF_")

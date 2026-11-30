@@ -1,0 +1,15 @@
+# Lowest priority file. The v2 file and the environment override some of these properties.
+prometheus_export:
+  # Overridden by BEYLA_PROMETHEUS_PORT, and then by the v2 file.
+  port: 1234
+  # Config v2 can't define it, so it must be kept.
+  path: /internal/metrics
+routes:
+  # The v2 file doesn't define it, so it must be kept.
+  patterns:
+    - /basic/:rnd
+  unmatched: path
+discovery:
+  # Replaced by the capture rules of the v2 file.
+  instrument:
+    - open_ports: 8380

@@ -1,0 +1,11 @@
+global:
+  evaluation_interval: 1s
+  scrape_interval: 1s
+scrape_configs:
+  # The port comes from the v2 file, and the path from the v1 file.
+  - job_name: beyla
+    honor_labels: true
+    metrics_path: /internal/metrics
+    static_configs:
+      - targets:
+          - 'beyla:8999'

@@ -1,0 +1,17 @@
+# Highest priority file, layered over beyla-config-v1.yml.
+file_format: "1.0"
+meter_provider:
+  readers:
+    - pull:
+        exporter:
+          prometheus/development:
+            port: 8999
+extensions:
+  obi:
+    version: "2.0"
+    capture:
+      rules:
+        - action: include
+          match:
+            process:
+              open_ports: "8080"

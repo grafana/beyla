@@ -1,6 +1,7 @@
 package beyla
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -224,4 +225,29 @@ extensions:
 func assertLogLevel(t *testing.T, expected obi.LogLevel, actual string) {
 	t.Helper()
 	assert.Equal(t, string(expected), strings.ToUpper(actual))
+}
+
+// Checks the fixtures of TestMultipleConfigFiles in internal/test/integration.
+func TestLoadConfigFiles_IntegrationFixtures(t *testing.T) {
+	// as in docker-compose-multiple-configs.yml
+	t.Setenv("OTEL_EBPF_PROMETHEUS_PORT", "1235")
+
+	var files []ConfigFile
+	for _, name := range []string{"beyla-config-v1.yml", "beyla-config-v2.yml"} {
+		path := "../../internal/test/integration/configs/multiple-configs/" + name
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+		files = append(files, ConfigFile{Path: path, Data: data})
+	}
+
+	cfg, isV2, err := LoadConfigFiles(files)
+	require.NoError(t, err)
+	require.True(t, isV2)
+	require.NoError(t, cfg.Validate())
+
+	assert.Equal(t, 8999, cfg.Prometheus.Port)
+	assert.Equal(t, "/internal/metrics", cfg.Prometheus.Path)
+	assert.Equal(t, []string{"/basic/:rnd"}, cfg.Routes.Patterns)
+	assert.True(t, hasOpenPort(cfg, 8080))
+	assert.False(t, hasOpenPort(cfg, 8380))
 }

@@ -22,6 +22,10 @@ import (
 const (
 	multipleConfigsGoServer     = "http://localhost:8080"
 	multipleConfigsPythonServer = "http://localhost:8380"
+
+	// Beyla names the services after their executables.
+	goServerMetrics     = `service_name="testserver",http_route="/basic/:rnd"`
+	pythonServerMetrics = `service_name="main"`
 )
 
 // TestMultipleConfigFiles starts Beyla with a v1 file from the -config argument and a v2 file
@@ -53,14 +57,14 @@ func TestMultipleConfigFiles(t *testing.T) {
 	// Prometheus scrapes the port of the v2 file and the path of the v1 file, which config v2 can't
 	// define. The route comes from the v1 file, and the selected server from the v2 file.
 	if !t.Run("v2 file overrides v1 file", func(t *testing.T) {
-		waitForRequestMetrics(t, &pq, `server_port="8080",http_route="/basic/:rnd"`)
+		waitForRequestMetrics(t, &pq, goServerMetrics)
 	}) {
 		return
 	}
 
 	// The v1 file selects the Python server, but the capture rules of the v2 file replace it.
 	if !t.Run("v1 discovery is replaced", func(t *testing.T) {
-		assertNoRequestMetrics(t, &pq, `server_port="8380"`)
+		assertNoRequestMetrics(t, &pq, pythonServerMetrics)
 	}) {
 		return
 	}
@@ -79,8 +83,8 @@ func TestMultipleConfigFiles(t *testing.T) {
 		require.NoError(t, os.WriteFile(replacement, v2, 0o644))
 		require.NoError(t, os.Rename(replacement, v2Path))
 
-		waitForRequestMetrics(t, &pq, `server_port="8380"`)
-		waitForRequestMetrics(t, &pq, `server_port="8080",http_route="/basic/:rnd"`)
+		waitForRequestMetrics(t, &pq, pythonServerMetrics)
+		waitForRequestMetrics(t, &pq, goServerMetrics)
 	})
 }
 

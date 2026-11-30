@@ -5,6 +5,11 @@ Default: beyla-only
 Description: Select the instrumentation mode
  Choose beyla-only to run the Alloy Beyla component without SDK injection, or
  choose sdk to opt in selected controlled systemd services to SDK injection.
+ .
+ The mode can't be changed after installation. In sdk mode, Alloy must start
+ before the selected services, and services that are already running only
+ receive SDK injection after you restart them. Install modes and startup
+ order: https://grafana.com/docs/beyla/latest/setup/linux-package/
 
 Template: beyla/fleet-enabled
 Type: boolean
@@ -66,6 +71,9 @@ Description: Controlled systemd service units to instrument
  Enter a comma-separated list of controlled service unit names (for example,
  demo.service). Only these services receive SDK injection. Do not select
  production services.
+ .
+ The package does not restart these services. After setup finishes and Alloy
+ is running, restart each one, for example: sudo systemctl restart demo.service
 
 Template: beyla/open-ports
 Type: string

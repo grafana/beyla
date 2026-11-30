@@ -25,6 +25,8 @@ You can run Grafana Beyla as a process on a Linux host, such as a virtual machin
 Beyla runs with elevated privileges and instruments services that run on the same host, without changes to the services.
 The steps are the same for services written in any language that Beyla supports.
 
+To install Beyla on Ubuntu as part of Grafana Alloy with the experimental DEB package, including optional SDK injection for selected services, refer to [Install Beyla on Linux with the DEB package][linux-package].
+
 ## Before you begin
 
 Before you run Beyla, make sure you have the following:
@@ -219,6 +221,7 @@ The unit runs `/usr/local/bin/beyla` as `root`, reads environment variables from
 [docker]: ../docker/
 [examples]: https://github.com/grafana/beyla/tree/main/examples/quickstart
 [export-data]: ../../configure/export-data/
+[linux-package]: ../linux-package/
 [releases]: https://github.com/grafana/beyla/releases
 [requirements]: ../../requirements-and-security/requirements/
 [security]: ../../requirements-and-security/security/

@@ -9,6 +9,9 @@ Alloy runs as root so it can use eBPF. The package keeps its Alloy config
 separate from Alloy's vendor config and refuses to take over an existing
 customized Alloy installation.
 
+For the user-facing guide to install modes and startup order, refer to
+[Install Beyla on Linux with the DEB package](https://grafana.com/docs/beyla/latest/setup/linux-package/)
+(source: [`docs/sources/setup/linux-package.md`](../../docs/sources/setup/linux-package.md)).
 For package internals and lifecycle ownership, see [the maintainer guide](IMPLEMENTATION.md).
 
 ## Build the local package

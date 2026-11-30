@@ -75,6 +75,7 @@ func DefaultConfig() *Config {
 	}
 	def.Discovery.DefaultExcludeServices = servicesextra.DefaultExcludeServices
 	def.Discovery.DefaultExcludeInstrument = servicesextra.DefaultExcludeInstrument
+	def.Java.Timeout = 45 * time.Second
 	// Resolve DNS metrics through Kubernetes metadata and reverse DNS without
 	// issuing active DNS queries by default.
 	def.NameResolver.Sources = []transform.Source{transform.SourceK8s, transform.SourceRDNS}
@@ -90,6 +91,12 @@ func DefaultConfig() *Config {
 	def.Routes.Unmatch = transform.UnmatchLowCardinality
 
 	return def
+}
+
+// overrideOBIV2Defaults copies Beyla defaults into the global config that OBI's
+// v2 loader and config migration command use before applying user settings.
+func overrideOBIV2Defaults() {
+	obi.DefaultConfig.Java.Timeout = DefaultConfig().Java.Timeout
 }
 
 type Config struct {

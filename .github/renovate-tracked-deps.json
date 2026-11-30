@@ -800,6 +800,12 @@
         "quay.io/prometheus/prometheus"
       ]
     },
+    "internal/test/integration/compose/docker-compose-multiple-configs.yml": {
+      "docker-compose": [
+        "ghcr.io/open-telemetry/obi-testimg",
+        "quay.io/prometheus/prometheus"
+      ]
+    },
     "internal/test/integration/compose/docker-compose-process.yml": {
       "docker-compose": [
         "ghcr.io/open-telemetry/obi-testimg",

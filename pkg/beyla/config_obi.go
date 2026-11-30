@@ -20,7 +20,17 @@ import (
 
 func FromOBI(c *obi.Config) *Config {
 	cfg := &Config{}
-	cfgutil.Convert(c, cfg, map[string]string{
+	overrideFromOBI(cfg, c)
+	return cfg
+}
+
+// overrideFromOBI sets in dst all the settings of c. The Beyla-only settings, which OBI doesn't
+// have, keep their values in dst.
+func overrideFromOBI(dst *Config, c *obi.Config) {
+	// Convert leaves a destination pointer unchanged when the source pointer is nil and their
+	// types differ, so the previous value must not survive.
+	dst.NameResolver = nil
+	cfgutil.Convert(c, dst, map[string]string{
 		// Fields that do not exist in OBI Config are marked for skipping,
 		// to avoid that convert panics,
 		".obi":                             cfgutil.SkipConversion,
@@ -34,8 +44,8 @@ func FromOBI(c *obi.Config) *Config {
 		".Injector":                        cfgutil.SkipConversion,
 		".Attributes.SanitizeSQLQueryText": cfgutil.SkipConversion,
 	})
-	cfg.Attributes.SanitizeSQLQueryText = c.EBPF.SanitizeDBQueryText
-	return cfg
+	dst.Attributes.SanitizeSQLQueryText = c.EBPF.SanitizeDBQueryText
+	dst.invalidateOBICache()
 }
 
 func (c *Config) AsOBI() *obi.Config {

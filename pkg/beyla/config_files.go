@@ -59,8 +59,7 @@ func loadConfigFiles(files []ConfigFile, environment map[string]string) (*Config
 	var v2Docs [][]byte
 	for _, file := range files {
 		// Each config version keeps its own syntax for environment variable substitutions.
-		v2Data := obicfg.ReplaceEnv(file.Data)
-		isV2, err := configbridge.IsV2(v2Data)
+		v2Data, isV2, err := v2ConfigLayer(file.Data)
 		if err != nil {
 			return nil, false, fmt.Errorf("%s: %w", file.Path, err)
 		}
@@ -106,4 +105,16 @@ func loadConfigFiles(files []ConfigFile, environment map[string]string) (*Config
 	}
 	layered.SetV2Runtime(instrumentations.NewInstrumentationSelection(obiCfg.OTELMetrics.Instrumentations), updater)
 	return layered, true, nil
+}
+
+func v2ConfigLayer(data []byte) ([]byte, bool, error) {
+	data = obicfg.ReplaceEnv(data)
+	isV2, err := configbridge.IsV2(data)
+
+	if !isV2 || err != nil {
+		return nil, isV2, err
+	}
+
+	data, err = translateIdentityRules(data, true)
+	return data, true, err
 }

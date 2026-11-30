@@ -24,19 +24,24 @@ func (pf *ProcessFinder) connectSocketWatcher(swi *swarm.Instancer) *msg.Queue[s
 	return snapshots
 }
 
+func localSocketCriteria() []services.Selector {
+	return []services.Selector{&servicesextra.SurveySelector{
+		GlobAttributes: services.GlobAttributes{Path: services.NewGlob("*")},
+		SocketApps:     servicesextra.SocketAppSelector{Enabled: true, NonRoot: true},
+	}}
+}
+
 // connectInstrumentAllLocal feeds socket-eligible applications into OBI's PID selector.
 func (pf *ProcessFinder) connectInstrumentAllLocal(
 	swi *swarm.Instancer,
 	input *msg.Queue[[]obiDiscover.Event[obiDiscover.ProcessAttrs]],
 	snapshots *msg.Queue[surveywatcher.Snapshot],
 	selector *obiDiscover.DynamicSelector,
+	criteria []services.Selector,
+	updates *services.CriteriaUpdates,
 ) {
-	criteria := []services.Selector{&servicesextra.SurveySelector{
-		GlobAttributes: services.GlobAttributes{Path: services.NewGlob("*")},
-		SocketApps:     servicesextra.SocketAppSelector{Enabled: true, NonRoot: true},
-	}}
 	candidates := msg2.QueueFromConfig[[]surveyMatch](pf.cfg.AsOBI(), "localCandidates")
-	swi.Add(criteriaMatcherProvider(pf.cfg, criteria, input, candidates), swarm.WithID("LocalCriteriaMatcher"))
+	swi.Add(criteriaMatcherProvider(pf.cfg, criteria, input, candidates, updates), swarm.WithID("LocalCriteriaMatcher"))
 	eligible := msg2.QueueFromConfig[[]surveyMatch](pf.cfg.AsOBI(), "localEligibleProcesses")
 	swi.Add(surveySocketFilterProvider(pf.cfg.AsOBI(), snapshots, candidates, eligible), swarm.WithID("LocalSocketFilter"))
 	swi.Add(localPIDSelectorProvider(selector, eligible), swarm.WithID("LocalPIDSelector"))

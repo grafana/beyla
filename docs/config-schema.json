@@ -1016,12 +1016,19 @@
         "sampler": {
           "$ref": "#/$defs/SamplerConfig"
         },
+        "service_name": {
+          "$ref": "#/$defs/GlobAttr",
+          "description": "Match the resolved OpenTelemetry service.name before applying rule-specific overrides."
+        },
+        "service_namespace": {
+          "$ref": "#/$defs/GlobAttr",
+          "description": "Match the resolved OpenTelemetry service.namespace before applying rule-specific overrides."
+        },
         "target_pids": {
           "items": {
             "type": "integer"
           },
-          "type": "array",
-          "x-env-var": "BEYLA_TARGET_PID"
+          "type": "array"
         }
       },
       "type": "object"
@@ -1698,11 +1705,11 @@
       "properties": {
         "service_name": {
           "type": "string",
-          "x-env-var": "OTEL_SERVICE_NAME"
+          "x-env-var": "OTEL_EBPF_KUBE_META_SOURCE_LABEL_SERVICE_NAME"
         },
         "service_namespace": {
           "type": "string",
-          "x-env-var": "BEYLA_SERVICE_NAMESPACE"
+          "x-env-var": "OTEL_EBPF_KUBE_META_SOURCE_LABEL_SERVICE_NAMESPACE"
         }
       },
       "type": "object"
@@ -2477,12 +2484,19 @@
         "sampler": {
           "$ref": "#/$defs/SamplerConfig"
         },
+        "service_name": {
+          "$ref": "#/$defs/RegexpAttr",
+          "description": "Match the resolved OpenTelemetry service.name before applying rule-specific overrides."
+        },
+        "service_namespace": {
+          "$ref": "#/$defs/RegexpAttr",
+          "description": "Match the resolved OpenTelemetry service.namespace before applying rule-specific overrides."
+        },
         "target_pids": {
           "items": {
             "type": "integer"
           },
-          "type": "array",
-          "x-env-var": "BEYLA_TARGET_PID"
+          "type": "array"
         }
       },
       "type": "object"
@@ -2974,8 +2988,7 @@
           "items": {
             "type": "integer"
           },
-          "type": "array",
-          "x-env-var": "BEYLA_TARGET_PID"
+          "type": "array"
         }
       },
       "type": "object",

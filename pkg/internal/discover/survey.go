@@ -24,7 +24,7 @@ func SurveyCriteriaMatcherProvider(
 	input *msg.Queue[[]obiDiscover.Event[obiDiscover.ProcessAttrs]],
 	output *msg.Queue[[]obiDiscover.Event[obiDiscover.ProcessMatch]],
 ) swarm.InstanceFunc {
-	return criteriaMatcherProvider(cfg, surveyCriteria(cfg), input, output)
+	return criteriaMatcherProvider(cfg, surveyCriteria(cfg), input, output, nil)
 }
 
 // criteriaMatcherProvider applies selection criteria and Beyla's configured exclusions.
@@ -33,6 +33,7 @@ func criteriaMatcherProvider(
 	criteria []services.Selector,
 	input *msg.Queue[[]obiDiscover.Event[obiDiscover.ProcessAttrs]],
 	output *msg.Queue[[]obiDiscover.Event[obiDiscover.ProcessMatch]],
+	updates *services.CriteriaUpdates,
 ) swarm.InstanceFunc {
 	beylaNamespace, _ := namespaceFetcherFunc(app.PID(osPidFunc()))
 	m := &obiDiscover.Matcher{
@@ -44,6 +45,7 @@ func criteriaMatcherProvider(
 		Output:           output,
 		Namespace:        beylaNamespace,
 		HasHostPidAccess: hasHostPidAccess(),
+		CriteriaUpdates:  updates,
 	}
 	return swarm.DirectInstance(m.Run)
 }

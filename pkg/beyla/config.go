@@ -407,6 +407,9 @@ func (c *Config) validate(context validationContext) error {
 		return err
 	}
 	obiCfg := c.AsOBI()
+	if err := c.validateServiceIdentity(); err != nil {
+		return ConfigError(err.Error())
+	}
 	if err := obiCfg.Discovery.Validate(); err != nil {
 		return ConfigError(err.Error())
 	}

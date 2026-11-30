@@ -8,6 +8,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/appolly/app/request"
 	obiDiscover "go.opentelemetry.io/obi/pkg/appolly/discover"
 	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
+	"go.opentelemetry.io/obi/pkg/appolly/services"
 	"go.opentelemetry.io/obi/pkg/appolly/traces"
 	"go.opentelemetry.io/obi/pkg/ebpf"
 	ebpfcommon "go.opentelemetry.io/obi/pkg/ebpf/common"
@@ -98,11 +99,41 @@ func (pf *ProcessFinder) startMixedPipeline(ctx context.Context) (<-chan obiDisc
 	obiPFStart := make(chan (<-chan obiDiscover.Event[*ebpf.Instrumentable]), 1)
 	pf.connectSurveySubPipeline(ctx, &swi, enrichedProcessEvents, sockets)
 	var opts []obiDiscover.ProcessFinderStartOpt
+
+	var identity *identityCriteria
+	cfg := pf.cfg.AsOBI()
+	rules := ruleSet{include: obiDiscover.FindingCriteria(cfg), exclude: obiDiscover.ExcludingCriteria(cfg)}
 	if pf.cfg.Discovery.InstrumentAllLocal {
 		selector := pf.cfg.LocalPIDSelector()
-		pf.connectInstrumentAllLocal(&swi, enrichedProcessEvents, sockets, selector)
+		rules.include = localSocketCriteria()
+
+		var updates *services.CriteriaUpdates
+		if rules.usesIdentity() {
+			updates = services.NewCriteriaUpdatesWithSampler(rules.include, rules.exclude, nil)
+			identity = newIdentityCriteria(rules, nil, updates)
+		}
+
+		pf.connectInstrumentAllLocal(&swi, enrichedProcessEvents, sockets, selector, rules.include, updates)
 		opts = append(opts, obiDiscover.WithDynamicSelector(selector))
+	} else if rules.usesIdentity() || pf.ctxInfo.CriteriaUpdates != nil {
+		// Config reloads retain the declarative predicates. Only this finder's
+		// matcher receives the PID-qualified snapshots.
+		configUpdates := pf.ctxInfo.CriteriaUpdates
+		if configUpdates != nil {
+			rules.include, rules.exclude = configUpdates.Current()
+		}
+
+		updater := obiDiscover.NewCriteriaUpdater(cfg)
+		identity = newIdentityCriteria(rules, configUpdates, updater.Updates())
+		opts = append(opts, obiDiscover.WithCriteriaUpdater(updater))
 	}
+
+	if identity != nil {
+		if err := pf.connectServiceIdentity(ctx, &swi, identity); err != nil {
+			return nil, err
+		}
+	}
+
 	opts = append(opts, obiDiscover.WithEnrichedProcessEvents(enrichedProcessEvents))
 
 	// runs the OBI's process finder pipeline in a subnode, and listens for the enriched process events

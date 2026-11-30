@@ -49,7 +49,7 @@ Beyla merges YAML maps key by key, and replaces any other value, such as a list,
 
 You can mix Beyla configuration files with [OpenTelemetry eBPF Instrumentation (OBI) configuration v2](https://opentelemetry.io/docs/zero-code/obi/configure/config-v2/) files, with the following restrictions:
 
-- The Beyla files must come before the OBI v2 files.
+- The Beyla V1 configuration files must come before the OBI v2 files.
 - As in OBI, environment variables don't override the OBI v2 files. They override the Beyla files, so an OBI v2 file still overrides the properties that it defines. To read an environment variable from an OBI v2 file, reference it explicitly, for example `${MY_VARIABLE}`.
 - OBI v2 files can't configure the Beyla-only properties, such as `grafana`, `topology` or `injector`. Those properties keep the values from the Beyla files and the environment variables.
 - Beyla converts the Beyla files to OBI configuration v2 before applying the OBI v2 files, the same way as the `beyla config migrate` command. The properties that OBI configuration v2 can't represent keep the values from the Beyla files.

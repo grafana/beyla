@@ -96,8 +96,10 @@ func loadConfigFiles(files []ConfigFile, environment map[string]string) (*Config
 		return nil, false, err
 	}
 
-	layered := FromOBI(obiCfg)
-	copyBeylaOnlySettings(layered, cfg)
+	// The Beyla-only settings keep the values from the v1 files and the environment.
+	// cfg is not used afterwards, so layered can share its maps and slices.
+	layered := cfg
+	overrideFromOBI(layered, obiCfg)
 	var updater *discover.CriteriaUpdater
 	if obiCfg.Enabled(obi.FeatureAppO11y) {
 		updater = discover.NewCriteriaUpdater(obiCfg)

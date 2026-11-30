@@ -21,8 +21,13 @@ import (
 	"github.com/grafana/beyla/v3/pkg/beyla"
 )
 
-func loadFromProcessEnvironment(data []byte) (*beyla.Config, error) {
-	return beyla.LoadRefreshConfig(data, nil)
+func loadFromProcessEnvironment(files []beyla.ConfigFile) (*beyla.Config, error) {
+	return beyla.LoadRefreshConfig(files, nil)
+}
+
+// watchConfigFile watches a single configuration file.
+func watchConfigFile(ctx context.Context, path string, initial []byte, load func([]beyla.ConfigFile) (*beyla.Config, error), refresh func(context.Context, *beyla.Config) error, log *slog.Logger, ticks <-chan time.Time) {
+	watchConfigFiles(ctx, []beyla.ConfigFile{{Path: path, Data: initial}}, load, refresh, log, ticks)
 }
 
 func watcherConfig(port int) []byte {
@@ -194,7 +199,7 @@ func TestConfigFileWatcherSkipsPartialWrite(t *testing.T) {
 `)
 	// The first definition alone is still a valid configuration.
 	partial := complete[:bytes.LastIndex(complete, []byte("    - open_ports"))]
-	_, err := loadFromProcessEnvironment(partial)
+	_, err := loadFromProcessEnvironment(oneFile(partial))
 	require.NoError(t, err)
 
 	synctest.Test(t, func(t *testing.T) {
@@ -236,7 +241,7 @@ func TestConfigFileWatcher(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "beyla.yml")
 	initial := watcherConfig(8080)
 	require.NoError(t, os.WriteFile(path, initial, 0o600))
-	refresher, err := New(startupConfig(t, initial), initial)
+	refresher, err := New(startupConfig(t, initial), oneFile(initial))
 	require.NoError(t, err)
 	updates := refresher.Updater().Updates()
 	ctx, cancel := context.WithCancel(t.Context())

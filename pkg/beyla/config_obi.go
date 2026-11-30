@@ -38,6 +38,19 @@ func FromOBI(c *obi.Config) *Config {
 	return cfg
 }
 
+// copyBeylaOnlySettings copies the settings that FromOBI skips because OBI doesn't have them.
+// Keep it in sync with the skipped fields in FromOBI.
+func copyBeylaOnlySettings(dst, src *Config) {
+	dst.TracesReceiver = src.TracesReceiver
+	dst.SigilExport = src.SigilExport
+	dst.Processes = src.Processes
+	dst.Grafana = src.Grafana
+	dst.Topology = src.Topology
+	dst.Discovery.Survey = src.Discovery.Survey
+	dst.Discovery.InstrumentAllLocal = src.Discovery.InstrumentAllLocal
+	dst.Injector = src.Injector
+}
+
 func (c *Config) AsOBI() *obi.Config {
 	if c.obi == nil {
 		obiCfg := &obi.Config{}

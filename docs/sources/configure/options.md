@@ -32,6 +32,30 @@ BEYLA_LOG_LEVEL=debug BEYLA_CONFIG_PATH=/path/to/config.yaml beyla
 
 Refer to the [example YAML configuration file](../example/) for a configuration file template.
 
+## Multiple configuration files
+
+You can split the configuration into several files. Repeat the `-config` argument, or set `BEYLA_CONFIG_PATH` to a list of files separated by `:`.
+Beyla loads the files from left to right, and each file overrides the properties that it defines in the previous files.
+The files in `BEYLA_CONFIG_PATH` have priority over the files in `-config` arguments, and environment variables have priority over the Beyla files.
+
+For example, in the following command line, `overrides.yaml` overrides `base.yaml`, and `local.yaml` overrides both:
+
+```sh
+BEYLA_CONFIG_PATH=/path/to/local.yaml beyla -config /path/to/base.yaml -config /path/to/overrides.yaml
+```
+
+A property overrides the previous files when the file defines it, even if its value is the default value.
+Beyla merges YAML maps key by key, and replaces any other value, such as a list, as a whole.
+
+You can mix Beyla configuration files with [OpenTelemetry eBPF Instrumentation (OBI) configuration v2](https://opentelemetry.io/docs/zero-code/obi/configure/config-v2/) files, with the following restrictions:
+
+- The Beyla files must come before the OBI v2 files.
+- As in OBI, environment variables don't override the OBI v2 files. They override the Beyla files, so an OBI v2 file still overrides the properties that it defines. To read an environment variable from an OBI v2 file, reference it explicitly, for example `${MY_VARIABLE}`.
+- OBI v2 files can't configure the Beyla-only properties, such as `grafana`, `topology` or `injector`. Those properties keep the values from the Beyla files and the environment variables.
+- Beyla converts the Beyla files to OBI configuration v2 before applying the OBI v2 files, the same way as the `beyla config migrate` command. The properties that OBI configuration v2 can't represent keep the values from the Beyla files.
+
+When the discovery or the trace sampling settings change in any configuration file, Beyla reloads all the files and applies the changes without a restart.
+
 Beyla consists of a pipeline of components that generate, transform, and export traces from HTTP and GRPC applications.
 In the YAML configuration, each component has its own first-level section.
 

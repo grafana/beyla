@@ -93,10 +93,10 @@ run = '''CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -mod vendor -gcfla
 [tools]
 go = { version = "1.27.4" }
 golangci-lint = { version = "2.15.0" }
-hk = "2.13.0"
+hk = "2.14.0"
 # Runtime for npm-backed tools (Renovate needs ^24.11.0 || ^26.13.0)
 node = "26.13.1"
-rumdl = "v0.3.5"
+rumdl = "v0.3.7"
 actionlint = "1.7.12"
 hadolint = "2.15.1"
 shellcheck = "0.11.0"
@@ -118,7 +118,7 @@ clang = { version = "22.1.8" }
 # @yarnpkg/libzip@3.2.2 has an npm signature and matches Yarn's release commit,
 # but was published without provenance; the no-downgrade policy rejects Renovate.
 [tools."npm:renovate"]
-version = "44.255.2"
+version = "45.1.0"
 allow_builds = ["re2"]
 trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
 

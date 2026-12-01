@@ -165,6 +165,10 @@ type Config struct {
 	// Discovery configuration
 	Discovery servicesextra.BeylaDiscoveryConfig `yaml:"discovery"`
 
+	// Rust preserves OBI's Config v2 setting; it is not exposed through Beyla's
+	// v1 YAML or environment configuration.
+	Rust obi.RustConfig `yaml:"-" env:"-"`
+
 	LogLevel  string        `yaml:"log_level"  env:"BEYLA_LOG_LEVEL"`
 	LogFormat obi.LogFormat `yaml:"log_format" env:"BEYLA_LOG_FORMAT"`
 

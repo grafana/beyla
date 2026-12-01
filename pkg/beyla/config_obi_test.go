@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -92,6 +93,49 @@ cloud_metadata:
 			assert.Equal(t, tc.want, restored.AsOBI().CloudMetadata)
 		})
 	}
+}
+
+func TestOBIInternalConfigFieldsRoundTrip(t *testing.T) {
+	defaults := DefaultConfig()
+	defaultOBI := defaults.AsOBI()
+	assert.Equal(t, obi.DefaultConfig.Rust, defaults.Rust)
+	assert.Equal(t, obi.DefaultConfig.Discovery.InferGoServiceNamespace, defaults.Discovery.InferGoServiceNamespace)
+	assert.Equal(t, obi.DefaultConfig.Rust, defaultOBI.Rust)
+	assert.Equal(t, obi.DefaultConfig.Discovery.InferGoServiceNamespace, defaultOBI.Discovery.InferGoServiceNamespace)
+
+	fromOBI := obi.DefaultConfig
+	fromOBI.Rust.Enabled = true
+	fromOBI.Discovery.InferGoServiceNamespace = true
+	beylaConfig := FromOBI(&fromOBI)
+	assert.Equal(t, fromOBI.Rust, beylaConfig.Rust)
+	assert.True(t, beylaConfig.Discovery.InferGoServiceNamespace)
+
+	toOBI := (&Config{
+		Rust: obi.RustConfig{Enabled: true},
+	}).AsOBI()
+	assert.True(t, toOBI.Rust.Enabled)
+
+	beylaConfig.Discovery.InferGoServiceNamespace = true
+	toOBI = beylaConfig.AsOBI()
+	assert.True(t, toOBI.Rust.Enabled)
+	assert.True(t, toOBI.Discovery.InferGoServiceNamespace)
+
+	encoded, err := yaml.Marshal(beylaConfig)
+	require.NoError(t, err)
+	assert.NotContains(t, string(encoded), "rust:")
+	assert.NotContains(t, string(encoded), "infer_go_service_namespace")
+
+	configType := reflect.TypeOf(Config{})
+	rustField, ok := configType.FieldByName("Rust")
+	require.True(t, ok)
+	assert.Equal(t, "-", rustField.Tag.Get("yaml"))
+	assert.Equal(t, "-", rustField.Tag.Get("env"))
+	discoveryField, ok := configType.FieldByName("Discovery")
+	require.True(t, ok)
+	inferField, ok := discoveryField.Type.FieldByName("InferGoServiceNamespace")
+	require.True(t, ok)
+	assert.Equal(t, "-", inferField.Tag.Get("yaml"))
+	assert.Equal(t, "-", inferField.Tag.Get("env"))
 }
 
 // TestOverrideOBIGlobalConfig_MetricNames pins the Beyla-renamed metric definitions. The

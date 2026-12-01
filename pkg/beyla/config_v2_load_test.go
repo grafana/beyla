@@ -8,10 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"go.opentelemetry.io/obi/cmd/obi/configbridge"
-	"go.opentelemetry.io/obi/pkg/appolly/discover"
 	obicfg "go.opentelemetry.io/obi/pkg/config"
-	"go.opentelemetry.io/obi/pkg/export/instrumentations"
-	"go.opentelemetry.io/obi/pkg/obi"
 )
 
 func TestV2FixturesRoundTrip(t *testing.T) {
@@ -144,13 +141,9 @@ func TestV2FixturesRoundTrip(t *testing.T) {
 			require.NoError(t, err)
 			obiCfg, err := configbridge.LoadV2(data)
 			require.NoError(t, err)
-			cfg := FromOBI(obiCfg)
-			selection := instrumentations.NewInstrumentationSelection(obiCfg.OTELMetrics.Instrumentations)
-			var updater *discover.CriteriaUpdater
-			if obiCfg.Enabled(obi.FeatureAppO11y) {
-				updater = discover.NewCriteriaUpdater(obiCfg)
-			}
-			cfg.SetV2Runtime(selection, updater)
+			cfg, isV2, err := LoadConfigFiles([]ConfigFile{{Path: tc.path, Data: data}})
+			require.NoError(t, err)
+			require.True(t, isV2)
 			// The pipeline reads the converted config, so the round trip has to survive.
 			round := cfg.AsOBI()
 			require.Equal(t, obiCfg.PeerMetadata.Enabled, round.PeerMetadata.Enabled)

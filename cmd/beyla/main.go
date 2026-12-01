@@ -1,17 +1,16 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	_ "net/http/pprof"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -22,8 +21,6 @@ import (
 	_ "github.com/grafana/pyroscope-go/godeltaprof/http/pprof"
 
 	"go.opentelemetry.io/obi/cmd/obi/configbridge"
-	"go.opentelemetry.io/obi/pkg/appolly/discover"
-	"go.opentelemetry.io/obi/pkg/export/instrumentations"
 	"go.opentelemetry.io/obi/pkg/obi"
 
 	"github.com/grafana/beyla/v3/cmd/beyla/internal/configrefresh"
@@ -69,14 +66,19 @@ func main() {
 		os.Exit(-1)
 	}
 
-	configPath := flag.String("config", "", "path to the configuration file")
+	var configPaths pathList
+	flag.Var(&configPaths, "config", "path to a configuration file. Repeat it to layer several files: "+
+		"each one overrides the properties of the previous ones. BEYLA_CONFIG_PATH files override them all")
 	flag.Parse()
 
-	if cfg := os.Getenv("BEYLA_CONFIG_PATH"); cfg != "" {
-		configPath = &cfg
+	// BEYLA_CONFIG_PATH holds a list of files, with the OS list separator (':' in Linux).
+	for _, path := range filepath.SplitList(os.Getenv("BEYLA_CONFIG_PATH")) {
+		if path != "" {
+			configPaths = append(configPaths, path)
+		}
 	}
 
-	config, configVersion, configData := loadConfig(configPath)
+	config, configVersion, configFiles := loadConfig(configPaths)
 	if err := config.Validate(); err != nil {
 		slog.Error("wrong Beyla configuration", "error", err)
 		os.Exit(-1)
@@ -115,12 +117,7 @@ func main() {
 	// We must register the hook before we launch the pipe build, otherwise we won't clean up if the
 	// child process isn't found.
 	ctx, _ := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
-	var opts []components.Option
-	if watchV2Config(configVersion, config, configPath) {
-		go configbridge.Watch(ctx, *configPath, configData, config.RefreshCriteria)
-	} else {
-		opts = startConfigRefresh(ctx, config, *configPath, configData)
-	}
+	opts := startConfigRefresh(ctx, config, configFiles)
 	if err := components.RunBeyla(ctx, config, opts...); err != nil {
 		slog.Error("Beyla ran with errors", "error", err)
 		os.Exit(-1)
@@ -183,69 +180,55 @@ func logConfig(config *beyla.Config) {
 	}
 }
 
-func loadConfig(configPath *string) (*beyla.Config, string, []byte) {
-	// Mirror BEYLA_* onto OTEL_EBPF_* before either loader reads the environment.
-	beyla.OverrideOBIGlobalConfig()
+// pathList is a flag that can be repeated.
+type pathList []string
 
-	var data []byte
-	if configPath != nil && *configPath != "" {
-		var err error
-		data, err = os.ReadFile(*configPath)
+func (p *pathList) String() string {
+	return strings.Join(*p, string(filepath.ListSeparator))
+}
+
+func (p *pathList) Set(path string) error {
+	*p = append(*p, path)
+	return nil
+}
+
+func loadConfig(paths []string) (*beyla.Config, string, []beyla.ConfigFile) {
+	files := make([]beyla.ConfigFile, 0, len(paths))
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
 		if err != nil {
-			slog.Error("can't open "+*configPath, "error", err)
+			slog.Error("can't open "+path, "error", err)
 			os.Exit(-1)
 		}
+		files = append(files, beyla.ConfigFile{Path: path, Data: data})
 	}
 
-	if obiCfg, err := configbridge.LoadV2(data); err == nil {
-		cfg := beyla.FromOBI(obiCfg)
-		selection := instrumentations.NewInstrumentationSelection(obiCfg.OTELMetrics.Instrumentations)
-		var updater *discover.CriteriaUpdater
-		if obiCfg.Enabled(obi.FeatureAppO11y) {
-			updater = discover.NewCriteriaUpdater(obiCfg)
-		}
-		cfg.SetV2Runtime(selection, updater)
-		return cfg, configVersionV2, data
-	} else if !configbridge.IsNotV2(err) {
-		slog.Error("wrong configuration", "error", err)
-		os.Exit(-1)
-	}
-
-	var reader io.Reader
-	if data != nil {
-		reader = bytes.NewReader(data)
-	}
-	config, err := beyla.LoadConfig(reader)
+	// It also mirrors BEYLA_* onto OTEL_EBPF_* before reading the environment.
+	config, isV2, err := beyla.LoadConfigFiles(files)
 	if err != nil {
 		slog.Error("wrong configuration", "error", err)
 		os.Exit(-1)
 	}
-	return config, configVersionV1, data
-}
-
-// watchV2Config reports whether config v2 should reload through OBI's watcher.
-// The v1 refresher only understands the legacy document, so it must not replace
-// these criteria.
-func watchV2Config(version string, cfg *beyla.Config, configPath *string) bool {
-	return version == configVersionV2 &&
-		cfg.CriteriaUpdates() != nil &&
-		configPath != nil && *configPath != ""
+	if isV2 {
+		return config, configVersionV2, files
+	}
+	return config, configVersionV1, files
 }
 
 // startConfigRefresh lets discovery and trace sampling change without restarting Beyla through the
 // control socket of a parent process such as Alloy or, without one, by watching the
-// configuration file. It returns the options that connect the refreshes to the pipeline.
-func startConfigRefresh(ctx context.Context, config *beyla.Config, configPath string, configData []byte) []components.Option {
+// configuration files. It returns the options that connect the refreshes to the pipeline.
+func startConfigRefresh(ctx context.Context, config *beyla.Config, files []beyla.ConfigFile) []components.Option {
 	conn, err := configrefresh.ControlConn()
 	if err != nil {
 		slog.Error("can't open the configuration control socket", "error", err)
 	}
 
-	if conn == nil && configPath == "" {
+	if conn == nil && len(files) == 0 {
 		return nil
 	}
 
-	refresher, err := configrefresh.New(config, configData)
+	refresher, err := configrefresh.New(config, files)
 	if err != nil {
 		slog.Debug("configuration refresh disabled", "reason", err)
 		if conn != nil {
@@ -257,7 +240,7 @@ func startConfigRefresh(ctx context.Context, config *beyla.Config, configPath st
 	if conn != nil {
 		go configrefresh.Serve(ctx, conn, refresher.Refresh)
 	} else {
-		go configrefresh.Watch(ctx, configPath, configData, refresher)
+		go configrefresh.Watch(ctx, files, refresher)
 	}
 
 	if updater := refresher.Updater(); updater != nil {

@@ -42,7 +42,7 @@ func startupConfig(t *testing.T, data []byte) *beyla.Config {
 // passes the refresher and updater checks.
 func newAcceptingRefresher(t *testing.T, data []byte) *Refresher {
 	t.Helper()
-	refresher, err := New(startupConfig(t, data), data)
+	refresher, err := New(startupConfig(t, data), oneFile(data))
 	require.NoError(t, err)
 
 	updates := refresher.Updater().Updates()
@@ -88,7 +88,7 @@ func TestRefresher_IgnoresEnvironmentSetByThePipeline(t *testing.T) {
 
 	// The OTLP exporters set the protocol they guess for the endpoint once they start.
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_PROTOCOL", "http/protobuf")
-	reloaded, err := beyla.LoadRefreshConfig(initial, nil)
+	reloaded, err := beyla.LoadRefreshConfig(oneFile(initial), nil)
 	require.NoError(t, err)
 	require.Equal(t, []string{"otel_traces_export.TracesProtocol"}, refresher.startup.ChangedSettings(reloaded),
 		"loading from the current environment must see the variable")
@@ -110,7 +110,7 @@ func TestRefresher_ExpandsTheYAMLWithTheStartupEnvironment(t *testing.T) {
 
 	// The OTLP exporters set the protocol they guess for the endpoint once they start.
 	t.Setenv(protocolEnv, "http/protobuf")
-	reloaded, err := beyla.LoadRefreshConfig(initial, nil)
+	reloaded, err := beyla.LoadRefreshConfig(oneFile(initial), nil)
 	require.NoError(t, err)
 	require.Contains(t, refresher.startup.ChangedSettings(reloaded), "otel_traces_export.protocol",
 		"expanding the YAML with the current environment must see the variable")
@@ -201,7 +201,7 @@ func TestRefresher_InstrumentAllLocalSampling(t *testing.T) {
     - exe_path: "*debug*"
 `)
 	cfg := startupConfig(t, initial)
-	refresher, err := New(cfg, initial)
+	refresher, err := New(cfg, oneFile(initial))
 	require.NoError(t, err)
 	require.Nil(t, refresher.Updater())
 	require.NotNil(t, refresher.setSampler)
@@ -235,7 +235,11 @@ func TestNew_SurveyOnly(t *testing.T) {
 	data := testConfig(`  survey:
     - exe_path: "*survey*"
 `)
-	_, err := New(startupConfig(t, data), data)
+	_, err := New(startupConfig(t, data), oneFile(data))
 	require.ErrorContains(t, err, "not enabled at startup")
 	assert.ErrorContains(t, err, "restart Beyla")
+}
+
+func oneFile(data []byte) []beyla.ConfigFile {
+	return []beyla.ConfigFile{{Path: "config.yml", Data: data}}
 }

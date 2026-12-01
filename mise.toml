@@ -55,7 +55,7 @@ if [[ " ${BUILD_TAGS:-} " == *" beyla_nvml "* && "$GOOS" == linux ]]; then
     arm64) gpu_ldflags="-I /lib/ld-linux-aarch64.so.1" ;;
   esac
 fi
-CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -mod vendor -tags "${BUILD_TAGS:-}" -ldflags="${gpu_ldflags} -X '${BUILDINFO_PKG}.Version=${RELEASE_VERSION}' -X '${BUILDINFO_PKG}.Revision=${RELEASE_REVISION}'" -a -o "bin/${CMD}" "$MAIN_GO_FILE"'''
+CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -mod vendor -tags "${BUILD_TAGS:-}" -ldflags="-s -w ${gpu_ldflags} -X '${BUILDINFO_PKG}.Version=${RELEASE_VERSION}' -X '${BUILDINFO_PKG}.Revision=${RELEASE_REVISION}'" -a -o "bin/${CMD}" "$MAIN_GO_FILE"'''
 
 [tasks."compile:cache"]
 extends = "compile:defaults"
@@ -63,7 +63,7 @@ shell = "bash -euo pipefail -c"
 alias = ["compile-cache"]
 description = "Compile Beyla Kubernetes cache"
 run = '''echo "### Compiling Beyla Kubernetes cache"
-CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -mod vendor -ldflags="-X '${BUILDINFO_PKG}.Version=${RELEASE_VERSION}' -X '${BUILDINFO_PKG}.Revision=${RELEASE_REVISION}'" -a -o "bin/${CACHE_CMD}" "$CACHE_MAIN_GO_FILE"'''
+CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -mod vendor -ldflags="-s -w -X '${BUILDINFO_PKG}.Version=${RELEASE_VERSION}' -X '${BUILDINFO_PKG}.Revision=${RELEASE_REVISION}'" -a -o "bin/${CACHE_CMD}" "$CACHE_MAIN_GO_FILE"'''
 
 [tasks."compile:cache-coverage"]
 extends = "compile:defaults"
@@ -93,10 +93,10 @@ run = '''CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -mod vendor -gcfla
 [tools]
 go = { version = "1.27.4" }
 golangci-lint = { version = "2.15.0" }
-hk = "2.13.0"
+hk = "2.14.0"
 # Runtime for npm-backed tools (Renovate needs ^24.11.0 || ^26.13.0)
 node = "26.13.1"
-rumdl = "v0.3.5"
+rumdl = "v0.3.7"
 actionlint = "1.7.12"
 hadolint = "2.15.1"
 shellcheck = "0.11.0"
@@ -118,7 +118,7 @@ clang = { version = "22.1.8" }
 # @yarnpkg/libzip@3.2.2 has an npm signature and matches Yarn's release commit,
 # but was published without provenance; the no-downgrade policy rejects Renovate.
 [tools."npm:renovate"]
-version = "44.255.2"
+version = "45.1.0"
 allow_builds = ["re2"]
 trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
 
@@ -372,11 +372,21 @@ run = [
 ]
 
 [tasks."generate"]
-description = "Generate OBI and Beyla eBPF bindings locally"
-depends = ["submodule:obi"]
+description = "Generate OBI and Beyla eBPF bindings and sync them into vendor/"
 run = [
-  '''obi_module="${OBI_MODULE:-$(awk '$1 == "replace" && $2 == "go.opentelemetry.io/obi" && $3 == "=>" { print $4; exit }' go.mod)}"; BPF2GO="${BPF2GO:-$(command -v bpf2go)}" CLANG="${CLANG:-$(command -v clang)}" GOOS=linux make -C "$obi_module" generate''',
+  { task = "generate:obi" },
   { task = "generate:beyla" },
+  { task = "vendor:sync-generated" },
+]
+
+[tasks."generate:force"]
+alias = ["generate-force"]
+description = "Force full regeneration of OBI and Beyla eBPF bindings and sync them into vendor/"
+env = { FORCE = "1" }
+run = [
+  { task = "generate:obi" },
+  { task = "generate:beyla" },
+  { task = "vendor:sync-generated" },
 ]
 
 [tasks."vendor:obi"]

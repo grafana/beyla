@@ -50,7 +50,7 @@ func TestLoadRefreshConfig_UnchangedFile(t *testing.T) {
 	data := refreshTestConfig(refreshTestSelection)
 	startup := loadStartupConfig(t, data)
 
-	refreshed, err := LoadRefreshConfig(data, nil)
+	refreshed, err := LoadRefreshConfig(oneFile(data), nil)
 	require.NoError(t, err)
 
 	assert.Empty(t, startup.ChangedSettings(refreshed))
@@ -86,7 +86,7 @@ func TestLoadRefreshConfig_SelectionChanges(t *testing.T) {
 		{name: "all definitions removed", selection: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			refreshed, err := LoadRefreshConfig(refreshTestConfig(tc.selection), nil)
+			refreshed, err := LoadRefreshConfig(oneFile(refreshTestConfig(tc.selection)), nil)
 			require.NoError(t, err)
 			assert.Empty(t, startup.ChangedSettings(refreshed))
 		})
@@ -122,7 +122,7 @@ topology:
 `, changed: []string{"topology.spans"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			refreshed, err := LoadRefreshConfig([]byte(tc.config), nil)
+			refreshed, err := LoadRefreshConfig(oneFile([]byte(tc.config)), nil)
 			require.NoError(t, err)
 			assert.Equal(t, tc.changed, startup.ChangedSettings(refreshed))
 		})
@@ -130,11 +130,15 @@ topology:
 }
 
 func TestLoadRefreshConfig_Invalid(t *testing.T) {
-	_, err := LoadRefreshConfig([]byte("discovery: [not a map"), nil)
+	_, err := LoadRefreshConfig(oneFile([]byte("discovery: [not a map")), nil)
 	require.Error(t, err)
 
-	_, err = LoadRefreshConfig(refreshTestConfig(refreshTestSelection+`
+	_, err = LoadRefreshConfig(oneFile(refreshTestConfig(refreshTestSelection+`
   instrument_all_local: true
-`), nil)
+`)), nil)
 	require.ErrorContains(t, err, "mutually exclusive")
+}
+
+func oneFile(data []byte) []ConfigFile {
+	return []ConfigFile{{Path: "config.yml", Data: data}}
 }

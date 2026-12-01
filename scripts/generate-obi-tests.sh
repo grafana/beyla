@@ -92,6 +92,8 @@ BEHAVIORAL_TRANSFORMS=(
   '/var/run/obi|/var/run/beyla'
   '"source":[ ]*"obi"|"source": "beyla"'
   'source="obi"|source="beyla"'
+  # Beyla's config refresh rejects the changes that need a restart with its own name.
+  '"restart OBI"|"restart Beyla"'
 
   # --- Binary name (entrypoint overrides in compose files) ---
   '^/obi$|/beyla'

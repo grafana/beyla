@@ -24,10 +24,10 @@ type Refresher struct {
 	setSampler  func(services.SamplerConfig)
 }
 
-// New returns a Refresher for a Beyla running cfg, which was loaded from data, or an error
+// New returns a Refresher for a Beyla running cfg, which was loaded from files, or an error
 // explaining why its application pipeline cannot refresh.
 // It must be called before the pipeline starts, which modifies the process environment.
-func New(cfg *beyla.Config, data []byte) (*Refresher, error) {
+func New(cfg *beyla.Config, files []beyla.ConfigFile) (*Refresher, error) {
 	if !cfg.InstrumentationEnabled() {
 		return nil, errors.New("restart Beyla to apply configuration changes because application instrumentation was not enabled at startup")
 	}
@@ -36,7 +36,7 @@ func New(cfg *beyla.Config, data []byte) (*Refresher, error) {
 
 	// Loading again keeps the reference configuration apart from the running one, which
 	// the pipeline is free to modify.
-	startup, err := r.Load(data)
+	startup, err := r.Load(files)
 	if err != nil {
 		return nil, fmt.Errorf("reloading the startup configuration: %w", err)
 	}
@@ -66,9 +66,10 @@ func environment() map[string]string {
 // Updater supplies the criteria updater for static discovery. Dynamic PID selection owns its sampler.
 func (r *Refresher) Updater() *obiDiscover.CriteriaUpdater { return r.updater }
 
-// Load loads a complete configuration from data, with the environment that Beyla started with.
-func (r *Refresher) Load(data []byte) (*beyla.Config, error) {
-	return beyla.LoadRefreshConfig(data, r.environment)
+// Load loads a complete configuration from the layered files, with the environment that Beyla
+// started with.
+func (r *Refresher) Load(files []beyla.ConfigFile) (*beyla.Config, error) {
+	return beyla.LoadRefreshConfig(files, r.environment)
 }
 
 // Apply sends compatible discovery and sampling changes to the running selector.
@@ -126,9 +127,10 @@ func validateSamplerRatio(sampler *services.SamplerConfig) error {
 	return fmt.Errorf("invalid arg %q for %s: expected a ratio between 0 and 1 inclusive", sampler.Arg, sampler.Name)
 }
 
-// Refresh loads a complete configuration and applies its discovery and sampling settings.
+// Refresh loads a complete configuration from a single document and applies its discovery and
+// sampling settings.
 func (r *Refresher) Refresh(ctx context.Context, data []byte) error {
-	cfg, err := r.Load(data)
+	cfg, err := r.Load([]beyla.ConfigFile{{Path: "refreshed configuration", Data: data}})
 	if err != nil {
 		return err
 	}

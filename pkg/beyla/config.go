@@ -1,21 +1,17 @@
 package beyla
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
 	"log/slog"
 	"maps"
-	"os"
 	"slices"
 	"time"
 
-	"github.com/caarlos0/env/v11"
 	otelconsumer "go.opentelemetry.io/collector/consumer"
 	semconv "go.opentelemetry.io/otel/semconv/v1.37.0"
-	"gopkg.in/yaml.v3"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app/svc"
 	"go.opentelemetry.io/obi/pkg/appolly/discover"
@@ -36,7 +32,6 @@ import (
 	"go.opentelemetry.io/obi/pkg/obi"
 	"go.opentelemetry.io/obi/pkg/transform"
 
-	"github.com/grafana/beyla/v3/pkg/config"
 	botel "github.com/grafana/beyla/v3/pkg/export/otel"
 	"github.com/grafana/beyla/v3/pkg/export/otel/bexport"
 	"github.com/grafana/beyla/v3/pkg/export/otel/spanscfg"
@@ -75,6 +70,7 @@ func DefaultConfig() *Config {
 	}
 	def.Discovery.DefaultExcludeServices = servicesextra.DefaultExcludeServices
 	def.Discovery.DefaultExcludeInstrument = servicesextra.DefaultExcludeInstrument
+	def.Java.Timeout = 45 * time.Second
 	// Resolve DNS metrics through Kubernetes metadata and reverse DNS without
 	// issuing active DNS queries by default.
 	def.NameResolver.Sources = []transform.Source{transform.SourceK8s, transform.SourceRDNS}
@@ -90,6 +86,12 @@ func DefaultConfig() *Config {
 	def.Routes.Unmatch = transform.UnmatchLowCardinality
 
 	return def
+}
+
+// overrideOBIV2Defaults copies Beyla defaults into the global config that OBI's
+// v2 loader and config migration command use before applying user settings.
+func overrideOBIV2Defaults() {
+	obi.DefaultConfig.Java.Timeout = DefaultConfig().Java.Timeout
 }
 
 type Config struct {
@@ -217,7 +219,6 @@ type Config struct {
 	// Set from a config v2 document. Unexported so Convert ignores them.
 	v2ProtocolSelection *instrumentations.InstrumentationSelection
 	criteriaUpdates     *services.CriteriaUpdates
-	criteriaUpdater     *discover.CriteriaUpdater
 }
 
 // SetLocalPIDSelector supplies the process selector for instrument_all_local before startup.
@@ -234,21 +235,12 @@ func (c *Config) LocalPIDSelector() *discover.DynamicSelector {
 }
 
 // SetV2Runtime records the protocol-metric selection and, when application
-// discovery is active, the criteria updater for a config v2 document.
+// discovery is active, the discovery criteria for a config v2 document.
 func (c *Config) SetV2Runtime(selection instrumentations.InstrumentationSelection, updater *discover.CriteriaUpdater) {
 	c.v2ProtocolSelection = &selection
-	c.criteriaUpdater = updater
 	if updater != nil {
 		c.criteriaUpdates = updater.Updates()
 	}
-}
-
-// RefreshCriteria applies a re-read v2 document to the running discovery criteria.
-func (c *Config) RefreshCriteria(ctx context.Context, cfg *obi.Config) error {
-	if c.criteriaUpdater == nil {
-		return nil
-	}
-	return c.criteriaUpdater.Update(ctx, cfg)
 }
 
 // V2ProtocolSelection returns the v2 instrumentation selection, or nil for a v1 document.
@@ -691,27 +683,16 @@ func LoadConfig(file io.Reader) (*Config, error) {
 }
 
 func loadConfigFile(file io.Reader, environment map[string]string) (*Config, error) {
-	cfg := *DefaultConfig()
+	var files []ConfigFile
 	if file != nil {
-		cfgBuf, err := io.ReadAll(file)
+		data, err := io.ReadAll(file)
 		if err != nil {
 			return nil, fmt.Errorf("reading YAML configuration: %w", err)
 		}
-		// replaces environment variables in YAML file
-		getenv := os.Getenv
-		if environment != nil {
-			getenv = func(name string) string { return environment[name] }
-		}
-		cfgBuf = config.ReplaceEnvFrom(cfgBuf, getenv)
-		if err := yaml.Unmarshal(cfgBuf, &cfg); err != nil {
-			return nil, fmt.Errorf("parsing YAML configuration: %w", err)
-		}
+		files = []ConfigFile{{Path: "configuration", Data: data}}
 	}
-	if err := env.ParseWithOptions(&cfg, env.Options{Environment: environment}); err != nil {
-		return nil, fmt.Errorf("reading env vars: %w", err)
-	}
-	normalizeConfig(&cfg)
-	return &cfg, nil
+	cfg, _, err := loadConfigFiles(files, environment)
+	return cfg, err
 }
 
 // normalizeConfig normalizes user input to a common set of assumptions that are global to Beyla/OBI

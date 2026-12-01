@@ -1,7 +1,6 @@
 package beyla
 
 import (
-	"bytes"
 	"reflect"
 	"strings"
 
@@ -9,15 +8,14 @@ import (
 )
 
 // LoadRefreshConfig loads a configuration that refreshes discovery and trace sampling in a running
-// Beyla. Unlike LoadConfig, it does not override the OBI process-wide settings again, as the
+// Beyla. Unlike LoadConfigFiles, it does not override the OBI process-wide settings again, as the
 // running pipeline reads them concurrently and the startup load already set them.
 //
-// The environment variables, both those in the YAML and those overriding it, are read from
+// The environment variables, both those in the v1 files and those overriding them, are read from
 // environment, a snapshot taken before the pipeline started: the OTLP exporters set some at
-// runtime, which the startup load didn't see.
-// A nil environment reads them from the process.
-func LoadRefreshConfig(data []byte, environment map[string]string) (*Config, error) {
-	cfg, err := loadConfigFile(bytes.NewReader(data), environment)
+// runtime, which the startup load didn't see. A nil environment reads them from the process.
+func LoadRefreshConfig(files []ConfigFile, environment map[string]string) (*Config, error) {
+	cfg, _, err := loadConfigFiles(files, environment)
 	if err != nil {
 		return nil, err
 	}
@@ -83,6 +81,9 @@ func (c *Config) fixedSettings() Config {
 	fixed := *c
 	fixed.obi = nil
 	fixed.localPIDSelector = nil
+	// Each load creates its own v2 runtime state. The settings it derives from are compared.
+	fixed.v2ProtocolSelection = nil
+	fixed.criteriaUpdates = nil
 	fixed.Traces.SamplerConfig = services.SamplerConfig{}
 	// The local socket matcher applies its exclusions before handing PIDs to OBI.
 	if fixed.Discovery.InstrumentAllLocal {

@@ -146,10 +146,9 @@ You should be able to query traces and metrics in your Grafana board.
 
 ### Build hosts and runtime
 
-Use Linux for the full quickstart below. On macOS arm64 (Apple Silicon),
-`mise run vendor:obi` has been verified for native OBI generation and vendoring.
-The default build produces a Linux binary; Beyla's eBPF runtime does not run on
-macOS.
+Linux and macOS arm64 (Apple Silicon) are supported build hosts for the full
+quickstart below. On both, Mise builds a Linux binary without Docker. Beyla's
+eBPF runtime runs on Linux, not on macOS.
 
 Native Windows is not a supported build host: the pinned `bpf2go` tool fails to
 install because its Go build constraints exclude Windows. WSL has not been
@@ -180,9 +179,8 @@ do not use `KEY=value` task arguments to set environment variables. Normal
 `[env]` defaults treat an empty value as omitted, while build-only
 `GOOS`/`GOARCH` overrides preserve an explicitly empty value.
 
-The default build and OBI generation use Mise's pinned native Clang/LLVM tools,
-so they do not need Docker or its socket. Docker is still used for image builds
-and container-backed integration tests.
+Beyla's default build uses Mise's pinned native Clang/LLVM tools; Docker remains
+available for image builds and container-backed integration tests.
 
 #### Common Mise tasks
 

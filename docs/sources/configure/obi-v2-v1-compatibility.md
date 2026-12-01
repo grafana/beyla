@@ -24,7 +24,7 @@ Beyla applies v1 configuration files from lower to higher priority, then applies
 3. Explicit fields in a later OBI v2 document override the corresponding v1 values.
 4. Fields omitted from the OBI v2 document retain the v1 value.
 
-As in OBI, an environment variable does not override an OBI v2 document. Use `${VARIABLE}` in the v2 document when you want the document to read an environment variable. See [global configuration properties](options/) for the full file-loading rules.
+As in OBI, an environment variable does not override an OBI v2 document. Use `${VARIABLE}` in the v2 document when you want the document to read an environment variable. See [global configuration properties](../options/) for the full file-loading rules.
 
 ## Beyla v1 aliases for OBI v2-only runtime settings
 

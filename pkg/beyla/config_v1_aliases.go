@@ -15,58 +15,98 @@ import (
 // OBI currently exposes only through config v2. It is parsed alongside Config so
 // fields hidden by OBI's frozen config-v1 schema remain first-party Beyla options.
 type v1RuntimeAliases struct {
-	EBPF struct {
-		GoChannelLinks    *bool   `yaml:"go_channel_links" env:"BEYLA_EBPF_GO_CHANNEL_LINKS"`
-		CgroupFSPath      *string `yaml:"cgroup_fs_path" env:"BEYLA_EBPF_CGROUP_FS_PATH"`
-		PayloadExtraction struct {
-			HTTP struct {
-				AWS struct {
-					S3  *bool `yaml:"s3" env:"BEYLA_EBPF_HTTP_AWS_S3"`
-					SQS *bool `yaml:"sqs" env:"BEYLA_EBPF_HTTP_AWS_SQS"`
-					SNS *bool `yaml:"sns" env:"BEYLA_EBPF_HTTP_AWS_SNS"`
-				} `yaml:"aws"`
-				SQLPP struct {
-					PreparedStatementsCacheSize *int `yaml:"prepared_statements_cache_size" env:"BEYLA_EBPF_HTTP_SQLPP_PREPARED_STATEMENTS_CACHE_SIZE"`
-				} `yaml:"sqlpp"`
-				GenAI struct {
-					Cohere struct {
-						Enabled *bool `yaml:"enabled" env:"BEYLA_EBPF_HTTP_GENAI_COHERE_ENABLED"`
-					} `yaml:"cohere"`
-				} `yaml:"genai"`
-			} `yaml:"http"`
-		} `yaml:"payload_extraction"`
-	} `yaml:"ebpf"`
-	Metrics struct {
-		ConnectionInfoTTL *time.Duration `yaml:"connection_info_ttl" env:"BEYLA_METRICS_CONNECTION_INFO_TTL"`
-		TargetInfo        struct {
-			Enabled *bool `yaml:"enabled" env:"BEYLA_METRICS_TARGET_INFO_ENABLED"`
-		} `yaml:"target_info"`
-	} `yaml:"metrics"`
-	Attributes struct {
-		SensitiveQueryParams struct {
-			Replacement *string `yaml:"replacement" env:"BEYLA_ATTRIBUTES_SENSITIVE_QUERY_PARAMS_REPLACEMENT"`
-		} `yaml:"sensitive_query_params"`
-		Kubernetes struct {
-			MetaCacheTLS struct {
-				CAFile     *string `yaml:"ca_file" env:"BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_CA_FILE"`
-				CertFile   *string `yaml:"cert_file" env:"BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_CERT_FILE"`
-				KeyFile    *string `yaml:"key_file" env:"BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_KEY_FILE"`
-				ServerName *string `yaml:"server_name" env:"BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_SERVER_NAME"`
-			} `yaml:"meta_cache_tls"`
-		} `yaml:"kubernetes"`
-	} `yaml:"attributes"`
-	CloudMetadata struct {
-		DetectionEnabled *bool `yaml:"detection_enabled" env:"BEYLA_CLOUD_METADATA_DETECTION_ENABLED"`
-	} `yaml:"cloud_metadata"`
-	OTELMetrics struct {
-		ExemplarFilter *string `yaml:"exemplar_filter" env:"BEYLA_OTEL_METRICS_EXEMPLAR_FILTER"`
-	} `yaml:"otel_metrics_export"`
-	Filters struct {
-		ApplicationByInstrumentation instrumentationFilters `yaml:"application_by_instrumentation" env:"BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"`
-	} `yaml:"filter"`
+	EBPF          v1RuntimeEBPF          `yaml:"ebpf"`
+	Metrics       v1RuntimeMetrics       `yaml:"metrics"`
+	Attributes    v1RuntimeAttributes    `yaml:"attributes"`
+	CloudMetadata v1RuntimeCloudMetadata `yaml:"cloud_metadata"`
+	OTELMetrics   v1RuntimeOTELMetrics   `yaml:"otel_metrics_export"`
+	Filters       v1RuntimeFilters       `yaml:"filter"`
+}
+
+type v1RuntimeEBPF struct {
+	GoChannelLinks    *bool                      `yaml:"go_channel_links" env:"BEYLA_EBPF_GO_CHANNEL_LINKS"`
+	CgroupFSPath      *string                    `yaml:"cgroup_fs_path" env:"BEYLA_EBPF_CGROUP_FS_PATH"`
+	PayloadExtraction v1RuntimePayloadExtraction `yaml:"payload_extraction"`
+}
+
+type v1RuntimePayloadExtraction struct {
+	HTTP v1RuntimeHTTPPayload `yaml:"http"`
+}
+
+type v1RuntimeHTTPPayload struct {
+	AWS   v1RuntimeAWS   `yaml:"aws"`
+	SQLPP v1RuntimeSQLPP `yaml:"sqlpp"`
+	GenAI v1RuntimeGenAI `yaml:"genai"`
+}
+
+type v1RuntimeAWS struct {
+	S3  *bool `yaml:"s3" env:"BEYLA_EBPF_HTTP_AWS_S3"`
+	SQS *bool `yaml:"sqs" env:"BEYLA_EBPF_HTTP_AWS_SQS"`
+	SNS *bool `yaml:"sns" env:"BEYLA_EBPF_HTTP_AWS_SNS"`
+}
+
+type v1RuntimeSQLPP struct {
+	PreparedStatementsCacheSize *int `yaml:"prepared_statements_cache_size" env:"BEYLA_EBPF_HTTP_SQLPP_PREPARED_STATEMENTS_CACHE_SIZE"`
+}
+
+type v1RuntimeGenAI struct {
+	Cohere v1RuntimeCohere `yaml:"cohere"`
+}
+
+type v1RuntimeCohere struct {
+	Enabled *bool `yaml:"enabled" env:"BEYLA_EBPF_HTTP_GENAI_COHERE_ENABLED"`
+}
+
+type v1RuntimeMetrics struct {
+	ConnectionInfoTTL *time.Duration      `yaml:"connection_info_ttl" env:"BEYLA_METRICS_CONNECTION_INFO_TTL"`
+	TargetInfo        v1RuntimeTargetInfo `yaml:"target_info"`
+}
+
+type v1RuntimeTargetInfo struct {
+	Enabled *bool `yaml:"enabled" env:"BEYLA_METRICS_TARGET_INFO_ENABLED"`
+}
+
+type v1RuntimeAttributes struct {
+	SensitiveQueryParams v1RuntimeSensitiveQueryParams `yaml:"sensitive_query_params"`
+	Kubernetes           v1RuntimeKubernetesAttributes `yaml:"kubernetes"`
+}
+
+type v1RuntimeSensitiveQueryParams struct {
+	Replacement *string `yaml:"replacement" env:"BEYLA_ATTRIBUTES_SENSITIVE_QUERY_PARAMS_REPLACEMENT"`
+}
+
+type v1RuntimeKubernetesAttributes struct {
+	MetaCacheTLS v1RuntimeMetaCacheTLS `yaml:"meta_cache_tls"`
+}
+
+type v1RuntimeMetaCacheTLS struct {
+	CAFile     *string `yaml:"ca_file" env:"BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_CA_FILE"`
+	CertFile   *string `yaml:"cert_file" env:"BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_CERT_FILE"`
+	KeyFile    *string `yaml:"key_file" env:"BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_KEY_FILE"`
+	ServerName *string `yaml:"server_name" env:"BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_SERVER_NAME"`
+}
+
+type v1RuntimeCloudMetadata struct {
+	DetectionEnabled *bool `yaml:"detection_enabled" env:"BEYLA_CLOUD_METADATA_DETECTION_ENABLED"`
+}
+
+type v1RuntimeOTELMetrics struct {
+	ExemplarFilter *string `yaml:"exemplar_filter" env:"BEYLA_OTEL_METRICS_EXEMPLAR_FILTER"`
+}
+
+type v1RuntimeFilters struct {
+	ApplicationByInstrumentation instrumentationFilters `yaml:"application_by_instrumentation" env:"BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"`
 }
 
 type instrumentationFilters map[instrumentations.Instrumentation]filter.SignalAttributeFamilyConfig
+
+// V1RuntimeAliasSchemaValues returns the exact parser types used for additive
+// Beyla v1 aliases, so the config-schema generator can reflect the same source
+// of truth as runtime loading without exposing those parser internals as Config
+// fields.
+func V1RuntimeAliasSchemaValues() []any {
+	return []any{v1RuntimeAliases{}, v1V2RuntimeAliases{}}
+}
 
 func (f *instrumentationFilters) UnmarshalText(text []byte) error {
 	return yaml.Unmarshal(text, f)

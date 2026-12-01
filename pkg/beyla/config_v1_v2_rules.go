@@ -18,14 +18,18 @@ import (
 // Keep these aliases separate from discovery.instrument: that legacy field has
 // existing semantics and must not silently become a v2 rule list.
 type v1V2RuntimeAliases struct {
-	Discovery struct {
-		CapturePolicy *v1CapturePolicy `yaml:"capture_policy" env:"BEYLA_DISCOVERY_CAPTURE_POLICY"`
-		Rules         *v1CaptureRules  `yaml:"rules" env:"BEYLA_DISCOVERY_RULES"`
-	} `yaml:"discovery"`
-	Routes struct {
-		Incoming *v1HTTPRoutePolicy `yaml:"incoming" env:"BEYLA_ROUTES_INCOMING"`
-		Outgoing *v1HTTPRoutePolicy `yaml:"outgoing" env:"BEYLA_ROUTES_OUTGOING"`
-	} `yaml:"routes"`
+	Discovery v1V2AliasDiscovery `yaml:"discovery"`
+	Routes    v1V2AliasRoutes    `yaml:"routes"`
+}
+
+type v1V2AliasDiscovery struct {
+	CapturePolicy *v1CapturePolicy `yaml:"capture_policy" env:"BEYLA_DISCOVERY_CAPTURE_POLICY"`
+	Rules         *v1CaptureRules  `yaml:"rules" env:"BEYLA_DISCOVERY_RULES"`
+}
+
+type v1V2AliasRoutes struct {
+	Incoming *v1HTTPRoutePolicy `yaml:"incoming" env:"BEYLA_ROUTES_INCOMING"`
+	Outgoing *v1HTTPRoutePolicy `yaml:"outgoing" env:"BEYLA_ROUTES_OUTGOING"`
 }
 
 type v1CapturePolicy struct {

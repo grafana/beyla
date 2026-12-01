@@ -406,6 +406,9 @@
         },
         "otel_metrics_export": {
           "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeOTELMetrics"
+        },
+        "otel_traces_export": {
+          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeTraces"
         }
       },
       "type": "object"
@@ -577,6 +580,15 @@
       },
       "type": "object"
     },
+    "BeylaV1Alias0_v1RuntimeTraces": {
+      "properties": {
+        "http_request_phase_spans": {
+          "type": "boolean",
+          "x-env-var": "BEYLA_HTTP_REQUEST_PHASE_SPANS"
+        }
+      },
+      "type": "object"
+    },
     "BeylaV1Alias1_ExceptionsOverride": {
       "properties": {
         "enabled": {
@@ -715,6 +727,12 @@
         }
       },
       "type": "object"
+    },
+    "BeylaV1Alias1_v1LogEnricherMatches": {
+      "items": {
+        "$ref": "#/$defs/BeylaV1Alias1_v1RuleMatch"
+      },
+      "type": "array"
     },
     "BeylaV1Alias1_v1RuleExportRefinement": {
       "properties": {
@@ -908,6 +926,23 @@
       },
       "type": "object"
     },
+    "BeylaV1Alias1_v1V2AliasEBPF": {
+      "properties": {
+        "log_enricher": {
+          "$ref": "#/$defs/BeylaV1Alias1_v1V2AliasLogEnricher"
+        }
+      },
+      "type": "object"
+    },
+    "BeylaV1Alias1_v1V2AliasLogEnricher": {
+      "properties": {
+        "match": {
+          "$ref": "#/$defs/BeylaV1Alias1_v1LogEnricherMatches",
+          "x-env-var": "BEYLA_LOG_ENRICHER_MATCH"
+        }
+      },
+      "type": "object"
+    },
     "BeylaV1Alias1_v1V2AliasRoutes": {
       "properties": {
         "incoming": {
@@ -925,6 +960,9 @@
       "properties": {
         "discovery": {
           "$ref": "#/$defs/BeylaV1Alias1_v1V2AliasDiscovery"
+        },
+        "ebpf": {
+          "$ref": "#/$defs/BeylaV1Alias1_v1V2AliasEBPF"
         },
         "routes": {
           "$ref": "#/$defs/BeylaV1Alias1_v1V2AliasRoutes"
@@ -2210,6 +2248,10 @@
         },
         "field_names": {
           "$ref": "#/$defs/LogEnricherFieldNames"
+        },
+        "match": {
+          "$ref": "#/$defs/BeylaV1Alias1_v1LogEnricherMatches",
+          "x-env-var": "BEYLA_LOG_ENRICHER_MATCH"
         },
         "plain_text": {
           "$ref": "#/$defs/LogEnricherPlainTextConfig"
@@ -3770,6 +3812,10 @@
           "format": "uri",
           "x-env-var": "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
         },
+        "http_request_phase_spans": {
+          "type": "boolean",
+          "x-env-var": "BEYLA_HTTP_REQUEST_PHASE_SPANS"
+        },
         "insecure_skip_verify": {
           "type": "boolean",
           "x-env-var": "OTEL_EBPF_INSECURE_SKIP_VERIFY"
@@ -3925,6 +3971,7 @@
     "log_config": {
       "type": "string",
       "enum": [
+        "",
         "json",
         "yaml"
       ],
@@ -3934,6 +3981,7 @@
     "log_format": {
       "type": "string",
       "enum": [
+        "",
         "json",
         "text"
       ],

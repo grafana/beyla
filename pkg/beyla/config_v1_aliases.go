@@ -17,6 +17,7 @@ import (
 type v1RuntimeAliases struct {
 	EBPF          v1RuntimeEBPF          `yaml:"ebpf"`
 	Metrics       v1RuntimeMetrics       `yaml:"metrics"`
+	Traces        v1RuntimeTraces        `yaml:"otel_traces_export"`
 	Attributes    v1RuntimeAttributes    `yaml:"attributes"`
 	CloudMetadata v1RuntimeCloudMetadata `yaml:"cloud_metadata"`
 	OTELMetrics   v1RuntimeOTELMetrics   `yaml:"otel_metrics_export"`
@@ -60,6 +61,10 @@ type v1RuntimeCohere struct {
 type v1RuntimeMetrics struct {
 	ConnectionInfoTTL *time.Duration      `yaml:"connection_info_ttl" env:"BEYLA_METRICS_CONNECTION_INFO_TTL"`
 	TargetInfo        v1RuntimeTargetInfo `yaml:"target_info"`
+}
+
+type v1RuntimeTraces struct {
+	HTTPRequestPhaseSpans *bool `yaml:"http_request_phase_spans" env:"BEYLA_HTTP_REQUEST_PHASE_SPANS"`
 }
 
 type v1RuntimeTargetInfo struct {
@@ -115,6 +120,7 @@ func (f *instrumentationFilters) UnmarshalText(text []byte) error {
 func (a v1RuntimeAliases) applyToConfig(cfg *Config) {
 	a.applyEBPFAliases(cfg)
 	a.applyMetricAliases(cfg)
+	a.applyTraceAliases(cfg)
 	a.applyAttributeAliases(cfg)
 	a.applyEnrichmentAliases(cfg)
 	a.applyFilterAliases(cfg)
@@ -166,6 +172,12 @@ func (a v1RuntimeAliases) applyMetricAliases(cfg *Config) {
 	}
 	if a.Metrics.TargetInfo.Enabled != nil {
 		cfg.Metrics.DisableTargetInfo = !*a.Metrics.TargetInfo.Enabled
+	}
+}
+
+func (a v1RuntimeAliases) applyTraceAliases(cfg *Config) {
+	if a.Traces.HTTPRequestPhaseSpans != nil {
+		cfg.Traces.DisableHTTPRequestPhaseSpans = !*a.Traces.HTTPRequestPhaseSpans
 	}
 }
 

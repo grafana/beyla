@@ -20,6 +20,7 @@ import (
 type v1V2RuntimeAliases struct {
 	Discovery v1V2AliasDiscovery `yaml:"discovery"`
 	Routes    v1V2AliasRoutes    `yaml:"routes"`
+	EBPF      v1V2AliasEBPF      `yaml:"ebpf"`
 }
 
 type v1V2AliasDiscovery struct {
@@ -30,6 +31,22 @@ type v1V2AliasDiscovery struct {
 type v1V2AliasRoutes struct {
 	Incoming *v1HTTPRoutePolicy `yaml:"incoming" env:"BEYLA_ROUTES_INCOMING"`
 	Outgoing *v1HTTPRoutePolicy `yaml:"outgoing" env:"BEYLA_ROUTES_OUTGOING"`
+}
+
+type v1V2AliasEBPF struct {
+	LogEnricher v1V2AliasLogEnricher `yaml:"log_enricher"`
+}
+
+type v1V2AliasLogEnricher struct {
+	Match *v1LogEnricherMatches `yaml:"match" env:"BEYLA_LOG_ENRICHER_MATCH"`
+}
+
+// v1LogEnricherMatches supports a YAML-text environment value while keeping
+// omitted and explicitly empty selections distinct.
+type v1LogEnricherMatches []v1RuleMatch
+
+func (m *v1LogEnricherMatches) UnmarshalText(text []byte) error {
+	return yaml.Unmarshal(text, m)
 }
 
 type v1CapturePolicy struct {
@@ -129,6 +146,12 @@ type v1V2AliasDocument struct {
 	FileFormat string `yaml:"file_format"`
 	Extensions struct {
 		OBI struct {
+			Correlation struct {
+				LogTraceAnnotation struct {
+					Enabled *bool                 `yaml:"enabled,omitempty"`
+					Match   *v1LogEnricherMatches `yaml:"match,omitempty"`
+				} `yaml:"log_trace_annotation,omitempty"`
+			} `yaml:"correlation,omitempty"`
 			Capture struct {
 				Policy          *v1CapturePolicy `yaml:"policy,omitempty"`
 				Rules           *v1CaptureRules  `yaml:"rules,omitempty"`
@@ -147,7 +170,8 @@ type v1V2AliasDocument struct {
 
 func (a v1V2RuntimeAliases) empty() bool {
 	return a.Discovery.CapturePolicy == nil && a.Discovery.Rules == nil &&
-		a.Routes.Incoming == nil && a.Routes.Outgoing == nil
+		a.Routes.Incoming == nil && a.Routes.Outgoing == nil &&
+		a.EBPF.LogEnricher.Match == nil
 }
 
 func (a v1V2RuntimeAliases) needsV2Runtime() bool { return !a.empty() }
@@ -160,6 +184,11 @@ func (a v1V2RuntimeAliases) v2Document() ([]byte, error) {
 		return nil, errors.New("no v1 OBI v2 aliases to serialize")
 	}
 	doc := v1V2AliasDocument{FileFormat: "1.0"}
+	if a.EBPF.LogEnricher.Match != nil {
+		enabled := len(*a.EBPF.LogEnricher.Match) > 0
+		doc.Extensions.OBI.Correlation.LogTraceAnnotation.Enabled = &enabled
+		doc.Extensions.OBI.Correlation.LogTraceAnnotation.Match = a.EBPF.LogEnricher.Match
+	}
 	doc.Extensions.OBI.Capture.Policy = a.Discovery.CapturePolicy
 	doc.Extensions.OBI.Capture.Rules = a.Discovery.Rules
 	if a.Routes.Incoming != nil || a.Routes.Outgoing != nil {

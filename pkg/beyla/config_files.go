@@ -157,6 +157,9 @@ func appendComplexAliases(
 	if aliases.Discovery.Rules != nil && cfg.hasLegacyDiscoverySelection() {
 		return nil, fmt.Errorf("discovery.rules selects the OBI v2 rule mode and cannot be combined with legacy discovery selectors (discovery.instrument/services/exclude, BEYLA_OPEN_PORT, BEYLA_AUTO_TARGET_EXE, BEYLA_TARGET_PID, or executable_name)")
 	}
+	if aliases.EBPF.LogEnricher.Match != nil && len(cfg.EBPF.LogEnricher.Services) > 0 {
+		return nil, fmt.Errorf("ebpf.log_enricher.match cannot be combined with legacy ebpf.log_enricher.services")
+	}
 	aliasDoc, err := aliases.v2Document()
 	if err != nil {
 		return nil, fmt.Errorf("serializing Beyla v1 OBI v2 runtime aliases: %w", err)

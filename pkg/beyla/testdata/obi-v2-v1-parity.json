@@ -1,0 +1,4203 @@
+{
+  "description": "Pinned OBI extension runtime parity inventory. Paths are relative to extensions.obi; [] means array item, .* means map value. `unresolved` entries are explicit audit gaps and must be eliminated before the parity test can pass.",
+  "schema_source": ".obi-src/devdocs/config/version-2.0/obi-extension.schema.json",
+  "rows": [
+    {
+      "path": "capture.attributes.select.*.exclude[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "attributes.select.*.exclude[]",
+      "env": []
+    },
+    {
+      "path": "capture.attributes.select.*.include[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "attributes.select.*.include[]",
+      "env": []
+    },
+    {
+      "path": "capture.channels.buffer_len",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "channel_buffer_len",
+      "env": [
+        "BEYLA_CHANNEL_BUFFER_LEN"
+      ]
+    },
+    {
+      "path": "capture.channels.panic_on_send_timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "channel_send_timeout_panic",
+      "env": [
+        "BEYLA_CHANNEL_SEND_TIMEOUT_PANIC"
+      ]
+    },
+    {
+      "path": "capture.channels.send_timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "channel_send_timeout",
+      "env": [
+        "BEYLA_CHANNEL_SEND_TIMEOUT"
+      ]
+    },
+    {
+      "path": "capture.engine.batching.batch_length",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.batch_length",
+      "env": [
+        "OTEL_EBPF_BPF_BATCH_LENGTH"
+      ]
+    },
+    {
+      "path": "capture.engine.batching.batch_timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.batch_timeout",
+      "env": [
+        "OTEL_EBPF_BPF_BATCH_TIMEOUT"
+      ]
+    },
+    {
+      "path": "capture.engine.batching.stats.wakeup_bytes",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.stats_wakeup_data_bytes",
+      "env": [
+        "OTEL_EBPF_STATS_WAKEUP_DATA_BYTES"
+      ]
+    },
+    {
+      "path": "capture.engine.batching.wakeup_len",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.wakeup_len",
+      "env": [
+        "OTEL_EBPF_BPF_WAKEUP_LEN"
+      ]
+    },
+    {
+      "path": "capture.engine.bpf_filesystem.path",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.bpf_fs_path",
+      "env": [
+        "OTEL_EBPF_BPF_FS_PATH"
+      ]
+    },
+    {
+      "path": "capture.engine.cgroup_filesystem.path",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "ebpf.cgroup_fs_path",
+      "env": [
+        "BEYLA_EBPF_CGROUP_FS_PATH"
+      ]
+    },
+    {
+      "path": "capture.engine.debug.bpf",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.bpf_debug",
+      "env": [
+        "OTEL_EBPF_BPF_DEBUG"
+      ]
+    },
+    {
+      "path": "capture.engine.debug.protocol_print",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.protocol_debug_print",
+      "env": [
+        "OTEL_EBPF_PROTOCOL_DEBUG_PRINT"
+      ]
+    },
+    {
+      "path": "capture.engine.maps.global_scale_factor",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.maps_config.global_scale_factor",
+      "env": []
+    },
+    {
+      "path": "capture.engine.pid_filter.disabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "discovery.bpf_pid_filter_off",
+      "env": [
+        "BEYLA_BPF_PID_FILTER_OFF"
+      ]
+    },
+    {
+      "path": "capture.engine.propagation.context_propagation",
+      "enum_values": [
+        "all",
+        "disabled",
+        "headers",
+        "ip",
+        "tcp"
+      ],
+      "class": "existing-v1",
+      "v1_path": "ebpf.context_propagation",
+      "env": [
+        "OTEL_EBPF_BPF_CONTEXT_PROPAGATION"
+      ],
+      "value_mappings": {
+        "all": [
+          "ebpf.context_propagation"
+        ],
+        "disabled": [
+          "ebpf.context_propagation"
+        ],
+        "headers": [
+          "ebpf.context_propagation"
+        ],
+        "ip": [
+          "ebpf.context_propagation"
+        ],
+        "tcp": [
+          "ebpf.context_propagation"
+        ]
+      },
+      "value_translations": {
+        "all": "all",
+        "disabled": "disabled",
+        "headers": "headers",
+        "ip": "ip",
+        "tcp": "tcp"
+      },
+      "reason": "The v1 mode values are identity-mapped; `ip` is deprecated and has no effect in both configurations."
+    },
+    {
+      "path": "capture.engine.propagation.disable_black_box_cp",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.disable_black_box_cp",
+      "env": [
+        "OTEL_EBPF_BPF_DISABLE_BLACK_BOX_CP"
+      ]
+    },
+    {
+      "path": "capture.engine.propagation.override_bpfloop_enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.override_bpfloop_enabled",
+      "env": [
+        "OTEL_EBPF_OVERRIDE_BPF_LOOP_ENABLED"
+      ]
+    },
+    {
+      "path": "capture.engine.propagation.populate_trace_context",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.populate_trace_context",
+      "env": [
+        "OTEL_EBPF_BPF_POPULATE_TRACE_CONTEXT"
+      ]
+    },
+    {
+      "path": "capture.engine.traffic.control_backend",
+      "enum_values": [
+        "auto",
+        "tc",
+        "tcx"
+      ],
+      "class": "existing-v1",
+      "v1_path": "ebpf.traffic_control_backend",
+      "env": [
+        "OTEL_EBPF_BPF_TC_BACKEND"
+      ],
+      "value_mappings": {
+        "auto": [
+          "ebpf.traffic_control_backend"
+        ],
+        "tc": [
+          "ebpf.traffic_control_backend"
+        ],
+        "tcx": [
+          "ebpf.traffic_control_backend"
+        ]
+      },
+      "value_translations": {
+        "auto": "auto",
+        "tc": "tc",
+        "tcx": "tcx"
+      }
+    },
+    {
+      "path": "capture.engine.traffic.force_map_reader",
+      "enum_values": [
+        "auto",
+        "batch",
+        "legacy"
+      ],
+      "class": "existing-v1",
+      "v1_path": "ebpf.force_bpf_map_reader",
+      "env": [
+        "OTEL_EBPF_FORCE_BPF_MAP_READER"
+      ],
+      "value_mappings": {
+        "auto": [
+          "ebpf.force_bpf_map_reader"
+        ],
+        "batch": [
+          "ebpf.force_bpf_map_reader"
+        ],
+        "legacy": [
+          "ebpf.force_bpf_map_reader"
+        ]
+      },
+      "value_translations": {
+        "auto": "auto",
+        "batch": "batch",
+        "legacy": "legacy"
+      }
+    },
+    {
+      "path": "capture.engine.traffic.high_request_volume",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.high_request_volume",
+      "env": [
+        "OTEL_EBPF_BPF_HIGH_REQUEST_VOLUME"
+      ]
+    },
+    {
+      "path": "capture.engine.transactions.max_duration",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.max_transaction_time",
+      "env": [
+        "OTEL_EBPF_BPF_MAX_TRANSACTION_TIME"
+      ]
+    },
+    {
+      "path": "capture.exceptions.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "exceptions.enabled",
+      "env": [
+        "BEYLA_EXCEPTIONS_ENABLED"
+      ]
+    },
+    {
+      "path": "capture.exceptions.go.formatted_errors",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "exceptions.go.formatted_errors",
+      "env": []
+    },
+    {
+      "path": "capture.exceptions.go.panics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "exceptions.go.panics",
+      "env": []
+    },
+    {
+      "path": "capture.exceptions.python.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "exceptions.python.enabled",
+      "env": []
+    },
+    {
+      "path": "capture.instrumentation.aerospike.buffer_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.buffer_sizes.aerospike",
+      "env": [
+        "OTEL_EBPF_BPF_BUFFER_SIZE_AEROSPIKE"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.aerospike.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.aerospike.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.aerospike.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.aerospike.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.aerospike.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.aerospike.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.couchbase.db_cache_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.couchbase_db_cache_size",
+      "env": [
+        "OTEL_EBPF_COUCHBASE_DB_CACHE_SIZE"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.couchbase.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.couchbase.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.couchbase.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.couchbase.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.couchbase.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.couchbase.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.db.sanitize_query_text",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "attributes.sanitize_sql_query_text",
+      "env": [
+        "BEYLA_SANITIZE_SQL_QUERY_TEXT"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.dns.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.dns.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.dns.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.dns.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.dns.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.dns.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.dns.request_timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.dns_request_timeout",
+      "env": [
+        "OTEL_EBPF_BPF_DNS_REQUEST_TIMEOUT"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.gpu.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.gpu.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.gpu.enabled_mode",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.instrument_cuda",
+      "env": [
+        "OTEL_EBPF_INSTRUMENT_CUDA"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.gpu.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.gpu.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.gpu.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.gpu.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.grpc.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.grpc.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.grpc.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.grpc.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.grpc.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.grpc.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.buffer_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.buffer_sizes.http",
+      "env": [
+        "OTEL_EBPF_BPF_BUFFER_SIZE_HTTP"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.enabled.body_size_metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "metrics.features[]",
+      "env": [
+        "OTEL_EBPF_METRICS_FEATURES"
+      ],
+      "reason": "Enable or disable the `application_sizes` feature in the v1 metrics feature list."
+    },
+    {
+      "path": "capture.instrumentation.http.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.http.enabled.request_phase_spans",
+      "enum_values": [],
+      "class": "alias",
+      "reason": "HTTP request-phase span generation; unset alias preserves the pinned OBI v2 default.",
+      "v1_path": "otel_traces_export.http_request_phase_spans",
+      "env": [
+        "BEYLA_HTTP_REQUEST_PHASE_SPANS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.payload_extraction.enabled[]",
+      "enum_values": [
+        "graphql",
+        "elasticsearch",
+        "aws_s3",
+        "aws_sqs",
+        "aws_sns",
+        "sqlpp",
+        "openai",
+        "anthropic",
+        "gemini",
+        "qwen",
+        "bedrock",
+        "mcp",
+        "ollama",
+        "cohere",
+        "openai_compatible",
+        "embedding",
+        "rerank",
+        "retrieval",
+        "jsonrpc",
+        "enrichment",
+        "genai",
+        "database",
+        "aws",
+        "all",
+        "*"
+      ],
+      "class": "existing-v1",
+      "reason": "Each enum token enables the listed v1 boolean extractor flag(s); aggregate tokens expand to their constituent flags, while `all` and `*` intentionally exclude HTTP enrichment in the pinned converter.",
+      "v1_path": [
+        "ebpf.payload_extraction.http.graphql.enabled",
+        "ebpf.payload_extraction.http.elasticsearch.enabled",
+        "ebpf.payload_extraction.http.aws.s3",
+        "ebpf.payload_extraction.http.aws.sqs",
+        "ebpf.payload_extraction.http.aws.sns",
+        "ebpf.payload_extraction.http.sqlpp.enabled",
+        "ebpf.payload_extraction.http.genai.openai.enabled",
+        "ebpf.payload_extraction.http.genai.anthropic.enabled",
+        "ebpf.payload_extraction.http.genai.gemini.enabled",
+        "ebpf.payload_extraction.http.genai.qwen.enabled",
+        "ebpf.payload_extraction.http.genai.bedrock.enabled",
+        "ebpf.payload_extraction.http.genai.mcp.enabled",
+        "ebpf.payload_extraction.http.genai.ollama.enabled",
+        "ebpf.payload_extraction.http.genai.cohere.enabled",
+        "ebpf.payload_extraction.http.genai.openai_compatible.enabled",
+        "ebpf.payload_extraction.http.genai.embedding.enabled",
+        "ebpf.payload_extraction.http.genai.rerank.enabled",
+        "ebpf.payload_extraction.http.genai.retrieval.enabled",
+        "ebpf.payload_extraction.http.jsonrpc.enabled",
+        "ebpf.payload_extraction.http.enrichment.enabled"
+      ],
+      "value_mappings": {
+        "graphql": [
+          "ebpf.payload_extraction.http.graphql.enabled"
+        ],
+        "elasticsearch": [
+          "ebpf.payload_extraction.http.elasticsearch.enabled"
+        ],
+        "aws_s3": [
+          "ebpf.payload_extraction.http.aws.s3"
+        ],
+        "aws_sqs": [
+          "ebpf.payload_extraction.http.aws.sqs"
+        ],
+        "aws_sns": [
+          "ebpf.payload_extraction.http.aws.sns"
+        ],
+        "sqlpp": [
+          "ebpf.payload_extraction.http.sqlpp.enabled"
+        ],
+        "openai": [
+          "ebpf.payload_extraction.http.genai.openai.enabled"
+        ],
+        "anthropic": [
+          "ebpf.payload_extraction.http.genai.anthropic.enabled"
+        ],
+        "gemini": [
+          "ebpf.payload_extraction.http.genai.gemini.enabled"
+        ],
+        "qwen": [
+          "ebpf.payload_extraction.http.genai.qwen.enabled"
+        ],
+        "bedrock": [
+          "ebpf.payload_extraction.http.genai.bedrock.enabled"
+        ],
+        "mcp": [
+          "ebpf.payload_extraction.http.genai.mcp.enabled"
+        ],
+        "ollama": [
+          "ebpf.payload_extraction.http.genai.ollama.enabled"
+        ],
+        "cohere": [
+          "ebpf.payload_extraction.http.genai.cohere.enabled"
+        ],
+        "openai_compatible": [
+          "ebpf.payload_extraction.http.genai.openai_compatible.enabled"
+        ],
+        "embedding": [
+          "ebpf.payload_extraction.http.genai.embedding.enabled"
+        ],
+        "rerank": [
+          "ebpf.payload_extraction.http.genai.rerank.enabled"
+        ],
+        "retrieval": [
+          "ebpf.payload_extraction.http.genai.retrieval.enabled"
+        ],
+        "jsonrpc": [
+          "ebpf.payload_extraction.http.jsonrpc.enabled"
+        ],
+        "enrichment": [
+          "ebpf.payload_extraction.http.enrichment.enabled"
+        ],
+        "aws": [
+          "ebpf.payload_extraction.http.aws.s3",
+          "ebpf.payload_extraction.http.aws.sqs",
+          "ebpf.payload_extraction.http.aws.sns"
+        ],
+        "genai": [
+          "ebpf.payload_extraction.http.genai.openai.enabled",
+          "ebpf.payload_extraction.http.genai.anthropic.enabled",
+          "ebpf.payload_extraction.http.genai.gemini.enabled",
+          "ebpf.payload_extraction.http.genai.qwen.enabled",
+          "ebpf.payload_extraction.http.genai.bedrock.enabled",
+          "ebpf.payload_extraction.http.genai.mcp.enabled",
+          "ebpf.payload_extraction.http.genai.ollama.enabled",
+          "ebpf.payload_extraction.http.genai.cohere.enabled",
+          "ebpf.payload_extraction.http.genai.openai_compatible.enabled",
+          "ebpf.payload_extraction.http.genai.embedding.enabled",
+          "ebpf.payload_extraction.http.genai.rerank.enabled",
+          "ebpf.payload_extraction.http.genai.retrieval.enabled"
+        ],
+        "database": [
+          "ebpf.payload_extraction.http.elasticsearch.enabled",
+          "ebpf.payload_extraction.http.sqlpp.enabled"
+        ],
+        "all": [
+          "ebpf.payload_extraction.http.graphql.enabled",
+          "ebpf.payload_extraction.http.elasticsearch.enabled",
+          "ebpf.payload_extraction.http.aws.s3",
+          "ebpf.payload_extraction.http.aws.sqs",
+          "ebpf.payload_extraction.http.aws.sns",
+          "ebpf.payload_extraction.http.sqlpp.enabled",
+          "ebpf.payload_extraction.http.genai.openai.enabled",
+          "ebpf.payload_extraction.http.genai.anthropic.enabled",
+          "ebpf.payload_extraction.http.genai.gemini.enabled",
+          "ebpf.payload_extraction.http.genai.qwen.enabled",
+          "ebpf.payload_extraction.http.genai.bedrock.enabled",
+          "ebpf.payload_extraction.http.genai.mcp.enabled",
+          "ebpf.payload_extraction.http.genai.ollama.enabled",
+          "ebpf.payload_extraction.http.genai.cohere.enabled",
+          "ebpf.payload_extraction.http.genai.openai_compatible.enabled",
+          "ebpf.payload_extraction.http.genai.embedding.enabled",
+          "ebpf.payload_extraction.http.genai.rerank.enabled",
+          "ebpf.payload_extraction.http.genai.retrieval.enabled",
+          "ebpf.payload_extraction.http.jsonrpc.enabled"
+        ],
+        "*": [
+          "ebpf.payload_extraction.http.graphql.enabled",
+          "ebpf.payload_extraction.http.elasticsearch.enabled",
+          "ebpf.payload_extraction.http.aws.s3",
+          "ebpf.payload_extraction.http.aws.sqs",
+          "ebpf.payload_extraction.http.aws.sns",
+          "ebpf.payload_extraction.http.sqlpp.enabled",
+          "ebpf.payload_extraction.http.genai.openai.enabled",
+          "ebpf.payload_extraction.http.genai.anthropic.enabled",
+          "ebpf.payload_extraction.http.genai.gemini.enabled",
+          "ebpf.payload_extraction.http.genai.qwen.enabled",
+          "ebpf.payload_extraction.http.genai.bedrock.enabled",
+          "ebpf.payload_extraction.http.genai.mcp.enabled",
+          "ebpf.payload_extraction.http.genai.ollama.enabled",
+          "ebpf.payload_extraction.http.genai.cohere.enabled",
+          "ebpf.payload_extraction.http.genai.openai_compatible.enabled",
+          "ebpf.payload_extraction.http.genai.embedding.enabled",
+          "ebpf.payload_extraction.http.genai.rerank.enabled",
+          "ebpf.payload_extraction.http.genai.retrieval.enabled",
+          "ebpf.payload_extraction.http.jsonrpc.enabled"
+        ]
+      },
+      "env": [
+        "BEYLA_EBPF_HTTP_AWS_S3",
+        "BEYLA_EBPF_HTTP_AWS_SNS",
+        "BEYLA_EBPF_HTTP_AWS_SQS",
+        "BEYLA_EBPF_HTTP_GENAI_COHERE_ENABLED",
+        "OTEL_EBPF_HTTP_ANTHROPIC_ENABLED",
+        "OTEL_EBPF_HTTP_BEDROCK_ENABLED",
+        "OTEL_EBPF_HTTP_ELASTICSEARCH_ENABLED",
+        "OTEL_EBPF_HTTP_ENRICHMENT_ENABLED",
+        "OTEL_EBPF_HTTP_GEMINI_ENABLED",
+        "OTEL_EBPF_HTTP_GENAI_EMBEDDING_ENABLED",
+        "OTEL_EBPF_HTTP_GRAPHQL_ENABLED",
+        "OTEL_EBPF_HTTP_JSONRPC_ENABLED",
+        "OTEL_EBPF_HTTP_MCP_ENABLED",
+        "OTEL_EBPF_HTTP_OLLAMA_ENABLED",
+        "OTEL_EBPF_HTTP_OPENAI_COMPATIBLE_ENABLED",
+        "OTEL_EBPF_HTTP_OPENAI_ENABLED",
+        "OTEL_EBPF_HTTP_QWEN_ENABLED",
+        "OTEL_EBPF_HTTP_RERANK_ENABLED",
+        "OTEL_EBPF_HTTP_RETRIEVAL_ENABLED",
+        "OTEL_EBPF_HTTP_SQLPP_ENABLED"
+      ],
+      "value_translations": {
+        "graphql": true,
+        "elasticsearch": true,
+        "aws_s3": true,
+        "aws_sqs": true,
+        "aws_sns": true,
+        "sqlpp": true,
+        "openai": true,
+        "anthropic": true,
+        "gemini": true,
+        "qwen": true,
+        "bedrock": true,
+        "mcp": true,
+        "ollama": true,
+        "cohere": true,
+        "openai_compatible": true,
+        "embedding": true,
+        "rerank": true,
+        "retrieval": true,
+        "jsonrpc": true,
+        "enrichment": true,
+        "genai": true,
+        "database": true,
+        "aws": true,
+        "all": true,
+        "*": true
+      }
+    },
+    {
+      "path": "capture.instrumentation.http.payload_extraction.enrichment.policy.default_action.body",
+      "enum_values": [
+        "include",
+        "exclude",
+        "obfuscate"
+      ],
+      "class": "existing-v1",
+      "v1_path": "ebpf.payload_extraction.http.enrichment.policy.default_action.body",
+      "env": [],
+      "value_mappings": {
+        "include": [
+          "ebpf.payload_extraction.http.enrichment.policy.default_action.body"
+        ],
+        "exclude": [
+          "ebpf.payload_extraction.http.enrichment.policy.default_action.body"
+        ],
+        "obfuscate": [
+          "ebpf.payload_extraction.http.enrichment.policy.default_action.body"
+        ]
+      },
+      "value_translations": {
+        "include": "include",
+        "exclude": "exclude",
+        "obfuscate": "obfuscate"
+      }
+    },
+    {
+      "path": "capture.instrumentation.http.payload_extraction.enrichment.policy.default_action.headers",
+      "enum_values": [
+        "include",
+        "exclude",
+        "obfuscate"
+      ],
+      "class": "existing-v1",
+      "v1_path": "ebpf.payload_extraction.http.enrichment.policy.default_action.headers",
+      "env": [],
+      "value_mappings": {
+        "include": [
+          "ebpf.payload_extraction.http.enrichment.policy.default_action.headers"
+        ],
+        "exclude": [
+          "ebpf.payload_extraction.http.enrichment.policy.default_action.headers"
+        ],
+        "obfuscate": [
+          "ebpf.payload_extraction.http.enrichment.policy.default_action.headers"
+        ]
+      },
+      "value_translations": {
+        "include": "include",
+        "exclude": "exclude",
+        "obfuscate": "obfuscate"
+      }
+    },
+    {
+      "path": "capture.instrumentation.http.payload_extraction.enrichment.policy.obfuscation_string",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.payload_extraction.http.enrichment.policy.obfuscation_string",
+      "env": [
+        "OTEL_EBPF_HTTP_ENRICHMENT_OBFUSCATION_STRING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.payload_extraction.enrichment.rules[].*",
+      "enum_values": [],
+      "class": "reserved",
+      "reason": "This schema extension slot is accepted, but the pinned converter does not copy unknown properties into runtime configuration.",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      instrumentation:\n        http:\n          payload_extraction:\n            enabled: [enrichment]\n            enrichment:\n              rules:\n                - action: include\n                  type: headers\n                  scope: request\n                  match:\n                    patterns: [\"x-request-id\"]\n                  x_probe: true\n",
+      "baseline_probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      instrumentation:\n        http:\n          payload_extraction:\n            enabled: [enrichment]\n            enrichment:\n              rules:\n                - action: include\n                  type: headers\n                  scope: request\n                  match:\n                    patterns: [\"x-request-id\"]\n"
+    },
+    {
+      "path": "capture.instrumentation.http.payload_extraction.sqlpp.endpoint_patterns[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.payload_extraction.http.sqlpp.endpoint_patterns[]",
+      "env": [
+        "OTEL_EBPF_HTTP_SQLPP_ENDPOINT_PATTERNS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.payload_extraction.sqlpp.prepared_statements_cache_size",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "ebpf.payload_extraction.http.sqlpp.prepared_statements_cache_size",
+      "env": [
+        "BEYLA_EBPF_HTTP_SQLPP_PREPARED_STATEMENTS_CACHE_SIZE"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.query_parameters.redaction.names[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "attributes.sensitive_query_params.add[]",
+        "attributes.sensitive_query_params.remove[]"
+      ],
+      "env": [],
+      "reason": "OBI names replace the complete redaction set; v1 expresses the same set by removing all defaults and adding the requested names."
+    },
+    {
+      "path": "capture.instrumentation.http.query_parameters.redaction.replacement",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "attributes.sensitive_query_params.replacement",
+      "env": [
+        "BEYLA_ATTRIBUTES_SENSITIVE_QUERY_PARAMS_REPLACEMENT"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.request_timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.http_request_timeout",
+      "env": [
+        "OTEL_EBPF_BPF_HTTP_REQUEST_TIMEOUT"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.discovery.disabled_languages[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "discovery.disabled_route_harvesters[]",
+      "env": []
+    },
+    {
+      "path": "capture.instrumentation.http.routes.discovery.java.delay",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "discovery.route_harvester_advanced.java_harvest_delay",
+      "env": [
+        "OTEL_EBPF_JAVA_ROUTE_HARVEST_DELAY"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.discovery.timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "discovery.route_harvester_timeout",
+      "env": [
+        "OTEL_EBPF_ROUTE_HARVESTER_TIMEOUT"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.incoming.ignore_mode",
+      "enum_values": [
+        "metrics",
+        "traces",
+        "all"
+      ],
+      "class": "alias",
+      "v1_path": "routes.incoming.ignore_mode",
+      "env": [
+        "BEYLA_ROUTES_INCOMING"
+      ],
+      "value_mappings": {
+        "metrics": [
+          "routes.incoming.ignore_mode"
+        ],
+        "traces": [
+          "routes.incoming.ignore_mode"
+        ],
+        "all": [
+          "routes.incoming.ignore_mode"
+        ]
+      },
+      "value_translations": {
+        "metrics": "metrics",
+        "traces": "traces",
+        "all": "all"
+      }
+    },
+    {
+      "path": "capture.instrumentation.http.routes.incoming.ignored_patterns[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "routes.incoming.ignored_patterns[]",
+      "env": [
+        "BEYLA_ROUTES_INCOMING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.incoming.max_path_segment_cardinality",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "routes.incoming.max_path_segment_cardinality",
+      "env": [
+        "BEYLA_ROUTES_INCOMING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.incoming.patterns[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "routes.incoming.patterns[]",
+      "env": [
+        "BEYLA_ROUTES_INCOMING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.incoming.unmatched",
+      "enum_values": [
+        "unset",
+        "path",
+        "wildcard",
+        "heuristic",
+        "low-cardinality"
+      ],
+      "class": "alias",
+      "v1_path": "routes.incoming.unmatched",
+      "env": [
+        "BEYLA_ROUTES_INCOMING"
+      ],
+      "value_mappings": {
+        "unset": [
+          "routes.incoming.unmatched"
+        ],
+        "path": [
+          "routes.incoming.unmatched"
+        ],
+        "wildcard": [
+          "routes.incoming.unmatched"
+        ],
+        "heuristic": [
+          "routes.incoming.unmatched"
+        ],
+        "low-cardinality": [
+          "routes.incoming.unmatched"
+        ]
+      },
+      "value_translations": {
+        "unset": "unset",
+        "path": "path",
+        "wildcard": "wildcard",
+        "heuristic": "heuristic",
+        "low-cardinality": "low-cardinality"
+      }
+    },
+    {
+      "path": "capture.instrumentation.http.routes.incoming.wildcard_char",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "routes.incoming.wildcard_char",
+      "env": [
+        "BEYLA_ROUTES_INCOMING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.outgoing.ignore_mode",
+      "enum_values": [
+        "metrics",
+        "traces",
+        "all"
+      ],
+      "class": "alias",
+      "v1_path": "routes.outgoing.ignore_mode",
+      "env": [
+        "BEYLA_ROUTES_OUTGOING"
+      ],
+      "value_mappings": {
+        "metrics": [
+          "routes.outgoing.ignore_mode"
+        ],
+        "traces": [
+          "routes.outgoing.ignore_mode"
+        ],
+        "all": [
+          "routes.outgoing.ignore_mode"
+        ]
+      },
+      "value_translations": {
+        "metrics": "metrics",
+        "traces": "traces",
+        "all": "all"
+      }
+    },
+    {
+      "path": "capture.instrumentation.http.routes.outgoing.ignored_patterns[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "routes.outgoing.ignored_patterns[]",
+      "env": [
+        "BEYLA_ROUTES_OUTGOING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.outgoing.max_path_segment_cardinality",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "routes.outgoing.max_path_segment_cardinality",
+      "env": [
+        "BEYLA_ROUTES_OUTGOING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.outgoing.patterns[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "routes.outgoing.patterns[]",
+      "env": [
+        "BEYLA_ROUTES_OUTGOING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.routes.outgoing.unmatched",
+      "enum_values": [
+        "unset",
+        "path",
+        "wildcard",
+        "heuristic",
+        "low-cardinality"
+      ],
+      "class": "alias",
+      "v1_path": "routes.outgoing.unmatched",
+      "env": [
+        "BEYLA_ROUTES_OUTGOING"
+      ],
+      "value_mappings": {
+        "unset": [
+          "routes.outgoing.unmatched"
+        ],
+        "path": [
+          "routes.outgoing.unmatched"
+        ],
+        "wildcard": [
+          "routes.outgoing.unmatched"
+        ],
+        "heuristic": [
+          "routes.outgoing.unmatched"
+        ],
+        "low-cardinality": [
+          "routes.outgoing.unmatched"
+        ]
+      },
+      "value_translations": {
+        "unset": "unset",
+        "path": "path",
+        "wildcard": "wildcard",
+        "heuristic": "heuristic",
+        "low-cardinality": "low-cardinality"
+      }
+    },
+    {
+      "path": "capture.instrumentation.http.routes.outgoing.wildcard_char",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "routes.outgoing.wildcard_char",
+      "env": [
+        "BEYLA_ROUTES_OUTGOING"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.http.track_request_headers",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.track_request_headers",
+      "env": [
+        "OTEL_EBPF_BPF_TRACK_REQUEST_HEADERS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.kafka.buffer_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.buffer_sizes.kafka",
+      "env": [
+        "OTEL_EBPF_BPF_BUFFER_SIZE_KAFKA"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.kafka.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.kafka.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.kafka.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.kafka.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.kafka.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.kafka.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.kafka.topic_uuid_cache_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.kafka_topic_uuid_cache_size",
+      "env": [
+        "OTEL_KAFKA_TOPIC_UUID_CACHE_SIZE"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.mongo.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.mongo.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.mongo.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.mongo.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.mongo.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.mongo.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.mongo.requests_cache_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.mongo_requests_cache_size",
+      "env": [
+        "OTEL_EBPF_BPF_MONGO_REQUESTS_CACHE_SIZE"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.redis.db_cache.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.redis_db_cache.enabled",
+      "env": [
+        "OTEL_EBPF_BPF_REDIS_DB_CACHE_ENABLED"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.redis.db_cache.max_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.redis_db_cache.max_size",
+      "env": [
+        "OTEL_EBPF_BPF_REDIS_DB_CACHE_MAX_SIZE"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.redis.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.redis.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.redis.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.redis.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.redis.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.redis.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.enabled.metrics",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "otel_metrics_export.instrumentations[]",
+        "prometheus_export.instrumentations[]"
+      ],
+      "env": [
+        "OTEL_EBPF_METRICS_INSTRUMENTATIONS",
+        "OTEL_EBPF_PROMETHEUS_INSTRUMENTATIONS"
+      ],
+      "reason": "This OBI metrics enablement applies to both exporters; include the instrumentation in both v1 metrics-exporter lists."
+    },
+    {
+      "path": "capture.instrumentation.sql.enabled.traces",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.instrumentations[]",
+      "env": [
+        "OTEL_EBPF_TRACES_INSTRUMENTATIONS"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Metrics.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.filters.traces.*.match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "filter.application_by_instrumentation.*.Traces.*.not_match",
+      "env": [
+        "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.heuristic_detect",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.heuristic_sql_detect",
+      "env": [
+        "OTEL_EBPF_HEURISTIC_SQL_DETECT"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.mssql.buffer_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.buffer_sizes.mssql",
+      "env": [
+        "OTEL_EBPF_BPF_BUFFER_SIZE_MSSQL"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.mssql.prepared_statements_cache_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.mssql_prepared_statements_cache_size",
+      "env": [
+        "OTEL_EBPF_BPF_MSSQL_PREPARED_STATEMENTS_CACHE_SIZE"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.mysql.buffer_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.buffer_sizes.mysql",
+      "env": [
+        "OTEL_EBPF_BPF_BUFFER_SIZE_MYSQL"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.mysql.prepared_statements_cache_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.mysql_prepared_statements_cache_size",
+      "env": [
+        "OTEL_EBPF_BPF_MYSQL_PREPARED_STATEMENTS_CACHE_SIZE"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.postgres.buffer_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.buffer_sizes.postgres",
+      "env": [
+        "OTEL_EBPF_BPF_BUFFER_SIZE_POSTGRES"
+      ]
+    },
+    {
+      "path": "capture.instrumentation.sql.postgres.prepared_statements_cache_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.postgres_prepared_statements_cache_size",
+      "env": [
+        "OTEL_EBPF_BPF_POSTGRES_PREPARED_STATEMENTS_CACHE_SIZE"
+      ]
+    },
+    {
+      "path": "capture.limits.metric_span_names",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "attributes.metric_span_names_limit",
+      "env": [
+        "BEYLA_METRIC_SPAN_NAMES_LIMIT"
+      ]
+    },
+    {
+      "path": "capture.limits.network_packets",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.cache_max_flows",
+      "env": [
+        "OTEL_EBPF_NETWORK_CACHE_MAX_FLOWS"
+      ]
+    },
+    {
+      "path": "capture.metrics.features[]",
+      "enum_values": [
+        "*",
+        "all",
+        "application",
+        "application_red",
+        "application_runtime",
+        "application_service_graph",
+        "application_service_graph_connection_info",
+        "application_sizes",
+        "application_span",
+        "application_span_otel",
+        "application_span_sizes",
+        "ebpf",
+        "network",
+        "network_flow_packets",
+        "network_inter_zone",
+        "stats",
+        "stats_tcp_failed_connections",
+        "stats_tcp_io",
+        "stats_tcp_resets",
+        "stats_tcp_retransmits",
+        "stats_tcp_rtt",
+        "stats_tcp_successful_connections"
+      ],
+      "class": "existing-v1",
+      "v1_path": "metrics.features[]",
+      "env": [
+        "OTEL_EBPF_METRICS_FEATURES"
+      ],
+      "value_mappings": {
+        "*": [
+          "metrics.features[]"
+        ],
+        "all": [
+          "metrics.features[]"
+        ],
+        "application": [
+          "metrics.features[]"
+        ],
+        "application_red": [
+          "metrics.features[]"
+        ],
+        "application_runtime": [
+          "metrics.features[]"
+        ],
+        "application_service_graph": [
+          "metrics.features[]"
+        ],
+        "application_service_graph_connection_info": [
+          "metrics.features[]"
+        ],
+        "application_sizes": [
+          "metrics.features[]"
+        ],
+        "application_span": [
+          "metrics.features[]"
+        ],
+        "application_span_otel": [
+          "metrics.features[]"
+        ],
+        "application_span_sizes": [
+          "metrics.features[]"
+        ],
+        "ebpf": [
+          "metrics.features[]"
+        ],
+        "network": [
+          "metrics.features[]"
+        ],
+        "network_flow_packets": [
+          "metrics.features[]"
+        ],
+        "network_inter_zone": [
+          "metrics.features[]"
+        ],
+        "stats": [
+          "metrics.features[]"
+        ],
+        "stats_tcp_failed_connections": [
+          "metrics.features[]"
+        ],
+        "stats_tcp_io": [
+          "metrics.features[]"
+        ],
+        "stats_tcp_resets": [
+          "metrics.features[]"
+        ],
+        "stats_tcp_retransmits": [
+          "metrics.features[]"
+        ],
+        "stats_tcp_rtt": [
+          "metrics.features[]"
+        ],
+        "stats_tcp_successful_connections": [
+          "metrics.features[]"
+        ]
+      },
+      "value_translations": {
+        "*": "*",
+        "all": "all",
+        "application": "application",
+        "application_red": "application_red",
+        "application_runtime": "application_runtime",
+        "application_service_graph": "application_service_graph",
+        "application_service_graph_connection_info": "application_service_graph_connection_info",
+        "application_sizes": "application_sizes",
+        "application_span": "application_span",
+        "application_span_otel": "application_span_otel",
+        "application_span_sizes": "application_span_sizes",
+        "ebpf": "ebpf",
+        "network": "network",
+        "network_flow_packets": "network_flow_packets",
+        "network_inter_zone": "network_inter_zone",
+        "stats": "stats",
+        "stats_tcp_failed_connections": "stats_tcp_failed_connections",
+        "stats_tcp_io": "stats_tcp_io",
+        "stats_tcp_resets": "stats_tcp_resets",
+        "stats_tcp_retransmits": "stats_tcp_retransmits",
+        "stats_tcp_rtt": "stats_tcp_rtt",
+        "stats_tcp_successful_connections": "stats_tcp_successful_connections"
+      }
+    },
+    {
+      "path": "capture.metrics.target_info.enabled",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "metrics.target_info.enabled",
+      "env": [
+        "BEYLA_METRICS_TARGET_INFO_ENABLED"
+      ]
+    },
+    {
+      "path": "capture.network.capture.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.network.capture.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      network:\n        capture:\n          x_probe: true\n"
+    },
+    {
+      "path": "capture.network.capture.buffer_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.buffer_sizes.tcp",
+      "env": [
+        "OTEL_EBPF_BPF_BUFFER_SIZE_TCP"
+      ]
+    },
+    {
+      "path": "capture.network.capture.diagnostics.print_flows",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.print_flows",
+      "env": [
+        "OTEL_EBPF_NETWORK_PRINT_FLOWS"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.enable",
+      "env": [
+        "OTEL_EBPF_NETWORK_METRICS"
+      ]
+    },
+    {
+      "path": "capture.network.capture.endpoint_identity.agent_ip",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.agent_ip",
+      "env": [
+        "OTEL_EBPF_NETWORK_AGENT_IP"
+      ]
+    },
+    {
+      "path": "capture.network.capture.endpoint_identity.agent_ip_family",
+      "enum_values": [
+        "any",
+        "ipv4",
+        "ipv6"
+      ],
+      "class": "existing-v1",
+      "v1_path": "network.agent_ip_type",
+      "env": [
+        "OTEL_EBPF_NETWORK_AGENT_IP_TYPE"
+      ],
+      "value_mappings": {
+        "any": [
+          "network.agent_ip_type"
+        ],
+        "ipv4": [
+          "network.agent_ip_type"
+        ],
+        "ipv6": [
+          "network.agent_ip_type"
+        ]
+      },
+      "value_translations": {
+        "any": "any",
+        "ipv4": "ipv4",
+        "ipv6": "ipv6"
+      }
+    },
+    {
+      "path": "capture.network.capture.endpoint_identity.agent_ip_interface",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.agent_ip_iface",
+      "env": [
+        "OTEL_EBPF_NETWORK_AGENT_IP_IFACE"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enrichment.geo_ip.cache.size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.geo_ip.cache_len",
+      "env": [
+        "OTEL_EBPF_GEOIP_CACHE_LEN"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enrichment.geo_ip.cache.ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.geo_ip.cache_expiry",
+      "env": [
+        "OTEL_EBPF_GEOIP_CACHE_TTL"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enrichment.geo_ip.ipinfo.path",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.geo_ip.ipinfo.path",
+      "env": [
+        "OTEL_EBPF_GEOIP_IPINFO_PATH"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enrichment.geo_ip.maxmind.asn_path",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.geo_ip.maxmind.asn_path",
+      "env": [
+        "OTEL_EBPF_GEOIP_MAXMIND_ASN_PATH"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enrichment.geo_ip.maxmind.country_path",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.geo_ip.maxmind.country_path",
+      "env": [
+        "OTEL_EBPF_GEOIP_MAXMIND_COUNTRY_PATH"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enrichment.reverse_dns.cache.size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.reverse_dns.cache_len",
+      "env": [
+        "OTEL_EBPF_REVERSE_DNS_CACHE_LEN"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enrichment.reverse_dns.cache.ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.reverse_dns.cache_expiry",
+      "env": [
+        "OTEL_EBPF_REVERSE_DNS_CACHE_TTL"
+      ]
+    },
+    {
+      "path": "capture.network.capture.enrichment.reverse_dns.mode",
+      "enum_values": [
+        "none",
+        "local",
+        "ebpf"
+      ],
+      "class": "existing-v1",
+      "v1_path": "network.reverse_dns.type",
+      "env": [
+        "OTEL_EBPF_REVERSE_DNS_TYPE"
+      ],
+      "value_mappings": {
+        "none": [
+          "network.reverse_dns.type"
+        ],
+        "local": [
+          "network.reverse_dns.type"
+        ],
+        "ebpf": [
+          "network.reverse_dns.type"
+        ]
+      },
+      "value_translations": {
+        "none": "none",
+        "local": "local",
+        "ebpf": "ebpf"
+      }
+    },
+    {
+      "path": "capture.network.capture.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "filter.network.*.match",
+      "env": []
+    },
+    {
+      "path": "capture.network.capture.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "filter.network.*.not_match",
+      "env": []
+    },
+    {
+      "path": "capture.network.capture.filters.traces.*.match",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "filter.network.*.match",
+      "env": []
+    },
+    {
+      "path": "capture.network.capture.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "filter.network.*.not_match",
+      "env": []
+    },
+    {
+      "path": "capture.network.capture.flow_lifecycle.active_timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.cache_active_timeout",
+      "env": [
+        "OTEL_EBPF_NETWORK_CACHE_ACTIVE_TIMEOUT"
+      ]
+    },
+    {
+      "path": "capture.network.capture.flow_lifecycle.deduplication.first_come_ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.deduper_fc_ttl",
+      "env": [
+        "OTEL_EBPF_NETWORK_DEDUPER_FC_TTL"
+      ]
+    },
+    {
+      "path": "capture.network.capture.flow_lifecycle.deduplication.strategy",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.deduper",
+      "env": [
+        "OTEL_EBPF_NETWORK_DEDUPER"
+      ]
+    },
+    {
+      "path": "capture.network.capture.flow_lifecycle.guess_ports",
+      "enum_values": [
+        "disable",
+        "ordinal"
+      ],
+      "class": "existing-v1",
+      "v1_path": "network.guess_ports",
+      "env": [
+        "OTEL_EBPF_NETWORK_GUESS_PORTS"
+      ],
+      "value_mappings": {
+        "disable": [
+          "network.guess_ports"
+        ],
+        "ordinal": [
+          "network.guess_ports"
+        ]
+      },
+      "value_translations": {
+        "disable": "disable",
+        "ordinal": "ordinal"
+      }
+    },
+    {
+      "path": "capture.network.capture.flow_lifecycle.max_tracked_flows",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.cache_max_flows",
+      "env": [
+        "OTEL_EBPF_NETWORK_CACHE_MAX_FLOWS"
+      ]
+    },
+    {
+      "path": "capture.network.capture.flow_lifecycle.sampling",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.sampling",
+      "env": [
+        "OTEL_EBPF_NETWORK_SAMPLING"
+      ]
+    },
+    {
+      "path": "capture.network.capture.interface_discovery.mode",
+      "enum_values": [
+        "watch",
+        "poll"
+      ],
+      "class": "existing-v1",
+      "v1_path": "network.listen_interfaces",
+      "env": [
+        "OTEL_EBPF_NETWORK_LISTEN_INTERFACES"
+      ],
+      "value_mappings": {
+        "watch": [
+          "network.listen_interfaces"
+        ],
+        "poll": [
+          "network.listen_interfaces"
+        ]
+      },
+      "value_translations": {
+        "watch": "watch",
+        "poll": "poll"
+      }
+    },
+    {
+      "path": "capture.network.capture.interface_discovery.poll_interval",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.listen_poll_period",
+      "env": [
+        "OTEL_EBPF_NETWORK_LISTEN_POLL_PERIOD"
+      ]
+    },
+    {
+      "path": "capture.network.capture.selection.cidrs[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "network.cidrs[].cidr",
+        "network.cidrs[].name"
+      ],
+      "env": [
+        "OTEL_EBPF_NETWORK_CIDRS"
+      ]
+    },
+    {
+      "path": "capture.network.capture.selection.cidrs[].cidr",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.cidrs[].cidr",
+      "env": [
+        "OTEL_EBPF_NETWORK_CIDRS"
+      ]
+    },
+    {
+      "path": "capture.network.capture.selection.cidrs[].name",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.cidrs[].name",
+      "env": [
+        "OTEL_EBPF_NETWORK_CIDRS"
+      ]
+    },
+    {
+      "path": "capture.network.capture.selection.direction",
+      "enum_values": [
+        "ingress",
+        "egress",
+        "both"
+      ],
+      "class": "existing-v1",
+      "v1_path": "network.direction",
+      "env": [
+        "OTEL_EBPF_NETWORK_DIRECTION"
+      ],
+      "value_mappings": {
+        "ingress": [
+          "network.direction"
+        ],
+        "egress": [
+          "network.direction"
+        ],
+        "both": [
+          "network.direction"
+        ]
+      },
+      "value_translations": {
+        "ingress": "ingress",
+        "egress": "egress",
+        "both": "both"
+      }
+    },
+    {
+      "path": "capture.network.capture.selection.interfaces.exclude[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.exclude_interfaces[]",
+      "env": [
+        "OTEL_EBPF_NETWORK_EXCLUDE_INTERFACES"
+      ]
+    },
+    {
+      "path": "capture.network.capture.selection.interfaces.include[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.interfaces[]",
+      "env": [
+        "OTEL_EBPF_NETWORK_INTERFACES"
+      ]
+    },
+    {
+      "path": "capture.network.capture.selection.protocols.exclude[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.exclude_protocols[]",
+      "env": [
+        "OTEL_EBPF_NETWORK_EXCLUDE_PROTOCOLS"
+      ]
+    },
+    {
+      "path": "capture.network.capture.selection.protocols.include[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "network.protocols[]",
+      "env": [
+        "OTEL_EBPF_NETWORK_PROTOCOLS"
+      ]
+    },
+    {
+      "path": "capture.network.capture.source",
+      "enum_values": [
+        "socket_filter",
+        "tc"
+      ],
+      "class": "existing-v1",
+      "v1_path": "network.source",
+      "env": [
+        "OTEL_EBPF_NETWORK_SOURCE"
+      ],
+      "value_mappings": {
+        "socket_filter": [
+          "network.source"
+        ],
+        "tc": [
+          "network.source"
+        ]
+      },
+      "value_translations": {
+        "socket_filter": "socket_filter",
+        "tc": "tc"
+      }
+    },
+    {
+      "path": "capture.network.stats.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.network.stats.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      network:\n        stats:\n          x_probe: true\n"
+    },
+    {
+      "path": "capture.network.stats.diagnostics.print_stats",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.print_stats",
+      "env": [
+        "OTEL_EBPF_STATS_PRINT_STATS"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "metrics.features",
+      "env": [
+        "OTEL_EBPF_METRICS_FEATURES"
+      ]
+    },
+    {
+      "path": "capture.network.stats.endpoint_identity.agent_ip",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.agent_ip",
+      "env": [
+        "OTEL_EBPF_STATS_AGENT_IP"
+      ]
+    },
+    {
+      "path": "capture.network.stats.endpoint_identity.agent_ip_family",
+      "enum_values": [
+        "any",
+        "ipv4",
+        "ipv6"
+      ],
+      "class": "existing-v1",
+      "v1_path": "stats.agent_ip_type",
+      "env": [
+        "OTEL_EBPF_STATS_AGENT_IP_TYPE"
+      ],
+      "value_mappings": {
+        "any": [
+          "stats.agent_ip_type"
+        ],
+        "ipv4": [
+          "stats.agent_ip_type"
+        ],
+        "ipv6": [
+          "stats.agent_ip_type"
+        ]
+      },
+      "value_translations": {
+        "any": "any",
+        "ipv4": "ipv4",
+        "ipv6": "ipv6"
+      }
+    },
+    {
+      "path": "capture.network.stats.endpoint_identity.agent_ip_interface",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.agent_ip_iface",
+      "env": [
+        "OTEL_EBPF_STATS_AGENT_IP_IFACE"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enrichment.geo_ip.cache.size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.geo_ip.cache_len",
+      "env": [
+        "OTEL_EBPF_GEOIP_CACHE_LEN"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enrichment.geo_ip.cache.ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.geo_ip.cache_expiry",
+      "env": [
+        "OTEL_EBPF_GEOIP_CACHE_TTL"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enrichment.geo_ip.ipinfo.path",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.geo_ip.ipinfo.path",
+      "env": [
+        "OTEL_EBPF_GEOIP_IPINFO_PATH"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enrichment.geo_ip.maxmind.asn_path",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.geo_ip.maxmind.asn_path",
+      "env": [
+        "OTEL_EBPF_GEOIP_MAXMIND_ASN_PATH"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enrichment.geo_ip.maxmind.country_path",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.geo_ip.maxmind.country_path",
+      "env": [
+        "OTEL_EBPF_GEOIP_MAXMIND_COUNTRY_PATH"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enrichment.reverse_dns.cache.size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.reverse_dns.cache_len",
+      "env": [
+        "OTEL_EBPF_REVERSE_DNS_CACHE_LEN"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enrichment.reverse_dns.cache.ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.reverse_dns.cache_expiry",
+      "env": [
+        "OTEL_EBPF_REVERSE_DNS_CACHE_TTL"
+      ]
+    },
+    {
+      "path": "capture.network.stats.enrichment.reverse_dns.mode",
+      "enum_values": [
+        "none",
+        "local",
+        "ebpf"
+      ],
+      "class": "existing-v1",
+      "v1_path": "stats.reverse_dns.type",
+      "env": [
+        "OTEL_EBPF_REVERSE_DNS_TYPE"
+      ],
+      "value_mappings": {
+        "none": [
+          "stats.reverse_dns.type"
+        ],
+        "local": [
+          "stats.reverse_dns.type"
+        ],
+        "ebpf": [
+          "stats.reverse_dns.type"
+        ]
+      },
+      "value_translations": {
+        "none": "none",
+        "local": "local",
+        "ebpf": "ebpf"
+      }
+    },
+    {
+      "path": "capture.network.stats.features[]",
+      "enum_values": [
+        "tcp_rtt",
+        "tcp_failed_connections",
+        "tcp_successful_connections",
+        "tcp_retransmits",
+        "tcp_io",
+        "tcp_resets"
+      ],
+      "class": "existing-v1",
+      "v1_path": "metrics.features[]",
+      "env": [
+        "OTEL_EBPF_METRICS_FEATURES"
+      ],
+      "value_mappings": {
+        "tcp_rtt": [
+          "metrics.features[]"
+        ],
+        "tcp_failed_connections": [
+          "metrics.features[]"
+        ],
+        "tcp_successful_connections": [
+          "metrics.features[]"
+        ],
+        "tcp_retransmits": [
+          "metrics.features[]"
+        ],
+        "tcp_io": [
+          "metrics.features[]"
+        ],
+        "tcp_resets": [
+          "metrics.features[]"
+        ]
+      },
+      "value_translations": {
+        "tcp_rtt": "stats_tcp_rtt",
+        "tcp_failed_connections": "stats_tcp_failed_connections",
+        "tcp_successful_connections": "stats_tcp_successful_connections",
+        "tcp_retransmits": "stats_tcp_retransmits",
+        "tcp_io": "stats_tcp_io",
+        "tcp_resets": "stats_tcp_resets"
+      }
+    },
+    {
+      "path": "capture.network.stats.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "filter.stats.*.match",
+      "env": []
+    },
+    {
+      "path": "capture.network.stats.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "filter.stats.*.not_match",
+      "env": []
+    },
+    {
+      "path": "capture.network.stats.filters.traces.*.match",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "filter.stats.*.match",
+      "env": []
+    },
+    {
+      "path": "capture.network.stats.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "filter.stats.*.not_match",
+      "env": []
+    },
+    {
+      "path": "capture.network.stats.selection.cidrs[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": [
+        "stats.cidrs[].cidr",
+        "stats.cidrs[].name"
+      ],
+      "env": [
+        "OTEL_EBPF_STATS_CIDRS"
+      ]
+    },
+    {
+      "path": "capture.network.stats.selection.cidrs[].cidr",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.cidrs[].cidr",
+      "env": [
+        "OTEL_EBPF_STATS_CIDRS"
+      ]
+    },
+    {
+      "path": "capture.network.stats.selection.cidrs[].name",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "stats.cidrs[].name",
+      "env": [
+        "OTEL_EBPF_STATS_CIDRS"
+      ]
+    },
+    {
+      "path": "capture.policy.default_action",
+      "enum_values": [
+        "include",
+        "exclude"
+      ],
+      "class": "alias",
+      "v1_path": "discovery.capture_policy.default_action",
+      "env": [
+        "BEYLA_DISCOVERY_CAPTURE_POLICY"
+      ],
+      "value_mappings": {
+        "include": [
+          "discovery.capture_policy.default_action"
+        ],
+        "exclude": [
+          "discovery.capture_policy.default_action"
+        ]
+      },
+      "value_translations": {
+        "include": "include",
+        "exclude": "exclude"
+      }
+    },
+    {
+      "path": "capture.policy.match_order",
+      "enum_values": [
+        "first_match_wins",
+        "last_match_wins"
+      ],
+      "class": "alias",
+      "v1_path": "discovery.capture_policy.match_order",
+      "env": [
+        "BEYLA_DISCOVERY_CAPTURE_POLICY"
+      ],
+      "value_mappings": {
+        "first_match_wins": [
+          "discovery.capture_policy.match_order"
+        ],
+        "last_match_wins": [
+          "discovery.capture_policy.match_order"
+        ]
+      },
+      "value_translations": {
+        "first_match_wins": "first_match_wins",
+        "last_match_wins": "last_match_wins"
+      }
+    },
+    {
+      "path": "capture.policy.min_process_age",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "discovery.min_process_age",
+      "env": [
+        "BEYLA_MIN_PROCESS_AGE"
+      ]
+    },
+    {
+      "path": "capture.policy.poll_interval",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "discovery.poll_interval",
+      "env": [
+        "BEYLA_DISCOVERY_POLL_INTERVAL"
+      ]
+    },
+    {
+      "path": "capture.rules[].*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.rules[0].x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      rules:\n        - action: include\n          match:\n            process:\n              exe_path_glob: [\"/bin/checkout\"]\n          x_probe: true\n"
+    },
+    {
+      "path": "capture.rules[].action",
+      "enum_values": [
+        "include",
+        "exclude"
+      ],
+      "class": "alias",
+      "v1_path": "discovery.rules[].action",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ],
+      "value_mappings": {
+        "include": [
+          "discovery.rules[].action"
+        ],
+        "exclude": [
+          "discovery.rules[].action"
+        ]
+      },
+      "value_translations": {
+        "include": "include",
+        "exclude": "exclude"
+      }
+    },
+    {
+      "path": "capture.rules[].description",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].description",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.rules[0].match.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      rules:\n        - action: include\n          match:\n            process:\n              exe_path_glob: [\"/bin/checkout\"]\n            x_probe: true\n"
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.rules[0].match.kubernetes.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      rules:\n        - action: include\n          match:\n            kubernetes:\n              namespace_glob: [\"prod*\"]\n              x_probe: true\n"
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.metadata_glob.*[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.kubernetes.metadata_glob.*[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.metadata_regex.*",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.kubernetes.metadata_regex.*",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.namespace_glob[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.kubernetes.namespace_glob[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.namespace_regex",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.kubernetes.namespace_regex",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.pod_annotations.*[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.kubernetes.pod_annotations.*[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.pod_annotations_regex.*",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.kubernetes.pod_annotations_regex.*",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.pod_labels.*[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.kubernetes.pod_labels.*[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.kubernetes.pod_labels_regex.*",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.kubernetes.pod_labels_regex.*",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.rules[0].match.process.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      rules:\n        - action: include\n          match:\n            process:\n              exe_path_glob: [\"/bin/checkout\"]\n              x_probe: true\n"
+    },
+    {
+      "path": "capture.rules[].match.process.cmd_args_glob[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.cmd_args_glob[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.cmd_args_regex",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.cmd_args_regex",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.containers_only",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.containers_only",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.exe_path_glob[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.exe_path_glob[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.exe_path_regex",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.exe_path_regex",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.exports_otlp.port",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.exports_otlp.port",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.exports_otlp.protocol",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.exports_otlp.protocol",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.language_glob[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.language_glob[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.language_regex",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.language_regex",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.open_ports",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.open_ports.Ranges[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.open_ports[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.open_ports.Ranges[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].match.process.target_pids[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].match.process.target_pids[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES",
+        "BEYLA_TARGET_PID"
+      ]
+    },
+    {
+      "path": "capture.rules[].name",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].name",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.exceptions.enabled",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.exceptions.enabled",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.exceptions.go.formatted_errors",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.exceptions.go.formatted_errors",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.exceptions.go.panics",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.exceptions.go.panics",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.exports.logs",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.exports.logs",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.exports.metrics",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.exports.metrics",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.exports.traces",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.exports.traces",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.group_job_spans",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.group_job_spans",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.http.filters.metrics.*.match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.rules[0].refine.http.filters is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      rules:\n        - action: include\n          match:\n            process:\n              language_glob: [go]\n          refine:\n            http:\n              filters:\n                traces:\n                  team:\n                    match: checkout-*\n"
+    },
+    {
+      "path": "capture.rules[].refine.http.filters.metrics.*.not_match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.rules[0].refine.http.filters is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      rules:\n        - action: include\n          match:\n            process:\n              language_glob: [go]\n          refine:\n            http:\n              filters:\n                traces:\n                  team:\n                    match: checkout-*\n"
+    },
+    {
+      "path": "capture.rules[].refine.http.filters.traces.*.match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.rules[0].refine.http.filters is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      rules:\n        - action: include\n          match:\n            process:\n              language_glob: [go]\n          refine:\n            http:\n              filters:\n                traces:\n                  team:\n                    match: checkout-*\n"
+    },
+    {
+      "path": "capture.rules[].refine.http.filters.traces.*.not_match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.rules[0].refine.http.filters is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      rules:\n        - action: include\n          match:\n            process:\n              language_glob: [go]\n          refine:\n            http:\n              filters:\n                traces:\n                  team:\n                    match: checkout-*\n"
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.incoming.ignore_mode",
+      "enum_values": [
+        "metrics",
+        "traces",
+        "all"
+      ],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.incoming.ignore_mode",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ],
+      "value_mappings": {
+        "metrics": [
+          "discovery.rules[].refine.http.routes.incoming.ignore_mode"
+        ],
+        "traces": [
+          "discovery.rules[].refine.http.routes.incoming.ignore_mode"
+        ],
+        "all": [
+          "discovery.rules[].refine.http.routes.incoming.ignore_mode"
+        ]
+      },
+      "value_translations": {
+        "metrics": "metrics",
+        "traces": "traces",
+        "all": "all"
+      }
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.incoming.ignored_patterns[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.incoming.ignored_patterns[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.incoming.max_path_segment_cardinality",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.incoming.max_path_segment_cardinality",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.incoming.patterns[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.incoming.patterns[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.incoming.unmatched",
+      "enum_values": [
+        "unset",
+        "path",
+        "wildcard",
+        "heuristic",
+        "low-cardinality"
+      ],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.incoming.unmatched",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ],
+      "value_mappings": {
+        "unset": [
+          "discovery.rules[].refine.http.routes.incoming.unmatched"
+        ],
+        "path": [
+          "discovery.rules[].refine.http.routes.incoming.unmatched"
+        ],
+        "wildcard": [
+          "discovery.rules[].refine.http.routes.incoming.unmatched"
+        ],
+        "heuristic": [
+          "discovery.rules[].refine.http.routes.incoming.unmatched"
+        ],
+        "low-cardinality": [
+          "discovery.rules[].refine.http.routes.incoming.unmatched"
+        ]
+      },
+      "value_translations": {
+        "unset": "unset",
+        "path": "path",
+        "wildcard": "wildcard",
+        "heuristic": "heuristic",
+        "low-cardinality": "low-cardinality"
+      }
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.incoming.wildcard_char",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.incoming.wildcard_char",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.outgoing.ignore_mode",
+      "enum_values": [
+        "metrics",
+        "traces",
+        "all"
+      ],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.outgoing.ignore_mode",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ],
+      "value_mappings": {
+        "metrics": [
+          "discovery.rules[].refine.http.routes.outgoing.ignore_mode"
+        ],
+        "traces": [
+          "discovery.rules[].refine.http.routes.outgoing.ignore_mode"
+        ],
+        "all": [
+          "discovery.rules[].refine.http.routes.outgoing.ignore_mode"
+        ]
+      },
+      "value_translations": {
+        "metrics": "metrics",
+        "traces": "traces",
+        "all": "all"
+      }
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.outgoing.ignored_patterns[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.outgoing.ignored_patterns[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.outgoing.max_path_segment_cardinality",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.outgoing.max_path_segment_cardinality",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.outgoing.patterns[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.outgoing.patterns[]",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.outgoing.unmatched",
+      "enum_values": [
+        "unset",
+        "path",
+        "wildcard",
+        "heuristic",
+        "low-cardinality"
+      ],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.outgoing.unmatched",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ],
+      "value_mappings": {
+        "unset": [
+          "discovery.rules[].refine.http.routes.outgoing.unmatched"
+        ],
+        "path": [
+          "discovery.rules[].refine.http.routes.outgoing.unmatched"
+        ],
+        "wildcard": [
+          "discovery.rules[].refine.http.routes.outgoing.unmatched"
+        ],
+        "heuristic": [
+          "discovery.rules[].refine.http.routes.outgoing.unmatched"
+        ],
+        "low-cardinality": [
+          "discovery.rules[].refine.http.routes.outgoing.unmatched"
+        ]
+      },
+      "value_translations": {
+        "unset": "unset",
+        "path": "path",
+        "wildcard": "wildcard",
+        "heuristic": "heuristic",
+        "low-cardinality": "low-cardinality"
+      }
+    },
+    {
+      "path": "capture.rules[].refine.http.routes.outgoing.wildcard_char",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.rules[].refine.http.routes.outgoing.wildcard_char",
+      "env": [
+        "BEYLA_DISCOVERY_RULES"
+      ]
+    },
+    {
+      "path": "capture.runtimes.go.channel_links",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "ebpf.go_channel_links",
+      "env": [
+        "BEYLA_EBPF_GO_CHANNEL_LINKS"
+      ]
+    },
+    {
+      "path": "capture.runtimes.go.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "discovery.skip_go_specific_tracers",
+      "env": [
+        "BEYLA_SKIP_GO_SPECIFIC_TRACERS"
+      ]
+    },
+    {
+      "path": "capture.runtimes.go.filter.*.match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.runtimes.go.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      runtimes:\n        go:\n          filter:\n            method:\n              match: GET\n"
+    },
+    {
+      "path": "capture.runtimes.go.filter.*.not_match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.runtimes.go.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      runtimes:\n        go:\n          filter:\n            method:\n              match: GET\n"
+    },
+    {
+      "path": "capture.runtimes.go.infer_service_namespace",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "discovery.infer_service_namespace",
+      "env": [
+        "BEYLA_DISCOVERY_INFER_SERVICE_NAMESPACE"
+      ]
+    },
+    {
+      "path": "capture.runtimes.java.attach_timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "javaagent.attach_timeout",
+      "env": [
+        "OTEL_EBPF_JAVAAGENT_ATTACH_TIMEOUT"
+      ]
+    },
+    {
+      "path": "capture.runtimes.java.debug.bytecode_instrumentation",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "javaagent.debug_instrumentation",
+      "env": [
+        "OTEL_EBPF_JAVAAGENT_DEBUG_INSTRUMENTATION"
+      ]
+    },
+    {
+      "path": "capture.runtimes.java.debug.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "javaagent.debug",
+      "env": [
+        "OTEL_EBPF_JAVAAGENT_DEBUG"
+      ]
+    },
+    {
+      "path": "capture.runtimes.java.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "javaagent.enabled",
+      "env": [
+        "OTEL_EBPF_JAVAAGENT_ENABLED"
+      ]
+    },
+    {
+      "path": "capture.runtimes.java.filter.*.match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.runtimes.java.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      runtimes:\n        java:\n          filter:\n            method:\n              match: GET\n"
+    },
+    {
+      "path": "capture.runtimes.java.filter.*.not_match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.runtimes.java.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      runtimes:\n        java:\n          filter:\n            method:\n              match: GET\n"
+    },
+    {
+      "path": "capture.runtimes.nodejs.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "nodejs.enabled",
+      "env": [
+        "OTEL_EBPF_NODEJS_ENABLED"
+      ]
+    },
+    {
+      "path": "capture.runtimes.nodejs.filter.*.match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.runtimes.nodejs.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      runtimes:\n        nodejs:\n          filter:\n            method:\n              match: GET\n"
+    },
+    {
+      "path": "capture.runtimes.nodejs.filter.*.not_match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.runtimes.nodejs.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      runtimes:\n        nodejs:\n          filter:\n            method:\n              match: GET\n"
+    },
+    {
+      "path": "capture.runtimes.rust.enabled",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "rust.enabled",
+      "env": [
+        "BEYLA_RUST_ENABLED"
+      ]
+    },
+    {
+      "path": "capture.runtimes.rust.filter.*.match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.runtimes.rust.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      runtimes:\n        rust:\n          filter:\n            method:\n              match: GET\n"
+    },
+    {
+      "path": "capture.runtimes.rust.filter.*.not_match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "capture.runtimes.rust.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    capture:\n      runtimes:\n        rust:\n          filter:\n            method:\n              match: GET\n"
+    },
+    {
+      "path": "capture.safety.enforce_system_capabilities",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "enforce_sys_caps",
+      "env": [
+        "BEYLA_ENFORCE_SYS_CAPS"
+      ]
+    },
+    {
+      "path": "capture.telemetry.metrics.connection_info_ttl",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "metrics.connection_info_ttl",
+      "env": [
+        "BEYLA_METRICS_CONNECTION_INFO_TTL"
+      ]
+    },
+    {
+      "path": "capture.telemetry.metrics.reporters_cache_len",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_metrics_export.reporters_cache_len",
+      "env": [
+        "OTEL_EBPF_METRICS_REPORT_CACHE_LEN"
+      ]
+    },
+    {
+      "path": "capture.telemetry.metrics.ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_metrics_export.ttl",
+      "env": [
+        "OTEL_EBPF_METRICS_TTL"
+      ]
+    },
+    {
+      "path": "capture.telemetry.traces.reporters_cache_len",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "otel_traces_export.reporters_cache_len",
+      "env": [
+        "OTEL_EBPF_TRACES_REPORT_CACHE_LEN"
+      ]
+    },
+    {
+      "path": "correlation.log_trace_annotation.async_writer.channel_len",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.async_writer_channel_len",
+      "env": [
+        "OTEL_EBPF_BPF_LOG_ENRICHER_ASYNC_WRITER_CHANNEL_LEN"
+      ]
+    },
+    {
+      "path": "correlation.log_trace_annotation.async_writer.workers",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.async_writer_workers",
+      "env": [
+        "OTEL_EBPF_BPF_LOG_ENRICHER_ASYNC_WRITER_WORKERS"
+      ]
+    },
+    {
+      "path": "correlation.log_trace_annotation.cache.size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.cache_size",
+      "env": [
+        "OTEL_EBPF_BPF_LOG_ENRICHER_CACHE_SIZE"
+      ]
+    },
+    {
+      "path": "correlation.log_trace_annotation.cache.ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.cache_ttl",
+      "env": [
+        "OTEL_EBPF_BPF_LOG_ENRICHER_CACHE_TTL"
+      ]
+    },
+    {
+      "path": "correlation.log_trace_annotation.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.field_names.span_id",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.field_names.span_id",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.field_names.trace_id",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.field_names.trace_id",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.filter.*.match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        filter:\n          team:\n            match: checkout-*\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.filter.*.not_match",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.filter is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        filter:\n          team:\n            match: checkout-*\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].*",
+      "enum_values": [],
+      "class": "reserved",
+      "reason": "This schema extension slot is accepted, but the pinned converter does not copy unknown properties into runtime configuration.",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              exe_path_glob: [\"/bin/checkout\"]\n            x_probe: true\n",
+      "baseline_probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              exe_path_glob: [\"/bin/checkout\"]\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.*",
+      "enum_values": [],
+      "class": "reserved",
+      "reason": "This schema extension slot is accepted, but the pinned converter does not copy unknown properties into runtime configuration.",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - kubernetes:\n              namespace_glob: [\"prod*\"]\n              x_probe: true\n",
+      "baseline_probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - kubernetes:\n              namespace_glob: [\"prod*\"]\n  "
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.metadata_glob.*[]",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "ebpf.log_enricher.match[].kubernetes.metadata_glob.*[]",
+      "env": [
+        "BEYLA_LOG_ENRICHER_MATCH"
+      ],
+      "reason": "A nonempty match list enables log matching; an empty list disables it. Use this alias instead of legacy services. The v2 converter preserves metadata_glob pattern lists as OR alternatives."
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.metadata_regex.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0]: regex predicates are not supported, use glob predicates",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - kubernetes:\n              namespace_regex: \"prod.*\"\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.namespace_glob[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].k8s_namespace",
+      "env": [],
+      "reason": "OBI pattern lists are combined into a brace glob for the existing v1 k8s_namespace GlobAttr field."
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.namespace_regex",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0]: regex predicates are not supported, use glob predicates",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              language_regex: \"checkout.*\"\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.pod_annotations.*[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].k8s_pod_annotations.*",
+      "env": [],
+      "reason": "OBI pattern lists are combined into a brace glob for the existing v1 per-key GlobAttr field."
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.pod_annotations_regex.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0]: regex predicates are not supported, use glob predicates",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              language_regex: \"checkout.*\"\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.pod_labels.*[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].k8s_pod_labels.*",
+      "env": [],
+      "reason": "OBI pattern lists are combined into a brace glob for the existing v1 per-key GlobAttr field."
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].kubernetes.pod_labels_regex.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0]: regex predicates are not supported, use glob predicates",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              language_regex: \"checkout.*\"\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.*",
+      "enum_values": [],
+      "class": "reserved",
+      "reason": "This schema extension slot is accepted, but the pinned converter does not copy unknown properties into runtime configuration.",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              exe_path_glob: [\"/bin/checkout\"]\n              x_probe: true\n",
+      "baseline_probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              exe_path_glob: [\"/bin/checkout\"]\n  "
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.cmd_args_glob[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].cmd_args",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.cmd_args_regex",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0]: regex predicates are not supported, use glob predicates",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              language_regex: \"checkout.*\"\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.containers_only",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].containers_only",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.exe_path_glob[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].exe_path",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.exe_path_regex",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0]: regex predicates are not supported, use glob predicates",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              language_regex: \"checkout.*\"\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.exports_otlp.port",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0].process.exports_otlp is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              exe_path_glob: [\"/bin/checkout\"]\n              exports_otlp:\n                port: 4317\n                protocol: protobuf\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.exports_otlp.protocol",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0].process.exports_otlp is not supported",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              exe_path_glob: [\"/bin/checkout\"]\n              exports_otlp:\n                port: 4317\n                protocol: protobuf\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.language_glob[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].languages",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.language_regex",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "correlation.log_trace_annotation.match[0]: regex predicates are not supported, use glob predicates",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    correlation:\n      log_trace_annotation:\n        enabled: true\n        match:\n          - process:\n              language_regex: \"checkout.*\"\n"
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.open_ports",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].open_ports.Ranges[]",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.open_ports[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].open_ports.Ranges[]",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.match[].process.target_pids[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.services[].service[].target_pids[]",
+      "env": [
+        "BEYLA_TARGET_PID"
+      ]
+    },
+    {
+      "path": "correlation.log_trace_annotation.plain_text.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.plain_text.enabled",
+      "env": []
+    },
+    {
+      "path": "correlation.log_trace_annotation.plain_text.multiline",
+      "enum_values": [
+        "first_line",
+        "last_line",
+        "each_line"
+      ],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.plain_text.multiline",
+      "env": [],
+      "value_mappings": {
+        "first_line": [
+          "ebpf.log_enricher.plain_text.multiline"
+        ],
+        "last_line": [
+          "ebpf.log_enricher.plain_text.multiline"
+        ],
+        "each_line": [
+          "ebpf.log_enricher.plain_text.multiline"
+        ]
+      },
+      "value_translations": {
+        "first_line": "first_line",
+        "last_line": "last_line",
+        "each_line": "each_line"
+      }
+    },
+    {
+      "path": "correlation.log_trace_annotation.plain_text.placement",
+      "enum_values": [
+        "prefix",
+        "suffix"
+      ],
+      "class": "existing-v1",
+      "v1_path": "ebpf.log_enricher.plain_text.placement",
+      "env": [],
+      "value_mappings": {
+        "prefix": [
+          "ebpf.log_enricher.plain_text.placement"
+        ],
+        "suffix": [
+          "ebpf.log_enricher.plain_text.placement"
+        ]
+      },
+      "value_translations": {
+        "prefix": "prefix",
+        "suffix": "suffix"
+      }
+    },
+    {
+      "path": "daemon.internal_metrics.bpf.scrape_interval",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "internal_metrics.bpf_metric_scrape_interval",
+      "env": [
+        "OTEL_EBPF_BPF_METRIC_SCRAPE_INTERVAL"
+      ]
+    },
+    {
+      "path": "daemon.internal_metrics.exporter",
+      "enum_values": [
+        "disabled",
+        "prometheus",
+        "otel"
+      ],
+      "class": "existing-v1",
+      "v1_path": "internal_metrics.exporter",
+      "env": [
+        "OTEL_EBPF_INTERNAL_METRICS_EXPORTER"
+      ],
+      "value_mappings": {
+        "disabled": [
+          "internal_metrics.exporter"
+        ],
+        "prometheus": [
+          "internal_metrics.exporter"
+        ],
+        "otel": [
+          "internal_metrics.exporter"
+        ]
+      },
+      "value_translations": {
+        "disabled": "disabled",
+        "prometheus": "prometheus",
+        "otel": "otel"
+      }
+    },
+    {
+      "path": "daemon.internal_metrics.prometheus.path",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "internal_metrics.prometheus.path",
+      "env": [
+        "OTEL_EBPF_INTERNAL_METRICS_PROMETHEUS_PATH"
+      ]
+    },
+    {
+      "path": "daemon.internal_metrics.prometheus.port",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "internal_metrics.prometheus.port",
+      "env": [
+        "OTEL_EBPF_INTERNAL_METRICS_PROMETHEUS_PORT"
+      ]
+    },
+    {
+      "path": "daemon.logging.config_format",
+      "enum_values": [
+        "",
+        "yaml",
+        "json"
+      ],
+      "class": "existing-v1",
+      "v1_path": "log_config",
+      "env": [
+        "BEYLA_LOG_CONFIG"
+      ],
+      "value_mappings": {
+        "": [
+          "log_config"
+        ],
+        "yaml": [
+          "log_config"
+        ],
+        "json": [
+          "log_config"
+        ]
+      },
+      "value_translations": {
+        "": "",
+        "yaml": "yaml",
+        "json": "json"
+      }
+    },
+    {
+      "path": "daemon.logging.debug_trace_output",
+      "enum_values": [
+        "disabled",
+        "counter",
+        "text",
+        "json",
+        "json_indent"
+      ],
+      "class": "existing-v1",
+      "v1_path": "trace_printer",
+      "env": [
+        "BEYLA_TRACE_PRINTER"
+      ],
+      "value_mappings": {
+        "disabled": [
+          "trace_printer"
+        ],
+        "counter": [
+          "trace_printer"
+        ],
+        "text": [
+          "trace_printer"
+        ],
+        "json": [
+          "trace_printer"
+        ],
+        "json_indent": [
+          "trace_printer"
+        ]
+      },
+      "value_translations": {
+        "disabled": "disabled",
+        "counter": "counter",
+        "text": "text",
+        "json": "json",
+        "json_indent": "json_indent"
+      }
+    },
+    {
+      "path": "daemon.logging.format",
+      "enum_values": [
+        "",
+        "text",
+        "json"
+      ],
+      "class": "existing-v1",
+      "v1_path": "log_format",
+      "env": [
+        "BEYLA_LOG_FORMAT"
+      ],
+      "value_mappings": {
+        "": [
+          "log_format"
+        ],
+        "text": [
+          "log_format"
+        ],
+        "json": [
+          "log_format"
+        ]
+      },
+      "value_translations": {
+        "": "",
+        "text": "text",
+        "json": "json"
+      }
+    },
+    {
+      "path": "daemon.profiling.port",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "profile_port",
+      "env": [
+        "BEYLA_PROFILE_PORT"
+      ]
+    },
+    {
+      "path": "daemon.shutdown.timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "shutdown_timeout",
+      "env": [
+        "BEYLA_SHUTDOWN_TIMEOUT"
+      ]
+    },
+    {
+      "path": "daemon.telemetry.metrics.prometheus.allow_service_graph_self_references",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "prometheus_export.allow_service_graph_self_references",
+      "env": [
+        "OTEL_EBPF_PROMETHEUS_ALLOW_SERVICE_GRAPH_SELF_REFERENCES"
+      ]
+    },
+    {
+      "path": "daemon.telemetry.metrics.prometheus.extra_resource_attributes[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "prometheus_export.extra_resource_attributes[]",
+      "env": [
+        "OTEL_EBPF_PROMETHEUS_EXTRA_RESOURCE_ATTRIBUTES"
+      ]
+    },
+    {
+      "path": "daemon.telemetry.metrics.prometheus.extra_span_resource_attributes[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "prometheus_export.extra_span_resource_attributes[]",
+      "env": [
+        "OTEL_EBPF_PROMETHEUS_EXTRA_SPAN_RESOURCE_ATTRIBUTES"
+      ]
+    },
+    {
+      "path": "daemon.telemetry.metrics.prometheus.span_metrics_service_cache_size",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "prometheus_export.service_cache_size",
+      "env": []
+    },
+    {
+      "path": "enrich.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "enrich.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    enrich:\n      x_probe: true\n"
+    },
+    {
+      "path": "enrich.attributes",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "enrich.attributes.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    enrich:\n      attributes:\n        x_probe: true\n"
+    },
+    {
+      "path": "enrich.enrichers.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "enrich.enrichers.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    enrich:\n      enrichers:\n        x_probe: {}\n"
+    },
+    {
+      "path": "enrich.enrichers.cloud.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "enrich.enrichers.cloud.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    enrich:\n      enrichers:\n        cloud:\n          x_probe: true\n"
+    },
+    {
+      "path": "enrich.enrichers.cloud.cluster_name",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "cloud_metadata.cluster_name",
+      "env": [
+        "OTEL_EBPF_CLUSTER_NAME"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.cloud.detection.enabled",
+      "enum_values": [],
+      "class": "alias",
+      "v1_path": "cloud_metadata.detection_enabled",
+      "env": [
+        "BEYLA_CLOUD_METADATA_DETECTION_ENABLED"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.cloud.refresh_interval",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "cloud_metadata.refresh_interval",
+      "env": [
+        "OTEL_EBPF_CLOUD_META_REFRESH_INTERVAL"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.cloud.region",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "cloud_metadata.region",
+      "env": [
+        "OTEL_EBPF_CLOUD_REGION"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.cloud.route53.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "enrich.enrichers.cloud.route53.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    enrich:\n      enrichers:\n        cloud:\n          route53:\n            x_probe: true\n"
+    },
+    {
+      "path": "enrich.enrichers.cloud.route53.hosted_zone_ids[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "cloud_metadata.route53.hosted_zone_ids[]",
+      "env": [
+        "OTEL_EBPF_NAME_RESOLVER_ROUTE53_HOSTED_ZONE_IDS"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.cloud.route53.refresh_interval",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "cloud_metadata.route53.refresh_interval",
+      "env": [
+        "OTEL_EBPF_NAME_RESOLVER_ROUTE53_REFRESH_INTERVAL"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.kubernetes.*",
+      "enum_values": [],
+      "class": "rejected",
+      "reason": "enrich.enrichers.kubernetes.x_probe is not supported by the runtime converter",
+      "probe": "file_format: \"1.0\"\nextensions:\n  obi:\n    version: \"2.0\"\n    enrich:\n      enrichers:\n        kubernetes:\n          x_probe: true\n"
+    },
+    {
+      "path": "enrich.enrichers.kubernetes.mode",
+      "enum_values": [
+        "autodetect",
+        "enabled",
+        "disabled"
+      ],
+      "class": "existing-v1",
+      "v1_path": "attributes.kubernetes.enable",
+      "env": [
+        "OTEL_EBPF_KUBE_METADATA_ENABLE"
+      ],
+      "value_mappings": {
+        "autodetect": [
+          "attributes.kubernetes.enable"
+        ],
+        "enabled": [
+          "attributes.kubernetes.enable"
+        ],
+        "disabled": [
+          "attributes.kubernetes.enable"
+        ]
+      },
+      "value_translations": {
+        "autodetect": "autodetect",
+        "enabled": "true",
+        "disabled": "false"
+      }
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.cache_ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.cache_ttl",
+      "env": [
+        "BEYLA_PEER_METADATA_CACHE_TTL"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.caller_ttl",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.caller_ttl",
+      "env": [
+        "BEYLA_PEER_METADATA_CALLER_TTL"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.central.address",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.central.address",
+      "env": []
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.enabled",
+      "env": [
+        "BEYLA_PEER_METADATA_ENABLED"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.listen_address",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.listen_address",
+      "env": [
+        "BEYLA_PEER_METADATA_LISTEN_ADDRESS"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.max_cache_bytes",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.max_cache_bytes",
+      "env": [
+        "BEYLA_PEER_METADATA_MAX_CACHE_BYTES"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.max_caller_entries",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.max_caller_entries",
+      "env": [
+        "BEYLA_PEER_METADATA_MAX_CALLER_ENTRIES"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.max_concurrent",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.max_concurrent",
+      "env": [
+        "BEYLA_PEER_METADATA_MAX_CONCURRENT"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.max_peers",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.max_peers",
+      "env": [
+        "BEYLA_PEER_METADATA_MAX_PEERS"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.max_response_bytes",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.max_response_bytes",
+      "env": [
+        "BEYLA_PEER_METADATA_MAX_RESPONSE_BYTES"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.mode",
+      "enum_values": [
+        "peer",
+        "central"
+      ],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.mode",
+      "env": [
+        "BEYLA_PEER_METADATA_MODE"
+      ],
+      "value_mappings": {
+        "peer": [
+          "peer_metadata.mode"
+        ],
+        "central": [
+          "peer_metadata.mode"
+        ]
+      },
+      "value_translations": {
+        "peer": "peer",
+        "central": "central"
+      }
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.peer_cidrs[]",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.peer_cidrs[]",
+      "env": [
+        "BEYLA_PEER_METADATA_PEER_CIDRS"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.port",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.port",
+      "env": [
+        "BEYLA_PEER_METADATA_PORT"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.refresh_interval",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.refresh_interval",
+      "env": [
+        "BEYLA_PEER_METADATA_REFRESH_INTERVAL"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.request_timeout",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.request_timeout",
+      "env": [
+        "BEYLA_PEER_METADATA_REQUEST_TIMEOUT"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.tls.ca_file",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.tls.ca_file",
+      "env": [
+        "BEYLA_PEER_METADATA_TLS_CA_FILE"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.tls.cert_file",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.tls.cert_file",
+      "env": [
+        "BEYLA_PEER_METADATA_TLS_CERT_FILE"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.tls.enabled",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.tls.enabled",
+      "env": [
+        "BEYLA_PEER_METADATA_TLS_ENABLED"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.tls.key_file",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.tls.key_file",
+      "env": [
+        "BEYLA_PEER_METADATA_TLS_KEY_FILE"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.tls.server_name",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.tls.server_name",
+      "env": [
+        "BEYLA_PEER_METADATA_TLS_SERVER_NAME"
+      ]
+    },
+    {
+      "path": "enrich.enrichers.peer_metadata.token",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "peer_metadata.token",
+      "env": [
+        "BEYLA_PEER_METADATA_TOKEN"
+      ]
+    },
+    {
+      "path": "enrich.service_name.azure.resource_group",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "name_resolver.azure.resource_group",
+      "env": [
+        "BEYLA_NAME_RESOLVER_AZURE_RESOURCE_GROUP"
+      ]
+    },
+    {
+      "path": "enrich.service_name.azure.subscription_id",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "name_resolver.azure.subscription_id",
+      "env": [
+        "BEYLA_NAME_RESOLVER_AZURE_SUBSCRIPTION_ID"
+      ]
+    },
+    {
+      "path": "enrich.service_name.gce.endpoint",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "name_resolver.gce.endpoint",
+      "env": [
+        "BEYLA_NAME_RESOLVER_GCE_ENDPOINT"
+      ]
+    },
+    {
+      "path": "enrich.service_name.gce.project_id",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "name_resolver.gce.project_id",
+      "env": [
+        "BEYLA_NAME_RESOLVER_GCE_PROJECT_ID"
+      ]
+    },
+    {
+      "path": "enrich.service_name.gce.zone",
+      "enum_values": [],
+      "class": "existing-v1",
+      "v1_path": "name_resolver.gce.zone",
+      "env": [
+        "BEYLA_NAME_RESOLVER_GCE_ZONE"
+      ]
+    },
+    {
+      "path": "meter_provider.exemplar_filter",
+      "scope": "otel-provider",
+      "class": "alias",
+      "v1_path": "otel_metrics_export.exemplar_filter",
+      "env": [
+        "BEYLA_OTEL_METRICS_EXEMPLAR_FILTER"
+      ],
+      "enum_values": [],
+      "reason": "Supported top-level OTel provider field; outside the OBI extension leaf inventory."
+    },
+    {
+      "path": "version",
+      "enum_values": [
+        "2.0"
+      ],
+      "class": "metadata",
+      "reason": "Required schema version marker, not a runtime setting."
+    }
+  ],
+  "unresolved_paths": []
+}

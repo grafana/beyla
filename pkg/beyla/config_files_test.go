@@ -228,6 +228,16 @@ func assertLogLevel(t *testing.T, expected obi.LogLevel, actual string) {
 }
 
 // Checks the fixtures of TestMultipleConfigFiles in internal/test/integration.
+func TestLoadConfigFiles_ExplicitEmptyLoggingDefaults(t *testing.T) {
+	cfg, _, err := LoadConfigFiles([]ConfigFile{{
+		Path: "explicit-empty-logging.yaml",
+		Data: []byte("log_format: \"\"\nlog_config: \"\"\n"),
+	}})
+	require.NoError(t, err)
+	require.Equal(t, obi.LogFormat(""), cfg.LogFormat)
+	require.Equal(t, obi.LogConfigOption(""), cfg.LogConfig)
+}
+
 func TestLoadConfigFiles_IntegrationFixtures(t *testing.T) {
 	// as in docker-compose-multiple-configs.yml
 	t.Setenv("OTEL_EBPF_PROMETHEUS_PORT", "1235")

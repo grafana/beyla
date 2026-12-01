@@ -794,6 +794,14 @@ func normalizeDescriptions(schema *jsonschema.Schema) {
 }
 
 func addBeylaConfigFields(schema *jsonschema.Schema) {
+	if schema.Properties != nil {
+		for _, field := range []string{"log_format", "log_config"} {
+			if property, ok := schema.Properties.Get(field); ok {
+				property.Enum = append([]any{""}, property.Enum...)
+			}
+		}
+	}
+
 	genAI, ok := schema.Definitions["GenAIConfig"]
 	if !ok {
 		return

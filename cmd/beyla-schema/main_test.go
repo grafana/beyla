@@ -61,6 +61,17 @@ func TestCohereConfigSchema(t *testing.T) {
 	assert.Equal(t, false, enabled.Default)
 }
 
+func TestLogDefaultsAreAllowedExplicitConfigValues(t *testing.T) {
+	reflector := &jsonschema.Reflector{FieldNameTag: "yaml", RequiredFromJSONSchemaTags: true, ExpandedStruct: true}
+	schema := reflector.Reflect(&beyla.Config{})
+	addBeylaConfigFields(schema)
+	for _, field := range []string{"log_format", "log_config"} {
+		property, ok := schema.Properties.Get(field)
+		require.True(t, ok)
+		assert.Contains(t, property.Enum, "", "empty is a valid explicit default for %s", field)
+	}
+}
+
 func TestV1RuntimeAliasSchemasMergeIntoConfigSchema(t *testing.T) {
 	root, err := filepath.Abs(".")
 	require.NoError(t, err)

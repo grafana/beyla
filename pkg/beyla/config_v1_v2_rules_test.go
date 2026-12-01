@@ -105,6 +105,96 @@ func TestV1CaptureRulesUnmarshalText(t *testing.T) {
 	require.NotNil(t, rules[0].Match)
 }
 
+func TestV1LogEnricherMatchAliasMatchesOBIV2(t *testing.T) {
+	const matches = `
+- kubernetes:
+    metadata_glob:
+      k8s_namespace: ["prod-*", "stage-*"]
+`
+	v1, _, err := loadConfigFiles([]ConfigFile{{Path: "beyla.yaml", Data: []byte(`ebpf:
+  log_enricher:
+    match:
+      - kubernetes:
+          metadata_glob:
+            k8s_namespace: ["prod-*", "stage-*"]
+`)}}, map[string]string{})
+	require.NoError(t, err)
+
+	v2, _, err := LoadConfigFiles([]ConfigFile{{Path: "obi-v2.yaml", Data: []byte(`file_format: "1.0"
+extensions:
+  obi:
+    version: "2.0"
+    correlation:
+      log_trace_annotation:
+        enabled: true
+        match:
+          - kubernetes:
+              metadata_glob:
+                k8s_namespace: ["prod-*", "stage-*"]
+`)}})
+	require.NoError(t, err)
+	v1Runtime, v2Runtime := v1.AsOBI(), v2.AsOBI()
+	require.Equal(t, v2Runtime.EBPF.LogEnricher.Services, v1Runtime.EBPF.LogEnricher.Services)
+	require.Len(t, v1Runtime.EBPF.LogEnricher.Services, 1)
+	namespace := v1Runtime.EBPF.LogEnricher.Services[0].Service[0].Metadata[services.AttrNamespace]
+	require.NotNil(t, namespace)
+	require.True(t, namespace.MatchString("prod-orders"))
+	require.True(t, namespace.MatchString("stage-orders"), "metadata_glob values are OR alternatives")
+	require.False(t, namespace.MatchString("dev-orders"))
+
+	envConfig, _, err := loadConfigFiles(nil, map[string]string{
+		"BEYLA_LOG_ENRICHER_MATCH": matches,
+	})
+	require.NoError(t, err)
+	require.Equal(t, v2Runtime.EBPF.LogEnricher.Services, envConfig.AsOBI().EBPF.LogEnricher.Services)
+}
+
+func TestV1LogEnricherMatchCannotMixWithLegacyServices(t *testing.T) {
+	_, _, err := LoadConfigFiles([]ConfigFile{{Path: "beyla.yaml", Data: []byte(`ebpf:
+  log_enricher:
+    services:
+      - service:
+          - exe_path: /bin/checkout
+    match:
+      - process:
+          exe_path_glob: ["/bin/checkout"]
+`)}})
+	require.ErrorContains(t, err, "ebpf.log_enricher.match cannot be combined with legacy ebpf.log_enricher.services")
+}
+
+func TestV1LogEnricherMatchEmptyListDisablesAndOverridesEarlierFile(t *testing.T) {
+	cfg, _, err := LoadConfigFiles([]ConfigFile{
+		{Path: "first.yaml", Data: []byte(`ebpf:
+  log_enricher:
+    match:
+      - process:
+          exe_path_glob: ["/bin/checkout"]
+`)},
+		{Path: "second.yaml", Data: []byte(`ebpf:
+  log_enricher:
+    match: []
+`)},
+	})
+	require.NoError(t, err)
+	require.Empty(t, cfg.AsOBI().EBPF.LogEnricher.Services)
+}
+
+func TestPureOBIV2IgnoresBeylaLogEnricherMatchEnvironment(t *testing.T) {
+	cfg, isV2, err := loadConfigFiles([]ConfigFile{{Path: "obi-v2.yaml", Data: []byte(`file_format: "1.0"
+extensions:
+  obi:
+    version: "2.0"
+    capture:
+      policy:
+        default_action: exclude
+`)}}, map[string]string{
+		"BEYLA_LOG_ENRICHER_MATCH": "invalid YAML [",
+	})
+	require.NoError(t, err)
+	require.True(t, isV2)
+	require.Empty(t, cfg.AsOBI().EBPF.LogEnricher.Services)
+}
+
 func TestV1V2RuntimeAliasesEmpty(t *testing.T) {
 	aliases := v1V2RuntimeAliases{}
 	require.True(t, aliases.empty())

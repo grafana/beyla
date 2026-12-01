@@ -762,7 +762,7 @@
         "*"
       ],
       "class": "existing-v1",
-      "reason": "Each enum token enables the listed v1 boolean extractor flag(s); aggregate tokens expand to their constituent flags, while `all` and `*` intentionally exclude HTTP enrichment in the pinned converter.",
+      "reason": "Each allowed value enables the listed v1 boolean extractor options; aggregate values expand to their constituent options, while `all` and `*` intentionally exclude HTTP enrichment in the pinned converter.",
       "v1_path": [
         "ebpf.payload_extraction.http.graphql.enabled",
         "ebpf.payload_extraction.http.elasticsearch.enabled",
@@ -3398,7 +3398,7 @@
       "env": [
         "BEYLA_LOG_ENRICHER_MATCH"
       ],
-      "reason": "A nonempty match list enables log matching; an empty list disables it. Use this alias instead of legacy services. The v2 converter preserves metadata_glob pattern lists as OR alternatives."
+      "reason": "A nonempty match list enables log matching; an empty list disables it. Use this alias instead of legacy services. The v2 converter preserves `metadata_glob` pattern lists as OR alternatives."
     },
     {
       "path": "correlation.log_trace_annotation.match[].kubernetes.metadata_regex.*",

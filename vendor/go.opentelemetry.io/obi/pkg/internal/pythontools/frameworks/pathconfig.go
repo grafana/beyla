@@ -8,11 +8,9 @@ type PythonPathConfig struct {
 	SafePath                bool
 }
 
+// Apply keeps the configuration even when the launch names no application:
+// the import path still follows it.
 func (config PythonPathConfig) Apply(launch PythonLaunch) PythonLaunch {
-	if launch.TargetKind == TargetNone && launch.Target == "" && launch.FallbackName == "" &&
-		launch.AppDir == "" && !launch.FastAPIAuto && !launch.FlaskAuto && len(launch.SearchPaths) == 0 {
-		return launch
-	}
 	launch.PathConfig = config
 	return launch
 }

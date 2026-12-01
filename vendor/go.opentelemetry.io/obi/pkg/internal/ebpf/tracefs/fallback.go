@@ -5,9 +5,9 @@ package tracefs // import "go.opentelemetry.io/obi/pkg/internal/ebpf/tracefs"
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -48,25 +48,46 @@ func EffectiveShutdownTimeout(configured time.Duration) time.Duration {
 	return configured
 }
 
-func WithFallback(kind ProbeType, attachPerf, attachTraceFS func() (io.Closer, error)) (io.Closer, error) {
-	closer, err := attachPerf()
-	if err == nil || !errors.Is(err, unix.EACCES) {
-		return closer, err
+type AttachFuncs[T io.Closer] struct {
+	PMU     func() (T, error)
+	TraceFS func() (T, error)
+	// ResolvePMU retries an ambiguous kprobe name on the PMU.
+	ResolvePMU func() (T, error)
+}
+
+func WithFallback[T io.Closer](kind ProbeType, attach AttachFuncs[T]) (T, error) {
+	link, pmuErr := attach.PMU()
+	if pmuErr == nil {
+		return link, nil
 	}
 
-	slog.Debug("PMU access denied, trying tracefs", "probe_type", kind, "error", err)
-	closer, traceErr := attachTraceFS()
-	if traceErr != nil {
-		fallbackLogs[kind].failure.Do(func() {
-			slog.Error("tracefs fallback failed; ensure tracefs is writable (CAP_DAC_OVERRIDE may be required)",
-				"probe_type", kind, "error", traceErr)
-		})
-		return nil, errors.Join(err, traceErr)
+	if kind == Kprobe && attach.ResolvePMU != nil && errors.Is(pmuErr, unix.EADDRNOTAVAIL) {
+		link, err := attach.ResolvePMU()
+		if err != nil {
+			return link, errors.Join(pmuErr, err)
+		}
+
+		return link, nil
 	}
 
-	fallbackUsed.Store(true)
-	fallbackLogs[kind].success.Do(func() {
-		slog.Info(fmt.Sprintf("attached %s through tracefs because PMU access was denied", kind), "pmu_error", err)
+	if !errors.Is(pmuErr, unix.EACCES) {
+		return link, pmuErr
+	}
+
+	slog.Debug("retrying probe through tracefs", "probe_type", kind, "error", pmuErr)
+	link, traceErr := attach.TraceFS()
+	if traceErr == nil {
+		return link, nil
+	}
+
+	fallbackLogs[kind].failure.Do(func() {
+		msg := "tracefs fallback failed"
+		if errors.Is(traceErr, os.ErrPermission) {
+			msg += "; ensure tracefs is writable (CAP_DAC_OVERRIDE may be required)"
+		}
+		slog.Error(msg, "probe_type", kind, "pmu_error", pmuErr, "error", traceErr)
 	})
-	return closer, nil
+
+	var zero T
+	return zero, errors.Join(pmuErr, traceErr)
 }

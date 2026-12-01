@@ -522,6 +522,8 @@ jobs:
           PR_NUMBER: ${{ needs.managed-adoption-status.outputs.pr-number }}
           TARGET_SHA: ${{ needs.managed-adoption-status.outputs.obi-sha }}
           BASE_SHA: ${{ needs.managed-adoption-status.outputs.expected-base }}
+          REPAIR_FAILURE_STAGE: ${{ needs.managed-adoption-repair.outputs.failure_stage || 'unknown' }}
+          REPAIR_SUPERVISOR_RUN_ID: ${{ github.run_id }}
         run: >-
           python3 scripts/release-reconciliation/adoption/obi_adoption_supervisor.py reconcile
           --pr-number "$PR_NUMBER"
@@ -529,3 +531,5 @@ jobs:
           --base-sha "$BASE_SHA"
           --worker-finished
           --no-repair
+          --repair-failure-stage "$REPAIR_FAILURE_STAGE"
+          --repair-supervisor-run-id "$REPAIR_SUPERVISOR_RUN_ID"

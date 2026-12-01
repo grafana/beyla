@@ -107,6 +107,8 @@ discovery:
 
 A process started with `OTEL_SERVICE_NAME=payment` and `OTEL_RESOURCE_ATTRIBUTES=service.namespace=shop` matches this rule. Either field can appear on its own. Each accepts a glob. A process must satisfy every predicate in an entry, including any executable or port criteria. A namespace predicate requires a nonempty namespace, even for the glob `"*"`.
 
+For service selection, Beyla reads the OpenTelemetry SDK's `OTEL_CTX` shared-memory mapping once, on the first discovery scan when the process meets `discovery.min_process_age` (five seconds by default). The selectors can match a service name or namespace already published at that point. SDK values first published or changed after that lookup are unavailable to the selectors. Docker, Kubernetes, and cloud metadata can still update the selection.
+
 You can combine these predicates with the top-level `service_name` and `service_namespace` naming settings. In flat configuration, `OTEL_SERVICE_NAME` on Beyla sets the global name. The same variable on the target application supplies that application's name.
 
 With Kubernetes metadata enabled, the same rule can select a container in a pod with the annotations `resource.opentelemetry.io/service.name: payment` and `resource.opentelemetry.io/service.namespace: shop`. The pod can live in a different Kubernetes namespace, such as `production`. Add `k8s_namespace: production` to the entry to require both. Beyla uses the same container environment, annotations, configured labels, naming template, and workload metadata as its telemetry. It checks pod metadata at the discovery polling interval.

@@ -50,7 +50,7 @@ func (pf *ProcessFinder) connectServiceIdentity(ctx context.Context, swi *swarm.
 	}
 
 	candidates := msg2.QueueFromConfig[[]surveyMatch](cfg, "identityCandidates")
-	swi.Add(identityProcessWatcher(c.enabled.Load, interval, candidates))
+	swi.Add(identityProcessWatcher(c.enabled.Load, interval, cfg.Discovery.MinProcessAge, candidates))
 
 	// Each typed candidate owns an open ELF until identityProcessEvents reads
 	// it. Apply backpressure independently of the telemetry buffer size.
@@ -62,7 +62,8 @@ func (pf *ProcessFinder) connectServiceIdentity(ctx context.Context, swi *swarm.
 	swi.Add(obiDiscover.ExecTyperProvider(&typerCfg, pf.ctxInfo.Metrics, pf.ctxInfo.K8sInformer, candidates, typed))
 
 	withContext := msg2.QueueFromConfig[[]obiDiscover.Event[ebpf.Instrumentable]](cfg, "identityProcessContext", msg.ChannelBufferLen(0))
-	swi.Add(obiDiscover.ProcessContextDecoratorProvider(cfg.Discovery.ProcessContextPollInterval, typed, withContext))
+	// A zero interval reads OTEL_CTX once when the candidate becomes eligible, before naming defaults.
+	swi.Add(obiDiscover.ProcessContextDecoratorProvider(0, typed, withContext))
 
 	base := msg2.QueueFromConfig[exec.ProcessEvent](cfg, "identityBeforeCloud")
 	retryContainerID := cfg.NameResolver != nil && slices.Contains(cfg.NameResolver.Sources, transform.SourceECS)
@@ -97,7 +98,7 @@ func sameExecutable(fi *exec.FileInfo) bool {
 //   - Begin matching service_name: payment.
 //
 // Without this scanner, Beyla might never reconsider that process.
-func identityProcessWatcher(enabled func() bool, interval time.Duration, out *msg.Queue[[]surveyMatch]) swarm.InstanceFunc {
+func identityProcessWatcher(enabled func() bool, interval, minAge time.Duration, out *msg.Queue[[]surveyMatch]) swarm.InstanceFunc {
 	return swarm.DirectInstance(func(ctx context.Context) {
 		defer out.Close()
 
@@ -105,6 +106,7 @@ func identityProcessWatcher(enabled func() bool, interval time.Duration, out *ms
 		defer tick.Stop()
 
 		seen := map[app.PID]processGeneration{}
+		oldEnough := minimumAgeFilter(minAge, obiDiscover.ProcessAgeFunc())
 		for {
 			active := enabled()
 			if active || len(seen) != 0 {
@@ -115,7 +117,7 @@ func identityProcessWatcher(enabled func() bool, interval time.Duration, out *ms
 				}
 
 				if err == nil {
-					next, events := identityProcessChanges(procs, seen)
+					next, events := identityProcessChanges(procs, seen, oldEnough)
 					seen = next
 
 					// The typer opens each executable in a batch before returning it.
@@ -135,13 +137,17 @@ func identityProcessWatcher(enabled func() bool, interval time.Duration, out *ms
 	})
 }
 
+func minimumAgeFilter(minAge time.Duration, age func(app.PID) time.Duration) func(app.PID) bool {
+	return func(pid app.PID) bool { return minAge <= 0 || age(pid) >= minAge }
+}
+
 // identityProcessChanges compares the current processes with the previous scan and emits:
-//   - Created for a new process.
+//   - Created when a new process reaches the minimum age.
 //   - Deleted for a terminated process.
-//   - Deleted + created when a PID now refers to a different process lifetime or executable.
+//   - Deleted for a replaced process, followed by Created once its replacement is eligible.
 //
 // This prevents stale metadata for an old process from being applied to a new process that reused its PID.
-func identityProcessChanges(procs procfs.Procs, seen map[app.PID]processGeneration) (map[app.PID]processGeneration, []surveyMatch) {
+func identityProcessChanges(procs procfs.Procs, seen map[app.PID]processGeneration, oldEnough func(app.PID) bool) (map[app.PID]processGeneration, []surveyMatch) {
 	next := make(map[app.PID]processGeneration, len(procs))
 	var changes []surveyMatch
 	for _, proc := range procs {
@@ -160,6 +166,10 @@ func identityProcessChanges(procs procfs.Procs, seen map[app.PID]processGenerati
 		previous, found := seen[pid]
 		if found && previous == gen {
 			next[pid] = gen
+			continue
+		}
+
+		if !oldEnough(pid) {
 			continue
 		}
 

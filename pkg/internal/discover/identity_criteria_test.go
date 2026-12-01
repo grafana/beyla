@@ -301,14 +301,47 @@ func TestIdentityRejectsStaleLifetime(t *testing.T) {
 	}
 	proc, err := procfs.NewProc(int(init.Pid))
 	require.NoError(t, err)
-	next, events := identityProcessChanges(procfs.Procs{proc}, map[app.PID]processGeneration{init.Pid: {start: init.StartTime - 1}})
+	oldEnough := minimumAgeFilter(0, obiDiscover.ProcessAgeFunc())
+	next, events := identityProcessChanges(procfs.Procs{proc}, map[app.PID]processGeneration{init.Pid: {start: init.StartTime - 1}}, oldEnough)
 	require.Len(t, events, 2)
 	assert.Equal(t, obiDiscover.EventDeleted, events[0].Type)
 	assert.Equal(t, obiDiscover.EventCreated, events[1].Type)
-	_, events = identityProcessChanges(procfs.Procs{proc}, next)
+	_, events = identityProcessChanges(procfs.Procs{proc}, next, oldEnough)
 	assert.Empty(t, events)
 	require.True(t, c.observe(exec.ProcessEvent{Type: exec.ProcessEventTerminated, File: file}))
 	assert.Empty(t, c.processes)
+}
+
+func TestIdentityDiscoveryMinimumAge(t *testing.T) {
+	init := testProcess(t)
+	proc, err := procfs.NewProc(int(init.Pid))
+	require.NoError(t, err)
+	procs := procfs.Procs{proc}
+	const minAge = 5 * time.Second
+	age := minAge - time.Nanosecond
+	var checks int
+	oldEnough := minimumAgeFilter(minAge, func(app.PID) time.Duration {
+		checks++
+		return age
+	})
+
+	// A young replacement must retire the previous lifetime immediately.
+	seen := map[app.PID]processGeneration{init.Pid: {start: init.StartTime - 1}}
+	seen, events := identityProcessChanges(procs, seen, oldEnough)
+	require.Empty(t, seen)
+	require.Len(t, events, 1)
+	require.Equal(t, obiDiscover.EventDeleted, events[0].Type)
+	seen, events = identityProcessChanges(procs, seen, oldEnough)
+	require.Empty(t, events)
+
+	age = minAge
+	seen, events = identityProcessChanges(procs, seen, oldEnough)
+	require.Len(t, events, 1)
+	require.Equal(t, obiDiscover.EventCreated, events[0].Type)
+	require.Equal(t, init.Pid, events[0].Obj.Process.Pid)
+	_, events = identityProcessChanges(procs, seen, oldEnough)
+	require.Empty(t, events)
+	require.Equal(t, 3, checks, "stable candidates should bypass the age check")
 }
 
 func TestIdentityRulesOnConfigReload(t *testing.T) {

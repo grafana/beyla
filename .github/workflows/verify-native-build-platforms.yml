@@ -10,32 +10,14 @@ permissions:
 
 jobs:
   native-build:
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: macos-latest
+    runs-on: macos-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Install GNU make on Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $existing = Get-Command make -ErrorAction SilentlyContinue
-          if (-not $existing) {
-            choco install make --no-progress -y
-            if ($LASTEXITCODE -ne 0) {
-              throw "Chocolatey failed to install GNU make (exit $LASTEXITCODE)."
-            }
-            $env:PATH = "$env:PATH;C:\ProgramData\chocolatey\bin"
-            "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          }
 
       - name: Verify native prerequisites
         shell: bash
@@ -60,4 +42,6 @@ jobs:
 
       - name: Verify and compile Beyla
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: mise run build

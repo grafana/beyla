@@ -144,11 +144,23 @@ You should be able to query traces and metrics in your Grafana board.
 
 ## Building Beyla from scratch
 
+### Build hosts and runtime
+
+Use Linux for the full quickstart below. On macOS arm64 (Apple Silicon),
+`mise run vendor:obi` has been verified for native OBI generation and vendoring.
+The default build produces a Linux binary; Beyla's eBPF runtime does not run on
+macOS.
+
+Native Windows is not a supported build host: the pinned `bpf2go` tool fails to
+install because its Go build constraints exclude Windows. WSL has not been
+verified.
+
 ### Development environment requirements
 
 #### Required tools
 
-- [mise](https://mise.jdx.dev/) (installs Beyla's pinned Go and native eBPF toolchains)
+- [mise](https://mise.jdx.dev/) (required by the documented build workflow;
+  installs Beyla's pinned Go and native eBPF toolchains)
 - GNU make, for invoking the pinned OBI submodule's BPF-generation interface
 
 After cloning the repository, install the complete pinned toolchain across the
@@ -168,9 +180,9 @@ do not use `KEY=value` task arguments to set environment variables. Normal
 `[env]` defaults treat an empty value as omitted, while build-only
 `GOOS`/`GOARCH` overrides preserve an explicitly empty value.
 
-Docker is optional for local development. It is used by image-building and
-container-backed integration tasks, but Beyla's default development workflow
-generates BPF bindings with the pinned native Clang/LLVM tools managed by Mise.
+The default build and OBI generation use Mise's pinned native Clang/LLVM tools,
+so they do not need Docker or its socket. Docker is still used for image builds
+and container-backed integration tests.
 
 #### Common Mise tasks
 
@@ -225,6 +237,21 @@ separately with `mise run install:hooks`. Use `mise run dev`
 when you specifically need a coverage-enabled binary.
 
 After a successful compilation, binaries can be found in the `bin/` subdirectory.
+
+#### Cleaning up Mise installations
+
+`mise cache clear` removes cached data only; it does not uninstall tools. To
+remove installed tool versions no longer selected by any tracked Mise config,
+preview the cleanup, then prune unused versions:
+
+```shell
+mise prune --dry-run
+mise prune --tools
+```
+
+Versions still requested by a tracked project config are kept. To explicitly
+remove one installed version, use `mise uninstall <tool>@<version>`; this can
+affect other projects that use the same version.
 
 #### Managing code dependencies to opentelemetry-ebpf-instrumentation
 

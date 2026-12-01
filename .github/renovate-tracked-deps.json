@@ -335,6 +335,14 @@
         "ubuntu"
       ]
     },
+    ".github/workflows/verify-native-build-platforms.yml": {
+      "github-actions": [
+        "actions/checkout",
+        "jdx/mise",
+        "jdx/mise-action",
+        "macos"
+      ]
+    },
     ".github/workflows/workflow_integration_tests_vm.yml": {
       "github-actions": [
         "actions/cache",

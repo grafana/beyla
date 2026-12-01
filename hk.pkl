@@ -27,13 +27,13 @@ steps {
   }
   ["golangci-lint"] = (Builtins.golangci_lint) {
     // Keep the root-module lint task scoped to this module instead of nested Go
-    // modules. On native macOS, the full module can take more than six minutes.
+    // modules. Cold native macOS lint runs can take more than twelve minutes.
     workspace_indicator = null
     dir = "."
     // Configuration and module dependency edits can affect every package.
     glob = List("**/*.go", ".golangci.yml", "go.mod", "go.sum")
     check = new Config.CommandSpec {
-      command = "golangci-lint run --fix=false ./... --timeout=12m"
+      command = "golangci-lint run --fix=false ./... --timeout=25m"
       effect = "write"
     }
     depends = List("go-format")

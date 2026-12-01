@@ -56,8 +56,6 @@ func (c *Config) AsOBI() *obi.Config {
 			// or, renamed. For example:
 			// ".Some.Renamed.FieldInDst": "NameInSrc",
 			// ".Some.Missing.FieldInSrc": cfgutil.SkipConversion,
-			// TODO: re-enable when we support v2 config
-			".Attributes.UseV2Selection": cfgutil.SkipConversion,
 		})
 		obiCfg.EBPF.SanitizeDBQueryText = c.Attributes.SanitizeSQLQueryText
 		overrideOBI(c, obiCfg)
@@ -76,6 +74,8 @@ func (c *Config) invalidateOBICache() {
 // overrideOBI contains some extra tweaking that are required in the destination OBI configuration,
 // to override some behaviors such as letting the OTEL exporters to adopt the Grafana credentials
 func overrideOBI(src *Config, dst *obi.Config) {
+	dst.Rust.Enabled = src.Rust.Enabled
+	dst.Discovery.InferGoServiceNamespace = src.Discovery.InferGoServiceNamespace
 	// metrics && traces endpoints
 	if src.Grafana.OTLP.MetricsEnabled() {
 		dst.OTELMetrics.OTLPEndpointProvider = func() (string, bool) {

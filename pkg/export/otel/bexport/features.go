@@ -22,6 +22,9 @@ func init() {
 	export.FeatureMapper["application_host"] = FeatureHostInfo
 	export.FeatureMapper["gpu"] = FeatureGPU
 	export.FeatureMapper["application_service_graph_connection_info"] = export.FeatureConnectionInfo
+	// Beyla keeps parity with OBI config v2 for this opt-in feature while OBI's
+	// standalone config v1 remains frozen. FeatureAll intentionally excludes it.
+	export.FeatureMapper["stats_tcp_resets"] = export.FeatureStatsTCPResets
 }
 
 // Has is added here for convenience, as features.Feature has already a Has

@@ -376,6 +376,29 @@ func TestCollectParityLeavesEnumeratesNestedUnionMapAndArrayLeaves(t *testing.T)
 	require.Equal(t, []any{"a", "b", "c"}, normalizedEnumValues(leaves["settings.choice"].EnumValues))
 }
 
+func TestCollectParityLeavesTracksClosedEmptyObjectSettings(t *testing.T) {
+	schema := map[string]any{
+		"properties": map[string]any{
+			"presence_option": map[string]any{
+				"type":                 "object",
+				"properties":           map[string]any{},
+				"additionalProperties": false,
+			},
+			"constrained_option": map[string]any{
+				"type":                 "object",
+				"properties":           map[string]any{},
+				"additionalProperties": false,
+				"minProperties":        1,
+			},
+		},
+	}
+
+	leaves, err := collectParityLeaves(schema)
+	require.NoError(t, err)
+	require.Equal(t, []string{"object"}, leaves["presence_option"].Types)
+	require.Equal(t, []string{"object"}, leaves["constrained_option"].Types)
+}
+
 func TestCollectParityLeavesFailsClosedOnCyclesRefsAndUnknownShapes(t *testing.T) {
 	for name, schema := range map[string]map[string]any{
 		"unresolved reference": {
@@ -517,6 +540,13 @@ func collectParityNode(root, raw any, path string, refs []string, leaves map[str
 	} else if !hasSchemaChildren(node) && len(schemaTypes(node)) == 0 {
 		addParityLeaf(leaves, path, []string{"any"}, nil)
 	}
+	if containsString(schemaTypes(node), "object") && !hasDescendantParityLeaves(path, leaves) {
+		// An object with no declared value children is itself a setting (for
+		// example, a closed empty object used as a presence flag). Keep it in
+		// the inventory rather than mistaking its empty properties map for a
+		// structural group.
+		addParityLeaf(leaves, path, schemaTypes(node), asSlice(node["enum"]))
+	}
 	return nil
 }
 
@@ -568,6 +598,15 @@ func supportedNonLeafConstraint(raw any) bool {
 func hasSchemaChildren(node map[string]any) bool {
 	for _, key := range []string{"$ref", "properties", "patternProperties", "items", "prefixItems", "additionalProperties", "allOf", "anyOf", "oneOf", "not", "enum", "const"} {
 		if node[key] != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func hasDescendantParityLeaves(path string, leaves map[string]parityLeaf) bool {
+	for candidate := range leaves {
+		if strings.HasPrefix(candidate, path+".") || strings.HasPrefix(candidate, path+"[") {
 			return true
 		}
 	}

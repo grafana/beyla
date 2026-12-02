@@ -46,7 +46,7 @@ The `Java` agent provides context propagation, TLS traffic capture, and JVM clas
 
 Injection of the `Java` agent requires that the target process has writeable file system, for example, the injection process doesn't work for containers with read-only file systems.
 
-## Rust async task context
+## Rust asynchronous task context
 
 Beyla can track tasks in the Rust `tokio` runtime to preserve trace context when
 asynchronous tasks move between threads. This uses eBPF probes, not a language

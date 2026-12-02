@@ -28,7 +28,7 @@ RUN OPERATOR_VERSION=$(cat version.txt) && \
     curl -sSfL "https://raw.githubusercontent.com/open-telemetry/opentelemetry-operator/v${OPERATOR_VERSION}/autoinstrumentation/python/requirements.txt" -o requirements.txt && \
     cat requirements.extra.txt >> requirements.txt
 
-FROM ruby:4.0.10-alpine3.23@sha256:24be9067c09756e3c5d8315bc1c91d069e89b122b05d0f4f01eb06d7500308ea AS prepare-ruby
+FROM ruby:4.0.10-alpine3.23@sha256:98c61bdf3fb06b4a50271f080052578650ad164b51ca1323aa1dd3ccf5686297 AS prepare-ruby
 WORKDIR /source
 # Use the latest patched Git package from the pinned Alpine base repository.
 # hadolint ignore=DL3018
@@ -42,7 +42,7 @@ RUN revision=$(cat upstream-revision.txt) && \
     git checkout --quiet --detach FETCH_HEAD && \
     gem build opentelemetry-auto-instrumentation.gemspec --output /opentelemetry-auto-instrumentation.gem
 
-FROM ruby:4.0.10-slim-bookworm@sha256:2ae2957252f1d59985f012f876f4f70d8fc643537766499ba5efa2c991319823 AS build-ruby-glibc
+FROM ruby:4.0.10-slim-bookworm@sha256:5ac6b9f959a3356af5fc4f6a80a30106d99fd51785633f8a365be73cbe84e199 AS build-ruby-glibc
 WORKDIR /
 # Track current Debian security revisions rather than pinning package versions
 # that can disappear from the archive.
@@ -62,7 +62,7 @@ COPY ruby/beyla /operator-build/beyla
 COPY ruby/verify_bundle.rb ruby/dependency_requirements_generator.rb /tmp/
 RUN ruby /tmp/verify_bundle.rb /operator-build /tmp/Gemfile.lock /tmp/upstream-revision.txt
 
-FROM ruby:4.0.10-alpine3.23@sha256:24be9067c09756e3c5d8315bc1c91d069e89b122b05d0f4f01eb06d7500308ea AS build-ruby-musl
+FROM ruby:4.0.10-alpine3.23@sha256:98c61bdf3fb06b4a50271f080052578650ad164b51ca1323aa1dd3ccf5686297 AS build-ruby-musl
 # Keep Alpine security updates current rather than pinning ephemeral versions.
 # hadolint ignore=DL3018
 RUN apk add --no-cache build-base

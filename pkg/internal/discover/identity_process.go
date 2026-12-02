@@ -3,7 +3,8 @@ package discover
 import (
 	"context"
 	"fmt"
-	"log/slog"
+	"os"
+	"regexp"
 	"slices"
 	"sync"
 	"time"
@@ -17,8 +18,6 @@ import (
 	"go.opentelemetry.io/obi/pkg/appolly/services"
 	"go.opentelemetry.io/obi/pkg/docker"
 	"go.opentelemetry.io/obi/pkg/ebpf"
-	"go.opentelemetry.io/obi/pkg/kube"
-	"go.opentelemetry.io/obi/pkg/kube/kubecache/informer"
 	"go.opentelemetry.io/obi/pkg/metadata"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
@@ -31,26 +30,26 @@ import (
 // "which processes currently exist, and what are right now their resolved service.name and service.namespace?".
 
 // connectServiceIdentity builds the pipeline
-func (pf *ProcessFinder) connectServiceIdentity(ctx context.Context, swi *swarm.Instancer, c *identityCriteria) error {
+func (pf *ProcessFinder) connectServiceIdentity(ctx context.Context, swi *swarm.Instancer, c *identityCriteria, processes *msg.Queue[[]surveyMatch]) error {
 	cfg := pf.cfg.AsOBI()
-	var pods *kube.Store
-	var containers identityDocker = pf.ctxInfo.DockerMetadata
-
-	if provider := pf.ctxInfo.K8sInformer; provider.IsKubeEnabled() {
-		store, err := provider.Get(ctx)
-		if err != nil {
-			return fmt.Errorf("getting Kubernetes metadata for service identity: %w", err)
-		}
-		pods, containers = store, nil
-	}
-
 	interval := cfg.Discovery.PollInterval
 	if interval <= 0 {
 		interval = 5 * time.Second
 	}
 
 	candidates := msg2.QueueFromConfig[[]surveyMatch](cfg, "identityCandidates")
-	swi.Add(identityProcessWatcher(c.enabled.Load, interval, cfg.Discovery.MinProcessAge, candidates))
+	swi.Add(identityProcessWatcher(c.enabled.Load, interval, cfg.Discovery.MinProcessAge, processes, candidates))
+	resolved := msg2.QueueFromConfig[exec.ProcessEvent](cfg, "resolvedServiceIdentity")
+	swi.Add(c.run(resolved, interval))
+
+	if provider := pf.ctxInfo.K8sInformer; provider.IsKubeEnabled() {
+		pods, err := provider.Get(ctx)
+		if err != nil {
+			return fmt.Errorf("getting Kubernetes metadata for service identity: %w", err)
+		}
+		swi.Add(kubernetesIdentityEvents(pods, interval, candidates, resolved))
+		return nil
+	}
 
 	// Each typed candidate owns an open ELF until identityProcessEvents reads
 	// it. Apply backpressure independently of the telemetry buffer size.
@@ -66,18 +65,12 @@ func (pf *ProcessFinder) connectServiceIdentity(ctx context.Context, swi *swarm.
 	swi.Add(obiDiscover.ProcessContextDecoratorProvider(0, typed, withContext))
 
 	base := msg2.QueueFromConfig[exec.ProcessEvent](cfg, "identityBeforeCloud")
+	containers := identityDockerStore{identityDocker: pf.ctxInfo.DockerMetadata, procRoot: procfs.DefaultMountPoint}
 	retryContainerID := cfg.NameResolver != nil && slices.Contains(cfg.NameResolver.Sources, transform.SourceECS)
-	swi.Add(identityProcessEvents(containers, pods, retryContainerID, interval, withContext, base))
-
-	resolved := msg2.QueueFromConfig[exec.ProcessEvent](cfg, "identityAfterCloud")
+	swi.Add(identityProcessEvents(containers, retryContainerID, interval, withContext, base))
 	swi.Add(transform.CloudProcessEventDecoratorProviderWithConfig(pf.ctxInfo, cfg.NameResolver, base, resolved))
-	swi.Add(c.run(resolved, interval))
 
 	return nil
-}
-
-type processGeneration struct {
-	start, dev, ino uint64
 }
 
 func sameExecutable(fi *exec.FileInfo) bool {
@@ -85,116 +78,101 @@ func sameExecutable(fi *exec.FileInfo) bool {
 	if err != nil || start != fi.StartTime() {
 		return false
 	}
-
 	dev, ino, err := obiDiscover.FindINodeForPID(fi.Pid())
 	return err == nil && dev == fi.Dev() && ino == fi.Ino()
 }
 
-// Keep an independent inventory: an unselected PID can acquire a matching
-// identity without ever opening a socket or emitting an instrumentation event.
-// This independent scan is important because normal discovery may only notice processes after they open a socket or otherwise become instrumentation candidates. A process could instead:
-//   - Start without opening a socket.
-//   - Later acquire service.name=payment through metadata.
-//   - Begin matching service_name: payment.
-//
-// Without this scanner, Beyla might never reconsider that process.
-func identityProcessWatcher(enabled func() bool, interval, minAge time.Duration, out *msg.Queue[[]surveyMatch]) swarm.InstanceFunc {
+// OBI's matcher reports one creation and deletion per executable lifetime. Keep
+// its process information so an identity rule enabled by a reload can replay it.
+func identityProcessWatcher(enabled func() bool, interval, minAge time.Duration, processes, out *msg.Queue[[]surveyMatch]) swarm.InstanceFunc {
+	in := processes.Subscribe()
 	return swarm.DirectInstance(func(ctx context.Context) {
 		defer out.Close()
-
 		tick := time.NewTicker(interval)
 		defer tick.Stop()
 
-		seen := map[app.PID]processGeneration{}
-		oldEnough := minimumAgeFilter(minAge, obiDiscover.ProcessAgeFunc())
+		i := newIdentityProcessInventory(minAge)
 		for {
-			active := enabled()
-			if active || len(seen) != 0 {
-				var procs procfs.Procs
-				var err error
-				if active {
-					procs, err = procfs.AllProcs()
-				}
-
-				if err == nil {
-					next, events := identityProcessChanges(procs, seen, oldEnough)
-					seen = next
-
-					// The typer opens each executable in a batch before returning it.
-					for batch := range slices.Chunk(events, 32) {
-						out.SendCtx(ctx, batch)
-					}
-				} else {
-					slog.Debug("listing service identity candidates", "error", err)
-				}
-			}
+			var batch []surveyMatch
 			select {
 			case <-ctx.Done():
 				return
+			case events, ok := <-in:
+				if !ok {
+					return
+				}
+				batch = events
 			case <-tick.C:
+			}
+
+			changes := i.update(enabled(), batch)
+			// The typer opens each executable in a batch before returning it.
+			for part := range slices.Chunk(changes, 32) {
+				out.SendCtx(ctx, part)
 			}
 		}
 	})
 }
 
-func minimumAgeFilter(minAge time.Duration, age func(app.PID) time.Duration) func(app.PID) bool {
-	return func(pid app.PID) bool { return minAge <= 0 || age(pid) >= minAge }
+type identityProcessInventory struct {
+	admitted   map[app.PID]*services.ProcessInfo
+	pending    map[app.PID]*services.ProcessInfo // waiting for selection to be enabled or the minimum age
+	minAge     time.Duration
+	processAge func(app.PID) time.Duration
 }
 
-// identityProcessChanges compares the current processes with the previous scan and emits:
-//   - Created when a new process reaches the minimum age.
-//   - Deleted for a terminated process.
-//   - Deleted for a replaced process, followed by Created once its replacement is eligible.
-//
-// This prevents stale metadata for an old process from being applied to a new process that reused its PID.
-func identityProcessChanges(procs procfs.Procs, seen map[app.PID]processGeneration, oldEnough func(app.PID) bool) (map[app.PID]processGeneration, []surveyMatch) {
-	next := make(map[app.PID]processGeneration, len(procs))
+func newIdentityProcessInventory(minAge time.Duration) *identityProcessInventory {
+	return &identityProcessInventory{
+		admitted:   map[app.PID]*services.ProcessInfo{},
+		pending:    map[app.PID]*services.ProcessInfo{},
+		minAge:     minAge,
+		processAge: obiDiscover.ProcessAgeFunc(),
+	}
+}
+
+func (i *identityProcessInventory) update(active bool, batch []surveyMatch) []surveyMatch {
 	var changes []surveyMatch
-	for _, proc := range procs {
-		pid := app.PID(proc.PID)
-		stat, err := proc.Stat()
-		if err != nil {
-			continue
-		}
-
-		dev, ino, err := obiDiscover.FindINodeForPID(pid)
-		if err != nil {
-			continue
-		}
-
-		gen := processGeneration{start: stat.Starttime, dev: dev, ino: ino}
-		previous, found := seen[pid]
-		if found && previous == gen {
-			next[pid] = gen
-			continue
-		}
-
-		if !oldEnough(pid) {
-			continue
-		}
-
-		path, err := proc.Executable()
-		if err != nil || path == "" {
-			continue
-		}
-
-		next[pid] = gen
-		match := obiDiscover.ProcessMatch{Process: &services.ProcessInfo{Pid: pid, PPid: app.PID(stat.PPID), ExePath: path}}
-		if found {
-			changes = append(changes, surveyMatch{Type: obiDiscover.EventDeleted, Obj: match})
-		}
-
-		changes = append(changes, surveyMatch{Type: obiDiscover.EventCreated, Obj: match})
-	}
-
-	for pid := range seen {
-		if _, found := next[pid]; !found {
-			match := obiDiscover.ProcessMatch{Process: &services.ProcessInfo{Pid: pid}}
-			changes = append(changes, surveyMatch{Type: obiDiscover.EventDeleted, Obj: match})
+	for _, ev := range batch {
+		process := ev.Obj.Process
+		pid := process.Pid
+		switch ev.Type {
+		case obiDiscover.EventCreated:
+			if i.admitted[pid] == nil {
+				i.pending[pid] = process
+			}
+		case obiDiscover.EventDeleted:
+			if admitted := i.admitted[pid]; admitted != nil {
+				changes = append(changes, identityEvent(obiDiscover.EventDeleted, admitted))
+			}
+			delete(i.admitted, pid)
+			delete(i.pending, pid)
 		}
 	}
 
-	return next, changes
+	if !active {
+		for pid, process := range i.admitted {
+			changes = append(changes, identityEvent(obiDiscover.EventDeleted, process))
+			i.pending[pid] = process
+		}
+
+		clear(i.admitted)
+
+		return changes
+	}
+
+	for pid, process := range i.pending {
+		if i.minAge <= 0 || i.processAge(pid) >= i.minAge {
+			delete(i.pending, pid)
+			i.admitted[pid] = process
+			changes = append(changes, identityEvent(obiDiscover.EventCreated, process))
+		}
+	}
+
+	return changes
+}
+
+func identityEvent(kind obiDiscover.WatchEventType, process *services.ProcessInfo) surveyMatch {
+	return surveyMatch{Type: kind, Obj: obiDiscover.ProcessMatch{Process: process}}
 }
 
 type identityCandidate struct {
@@ -202,8 +180,6 @@ type identityCandidate struct {
 	lastUID         svc.UID
 	lastContainerID string
 	container       *docker.ContainerMeta
-	pod             *informer.ObjectMeta
-	podIdentity     svc.ServiceNameNamespace
 }
 
 type identityDocker interface {
@@ -212,10 +188,28 @@ type identityDocker interface {
 	InvalidatePID(app.PID)
 }
 
+// OBI's Docker lookup extracts a full, 64-hex-digit container ID from the PID's cgroups.
+// Skip the namespace lookup and full cgroup parsing for ordinary host processes.
+var possibleDockerID = regexp.MustCompile(`[[:xdigit:]]{64}`)
+
+type identityDockerStore struct {
+	identityDocker
+	procRoot string
+}
+
+func (s identityDockerStore) ContainerInfo(ctx context.Context, pid app.PID) (docker.ContainerMeta, bool) {
+	groups, err := os.ReadFile(fmt.Sprintf("%s/%d/cgroup", s.procRoot, pid))
+	if err == nil && !possibleDockerID.Match(groups) {
+		return docker.ContainerMeta{}, false
+	}
+
+	return s.identityDocker.ContainerInfo(ctx, pid)
+}
+
 // identityProcessEvents maintains an identityCandidate for each running process.
 // On every polling interval, it attempts to publish updated identity information.
 // This handles metadata that arrives after process startup.
-func identityProcessEvents(store identityDocker, pods *kube.Store, retryContainerID bool, interval time.Duration, input *msg.Queue[[]obiDiscover.Event[ebpf.Instrumentable]], output *msg.Queue[exec.ProcessEvent]) swarm.InstanceFunc {
+func identityProcessEvents(store identityDocker, retryContainerID bool, interval time.Duration, input *msg.Queue[[]obiDiscover.Event[ebpf.Instrumentable]], output *msg.Queue[exec.ProcessEvent]) swarm.InstanceFunc {
 	in := input.Subscribe()
 	detector := metadata.NewProcessResourceDetector()
 
@@ -234,7 +228,7 @@ func identityProcessEvents(store identityDocker, pods *kube.Store, retryContaine
 		})
 
 		emit := func(c *identityCandidate) {
-			if file := c.decorate(ctx, dockerStore(), pods, retryContainerID); file != nil {
+			if file := c.decorate(ctx, dockerStore(), retryContainerID); file != nil {
 				output.SendCtx(ctx, exec.ProcessEvent{Type: exec.ProcessEventCreated, File: file})
 			}
 		}
@@ -307,12 +301,11 @@ func newIdentityCandidate(detector *metadata.ProcessResourceDetector, process *e
 	return &identityCandidate{base: fi}
 }
 
-func (c *identityCandidate) decorate(ctx context.Context, store identityDocker, pods *kube.Store, retryContainerID bool) *exec.FileInfo {
+func (c *identityCandidate) decorate(ctx context.Context, store identityDocker, retryContainerID bool) *exec.FileInfo {
 	fi := c.base
 	// Read only synchronized value fields from the shallow snapshot. Copying
 	// every candidate's environment on each discovery tick is unnecessary.
 	snapshot := fi.UnsafeServiceAttrs()
-	c.applyPodIdentity(pods, &snapshot)
 
 	newContainer := c.lookupContainer(ctx, store, snapshot.AutoName() || snapshot.AutoNamespace())
 	if c.published != nil && !newContainer && c.lastUID == snapshot.UID && c.lastContainerID == snapshot.RuntimeContainerID {
@@ -341,61 +334,6 @@ func (c *identityCandidate) decorate(ctx context.Context, store identityDocker, 
 	// Give it a fresh fallback when the process or container identity changes.
 	c.published = exec.New(exec.Init{Pid: fi.Pid(), Ppid: fi.Ppid(), StartTime: fi.StartTime(), Dev: fi.Dev(), Ino: fi.Ino(), Service: attrs})
 	return c.published
-}
-
-func (c *identityCandidate) applyPodIdentity(store *kube.Store, attrs *svc.Attrs) {
-	if store == nil || (!attrs.AutoName() && attrs.UID.Namespace != "" && !attrs.AutoNamespace()) {
-		return
-	}
-
-	// The telemetry pipeline registers selected PIDs with the store after
-	// matching. The cgroup identifies the exact container even before selection
-	// and when sidecars share a PID namespace.
-	if attrs.RuntimeContainerID == "" {
-		info, err := kube.InfoForPID(c.base.Pid())
-		if err != nil {
-			return
-		}
-		attrs.RuntimeContainerID = info.ContainerID
-		c.base.SetRuntimeContainerID(info.ContainerID)
-	}
-
-	if !c.refreshPodIdentity(store, attrs.RuntimeContainerID) {
-		return
-	}
-
-	// Keep explicit process attributes, as OBI's Kubernetes decorator does.
-	if attrs.AutoName() {
-		attrs.UID.Name = c.podIdentity.Name
-	}
-
-	if attrs.UID.Namespace == "" || attrs.AutoNamespace() {
-		attrs.UID.Namespace = c.podIdentity.Namespace
-	}
-}
-
-func (c *identityCandidate) refreshPodIdentity(store *kube.Store, containerID string) bool {
-	pod := store.PodByContainerID(containerID)
-	if pod == nil {
-		c.pod = nil
-		return false
-	}
-
-	// Store updates replace the pod snapshot, including changes to labels,
-	// annotations and the container environment used by the naming policy.
-	if c.pod == pod.Meta && c.lastContainerID == containerID {
-		return true
-	}
-
-	for _, container := range pod.Meta.Pod.Containers {
-		if container.Id == containerID {
-			c.pod = pod.Meta
-			c.podIdentity.Name, c.podIdentity.Namespace = store.ServiceNameNamespaceForMetadata(c.pod, container.Name)
-			return true
-		}
-	}
-
-	return false
 }
 
 func (c *identityCandidate) lookupContainer(ctx context.Context, store identityDocker, automatic bool) bool {

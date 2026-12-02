@@ -19,16 +19,18 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app"
+	obiDiscover "go.opentelemetry.io/obi/pkg/appolly/discover"
 	"go.opentelemetry.io/obi/pkg/appolly/services"
 	"go.opentelemetry.io/obi/pkg/export/imetrics"
 	"go.opentelemetry.io/obi/pkg/pipe/global"
+	"go.opentelemetry.io/obi/pkg/pipe/msg"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
 
 	"github.com/grafana/beyla/v3/pkg/beyla"
 	beylasvc "github.com/grafana/beyla/v3/pkg/services"
 )
 
-func TestIdentityDiscoveryDoesNotRescanProcessMaps(t *testing.T) {
+func TestIdentityDiscoveryDoesNotRescanUnchangedProcesses(t *testing.T) {
 	for _, field := range []string{beylasvc.ServiceName, beylasvc.ServiceNamespace} {
 		t.Run(field, func(t *testing.T) {
 			glob := services.NewGlob("unmatched-service-identity")
@@ -77,10 +79,17 @@ func discoverTestIdentity(t *testing.T, rule services.Selector) processIdentity 
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var nodes swarm.Instancer
-		require.NoError(t, finder.connectServiceIdentity(ctx, &nodes, criteria))
+		processes := msg.NewQueue[[]surveyMatch]()
+		require.NoError(t, finder.connectServiceIdentity(ctx, &nodes, criteria, processes))
 		pipeline, err := nodes.Instance(ctx)
 		require.NoError(t, err)
 		pipeline.Start(ctx)
+		path, err := os.Executable()
+		require.NoError(t, err)
+		self := &services.ProcessInfo{Pid: app.PID(os.Getpid()), PPid: app.PID(os.Getppid()), ExePath: path}
+		processes.Send([]surveyMatch{identityEvent(obiDiscover.EventCreated, self)})
+		synctest.Wait()
+		time.Sleep(cfg.Discovery.PollInterval) // Allow the initial criteria update to validate process lifetimes.
 		synctest.Wait()
 
 		// Language detection can read maps when the process is first discovered.
@@ -89,11 +98,23 @@ func discoverTestIdentity(t *testing.T, rule services.Selector) processIdentity 
 		t.Cleanup(func() { require.NoError(t, unix.Close(fd)) })
 		_, err = unix.InotifyAddWatch(fd, "/proc/self/maps", unix.IN_OPEN)
 		require.NoError(t, err)
+		_, err = unix.InotifyAddWatch(fd, "/proc/self/stat", unix.IN_OPEN)
+		require.NoError(t, err)
+		// Discovery can emit events every poll while unrelated processes come and go.
+		child := exec.CommandContext(t.Context(), "sleep", "60")
+		require.NoError(t, child.Start())
+		t.Cleanup(func() {
+			_ = child.Process.Kill()
+			_ = child.Wait()
+		})
+		other := &services.ProcessInfo{Pid: app.PID(child.Process.Pid), PPid: self.Pid, ExePath: child.Path}
+		processes.Send([]surveyMatch{identityEvent(obiDiscover.EventCreated, other)})
+		processes.Send([]surveyMatch{identityEvent(obiDiscover.EventDeleted, other)})
 		time.Sleep(3 * cfg.Discovery.ProcessContextPollInterval)
 		synctest.Wait()
 		var event [unix.SizeofInotifyEvent]byte
 		_, err = unix.Read(fd, event[:])
-		require.ErrorIs(t, err, unix.EAGAIN, "discovery reopened a stable candidate's maps")
+		require.ErrorIs(t, err, unix.EAGAIN, "idle discovery reopened a stable candidate's stat or maps")
 		cancel()
 		require.NoError(t, <-pipeline.Done())
 		pid := app.PID(os.Getpid())

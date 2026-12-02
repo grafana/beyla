@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"text/template"
 	"time"
 
-	"github.com/prometheus/procfs"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -70,7 +71,7 @@ func TestLateIdentitySelection(t *testing.T) {
 		input := msg.NewQueue[[]obiDiscover.Event[ebpf.Instrumentable]]()
 		base, resolved := msg.NewQueue[exec.ProcessEvent](), msg.NewQueue[exec.ProcessEvent]()
 		events := resolved.Subscribe()
-		swi.Add(identityProcessEvents(containers, nil, false, time.Second, input, base))
+		swi.Add(identityProcessEvents(containers, false, time.Second, input, base))
 		swi.Add(transform.CloudProcessEventDecoratorProviderWithConfig(&global.ContextInfo{CloudMetaInventory: inventory}, nil, base, resolved))
 		swi.Add(cloud.InventoryRefresherNode(inventory, time.Second))
 		swi.Add(c.run(resolved, time.Second))
@@ -136,13 +137,6 @@ func TestLateIdentitySelection(t *testing.T) {
 
 func TestKubernetesIdentitySelection(t *testing.T) {
 	init := testProcess(t)
-	newCandidate := func(containerID string, env map[string]string) *identityCandidate {
-		init.Service.RuntimeContainerID = containerID
-		file := exec.New(init)
-		file.ApplyEnvVariables(env)
-		file.ApplyServiceDefaults(svc.InstrumentableGeneric)
-		return &identityCandidate{base: file}
-	}
 	notifier := meta.NewBaseNotifier(slog.Default())
 	store := kube.NewStore(&notifier, kube.DefaultResourceLabels, nil, imetrics.NoopReporter{})
 	pod := func(labels, annotations map[string]string) *informer.ObjectMeta {
@@ -162,45 +156,43 @@ func TestKubernetesIdentitySelection(t *testing.T) {
 	byName.Metadata[beylasvc.ServiceNamespace] = &ns
 	rules := ruleSet{include: []services.Selector{byName}, exclude: []services.Selector{identityRule("checkout")}}
 	criteria := newIdentityCriteria(rules, nil, nil)
-	candidate := newCandidate("app-id", nil)
+	// Process-only names would satisfy the rule before a pod exists.
+	init.Service.UID = svc.UID{Name: "payment", Namespace: "shop"}
+	candidate := &podIdentityCandidate{containerID: "app-id", process: init}
 	check := func(name, namespace string, included, excluded bool) {
 		t.Helper()
-		file := candidate.decorate(t.Context(), nil, store, false)
-		require.NotNil(t, file)
-		assert.Equal(t, name, file.ServiceAttrs().UID.Name)
-		assert.Equal(t, namespace, file.ServiceAttrs().UID.Namespace)
-		require.True(t, criteria.observe(exec.ProcessEvent{File: file}))
+		event := candidate.refresh(store)
+		require.NotNil(t, event)
+		require.Equal(t, exec.ProcessEventCreated, event.Type)
+		assert.Equal(t, svc.UID{Name: name, Namespace: namespace}, event.File.ServiceAttrs().UID)
+		require.True(t, criteria.observe(*event))
 		got := rules.resolve(criteria.processes)
 		assert.Equal(t, included, len(got.include) != 0)
 		assert.Equal(t, excluded, len(got.exclude) != 0)
 	}
-	check("node", "", false, false)
+	require.Nil(t, candidate.refresh(store))
+	notifier.Notify(&informer.Event{Type: informer.EventType_CREATED, Resource: pod(nil, nil)})
+	check("orders", "production", false, false)
 	labels := map[string]string{"app.kubernetes.io/name": "payment", "app.kubernetes.io/part-of": "shop"}
-	notifier.Notify(&informer.Event{Type: informer.EventType_CREATED, Resource: pod(labels, nil)})
+	notifier.Notify(&informer.Event{Type: informer.EventType_UPDATED, Resource: pod(labels, nil)})
 	check("payment", "shop", true, false)
 	notifier.Notify(&informer.Event{Type: informer.EventType_UPDATED, Resource: pod(labels, map[string]string{"team": "billing"})})
-	require.Nil(t, candidate.decorate(t.Context(), nil, store, false))
-
-	for _, tc := range []struct {
-		candidate *identityCandidate
-		name, ns  string
-	}{
-		{newCandidate("sidecar-id", nil), "proxy", "shop"},
-		{newCandidate("app-id", map[string]string{"OTEL_SERVICE_NAME": "sdk"}), "sdk", "shop"},
-		{newCandidate("app-id", map[string]string{"OTEL_RESOURCE_ATTRIBUTES": "service.namespace=explicit"}), "payment", "explicit"},
-		{newCandidate("app-id", map[string]string{"OTEL_SERVICE_NAME": "sdk", "OTEL_RESOURCE_ATTRIBUTES": "service.namespace=explicit"}), "sdk", "explicit"},
-	} {
-		file := tc.candidate.decorate(t.Context(), nil, store, false)
-		require.NotNil(t, file)
-		assert.Equal(t, tc.name, file.ServiceAttrs().UID.Name)
-		assert.Equal(t, tc.ns, file.ServiceAttrs().UID.Namespace)
-	}
+	require.Nil(t, candidate.refresh(store))
+	sidecar := &podIdentityCandidate{containerID: "sidecar-id", process: init}
+	event := sidecar.refresh(store)
+	require.NotNil(t, event)
+	assert.Equal(t, svc.UID{Name: "proxy", Namespace: "shop"}, event.File.ServiceAttrs().UID)
 	notifier.Notify(&informer.Event{Type: informer.EventType_UPDATED, Resource: pod(labels, map[string]string{kube.ServiceNameAnnotation: "checkout"})})
 	check("checkout", "shop", false, true)
-	notifier.Notify(&informer.Event{Type: informer.EventType_UPDATED, Resource: pod(nil, nil)})
-	check("orders", "production", false, false)
 	notifier.Notify(&informer.Event{Type: informer.EventType_DELETED, Resource: pod(nil, nil)})
-	check("node", "", false, false)
+	event = candidate.refresh(store)
+	require.NotNil(t, event)
+	require.Equal(t, exec.ProcessEventTerminated, event.Type)
+	require.True(t, criteria.observe(*event))
+	require.Empty(t, criteria.processes)
+	require.Nil(t, candidate.refresh(store))
+	notifier.Notify(&informer.Event{Type: informer.EventType_CREATED, Resource: pod(labels, map[string]string{kube.ServiceNameAnnotation: "checkout"})})
+	check("checkout", "shop", false, true)
 
 	withTemplate := meta.NewBaseNotifier(slog.Default())
 	store = kube.NewStore(&withTemplate, kube.DefaultResourceLabels,
@@ -209,10 +201,69 @@ func TestKubernetesIdentitySelection(t *testing.T) {
 	check("orders-abc-app", "shop", false, false)
 }
 
-type testDockerIdentity struct{ available, invalidated atomic.Bool }
+func TestIdentityRetriesDockerMetadataOnNextPoll(t *testing.T) {
+	file := exec.New(testProcess(t))
+	file.ApplyServiceDefaults(svc.InstrumentableGeneric)
+	synctest.Test(t, func(t *testing.T) {
+		store := &testDockerIdentity{}
+		candidate := &identityCandidate{base: file}
+		const poll = 5 * time.Second
+		for range 30 {
+			candidate.decorate(t.Context(), store, false)
+			time.Sleep(poll)
+		}
+		store.available.Store(true)
+		published := candidate.decorate(t.Context(), store, false)
+		require.NotNil(t, published, "late Docker metadata should match on the next discovery poll")
+		require.Equal(t, "payment", published.ServiceAttrs().UID.Name)
+		lookups := store.lookups.Load()
+		time.Sleep(poll)
+		require.Nil(t, candidate.decorate(t.Context(), store, false))
+		require.Equal(t, lookups, store.lookups.Load())
+	})
+}
+
+func TestDockerIdentityFollowsProcessCgroup(t *testing.T) {
+	source := &testDockerIdentity{}
+	store := identityDockerStore{identityDocker: source, procRoot: t.TempDir()}
+	const pid app.PID = 123
+	dir := filepath.Join(store.procRoot, "123")
+	require.NoError(t, os.Mkdir(dir, 0o755))
+	path := filepath.Join(dir, "cgroup")
+	require.NoError(t, os.WriteFile(path, []byte("0::/system.slice/payment.service\n"), 0o644))
+	for range 3 {
+		_, ok := store.ContainerInfo(t.Context(), pid)
+		require.False(t, ok)
+	}
+	require.Zero(t, source.lookups.Load())
+
+	// The same PID can acquire a container cgroup after its first lookup.
+	id := strings.Repeat("a1", 32)
+	for _, groups := range []string{"0::/system.slice/docker-" + id + ".scope\n", "3:cpu:/\n2:pids:/docker/" + id + "\n"} {
+		require.NoError(t, os.WriteFile(path, []byte(groups), 0o644))
+		_, ok := store.ContainerInfo(t.Context(), pid)
+		require.False(t, ok)
+	}
+	require.Equal(t, int32(2), source.lookups.Load())
+	source.available.Store(true)
+	found, ok := store.ContainerInfo(t.Context(), pid)
+	require.True(t, ok)
+	require.Equal(t, "payment", found.ComposeService)
+
+	// A failed procfs read still lets OBI serve already cached metadata.
+	require.NoError(t, os.Remove(path))
+	_, ok = store.ContainerInfo(t.Context(), pid)
+	require.True(t, ok)
+}
+
+type testDockerIdentity struct {
+	available, invalidated atomic.Bool
+	lookups                atomic.Int32
+}
 
 func (*testDockerIdentity) IsEnabled(context.Context) bool { return true }
 func (d *testDockerIdentity) ContainerInfo(context.Context, app.PID) (docker.ContainerMeta, bool) {
+	d.lookups.Add(1)
 	return docker.ContainerMeta{FullID: "container", Name: "raw", ComposeService: "payment"}, d.available.Load()
 }
 func (d *testDockerIdentity) InvalidatePID(app.PID) { d.invalidated.Store(true) }
@@ -299,48 +350,59 @@ func TestIdentityRejectsStaleLifetime(t *testing.T) {
 		assert.False(t, c.observe(exec.ProcessEvent{Type: exec.ProcessEventTerminated, File: old}))
 		assert.Equal(t, "payment", c.processes[init.Pid].name)
 	}
-	proc, err := procfs.NewProc(int(init.Pid))
-	require.NoError(t, err)
-	oldEnough := minimumAgeFilter(0, obiDiscover.ProcessAgeFunc())
-	next, events := identityProcessChanges(procfs.Procs{proc}, map[app.PID]processGeneration{init.Pid: {start: init.StartTime - 1}}, oldEnough)
-	require.Len(t, events, 2)
-	assert.Equal(t, obiDiscover.EventDeleted, events[0].Type)
-	assert.Equal(t, obiDiscover.EventCreated, events[1].Type)
-	_, events = identityProcessChanges(procfs.Procs{proc}, next, oldEnough)
-	assert.Empty(t, events)
 	require.True(t, c.observe(exec.ProcessEvent{Type: exec.ProcessEventTerminated, File: file}))
 	assert.Empty(t, c.processes)
 }
 
+func TestIdentityWatcherProcessLifecycle(t *testing.T) {
+	i := newIdentityProcessInventory(0)
+	old := &services.ProcessInfo{Pid: 42, ExePath: "/bin/sh"}
+	replacement := &services.ProcessInfo{Pid: 42, ExePath: "/bin/payment"}
+	started := identityEvent(obiDiscover.EventCreated, old)
+	replaced := []surveyMatch{
+		identityEvent(obiDiscover.EventDeleted, old),
+		identityEvent(obiDiscover.EventCreated, replacement),
+	}
+	ended := identityEvent(obiDiscover.EventDeleted, replacement)
+
+	// A pod's creation can be delayed. Idle ticks must wait for the watcher's event.
+	require.Empty(t, i.update(true, nil))
+	// Enabling identity on reload replays a PID discovered while disabled.
+	require.Empty(t, i.update(false, []surveyMatch{started}))
+	require.Equal(t, []surveyMatch{started}, i.update(true, nil))
+	require.Empty(t, i.update(true, []surveyMatch{started}))
+	require.Equal(t, replaced, i.update(true, replaced))
+	require.Equal(t, []surveyMatch{ended}, i.update(false, nil))
+	require.Equal(t, replaced[1:], i.update(true, nil))
+	require.Equal(t, []surveyMatch{ended}, i.update(true, []surveyMatch{ended}))
+	require.Empty(t, i.update(true, nil))
+}
+
 func TestIdentityDiscoveryMinimumAge(t *testing.T) {
 	init := testProcess(t)
-	proc, err := procfs.NewProc(int(init.Pid))
-	require.NoError(t, err)
-	procs := procfs.Procs{proc}
 	const minAge = 5 * time.Second
 	age := minAge - time.Nanosecond
 	var checks int
-	oldEnough := minimumAgeFilter(minAge, func(app.PID) time.Duration {
+	inventory := newIdentityProcessInventory(minAge)
+	inventory.processAge = func(app.PID) time.Duration {
 		checks++
 		return age
-	})
+	}
 
-	// A young replacement must retire the previous lifetime immediately.
-	seen := map[app.PID]processGeneration{init.Pid: {start: init.StartTime - 1}}
-	seen, events := identityProcessChanges(procs, seen, oldEnough)
-	require.Empty(t, seen)
-	require.Len(t, events, 1)
-	require.Equal(t, obiDiscover.EventDeleted, events[0].Type)
-	seen, events = identityProcessChanges(procs, seen, oldEnough)
-	require.Empty(t, events)
+	// OBI retires the old lifetime before reporting its replacement.
+	process := &services.ProcessInfo{Pid: init.Pid}
+	created := identityEvent(obiDiscover.EventCreated, process)
+	deleted := identityEvent(obiDiscover.EventDeleted, process)
+	inventory.admitted[init.Pid] = process
+	events := inventory.update(true, []surveyMatch{deleted, created})
+	require.Equal(t, []surveyMatch{deleted}, events)
+	require.Contains(t, inventory.pending, init.Pid)
+	require.Empty(t, inventory.update(true, nil))
 
 	age = minAge
-	seen, events = identityProcessChanges(procs, seen, oldEnough)
-	require.Len(t, events, 1)
-	require.Equal(t, obiDiscover.EventCreated, events[0].Type)
-	require.Equal(t, init.Pid, events[0].Obj.Process.Pid)
-	_, events = identityProcessChanges(procs, seen, oldEnough)
-	require.Empty(t, events)
+	require.Equal(t, []surveyMatch{created}, inventory.update(true, nil))
+	require.Empty(t, inventory.pending)
+	require.Empty(t, inventory.update(true, nil))
 	require.Equal(t, 3, checks, "stable candidates should bypass the age check")
 }
 

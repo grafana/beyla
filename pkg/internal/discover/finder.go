@@ -113,7 +113,7 @@ func (pf *ProcessFinder) startMixedPipeline(ctx context.Context) (<-chan obiDisc
 			identity = newIdentityCriteria(rules, nil, updates)
 		}
 
-		pf.connectInstrumentAllLocal(&swi, enrichedProcessEvents, sockets, selector, rules.include, updates)
+		pf.connectInstrumentAllLocal(&swi, enrichedProcessEvents, sockets, selector, rules, updates)
 		opts = append(opts, obiDiscover.WithDynamicSelector(selector))
 	} else if rules.usesIdentity() || pf.ctxInfo.CriteriaUpdates != nil {
 		// Config reloads retain the declarative predicates. Only this finder's
@@ -129,7 +129,16 @@ func (pf *ProcessFinder) startMixedPipeline(ctx context.Context) (<-chan obiDisc
 	}
 
 	if identity != nil {
-		if err := pf.connectServiceIdentity(ctx, &swi, identity); err != nil {
+		// Follow the existing watcher, including processes that have never opened a socket.
+		// In Kubernetes the enricher supplies the container name once the pod is known.
+		anyName := services.NewGlob("*")
+		candidates := &services.GlobAttributes{Path: anyName}
+		if pf.ctxInfo.K8sInformer.IsKubeEnabled() {
+			candidates = &services.GlobAttributes{Metadata: services.MetadataGlobMap{services.AttrContainerName: &anyName}}
+		}
+		processes := msg2.QueueFromConfig[[]surveyMatch](cfg, "identityProcesses")
+		swi.Add(criteriaMatcherProvider(ruleSet{include: []services.Selector{candidates}}, enrichedProcessEvents, processes, nil))
+		if err := pf.connectServiceIdentity(ctx, &swi, identity, processes); err != nil {
 			return nil, err
 		}
 	}

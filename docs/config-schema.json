@@ -246,7 +246,7 @@
         "process_context_poll_interval": {
           "type": "string",
           "pattern": "^[0-9]+(ms|s|m)$",
-          "description": "ProcessContextPollInterval controls how often Beyla re-reads the OTEL_CTX mapping of processes selected for instrumentation. Polling picks up mappings and SDK attributes published later. Set to 0 to disable periodic reads. Service identity selectors always read the mapping once per eligible candidate.",
+          "description": "ProcessContextPollInterval controls how often Beyla re-reads the OTEL_CTX mapping of processes selected for instrumentation. Polling picks up mappings and SDK attributes published later. Set to 0 to disable periodic reads. With Kubernetes metadata disabled, service identity selectors read the mapping once per eligible candidate.",
           "examples": [
             "30s",
             "5m",

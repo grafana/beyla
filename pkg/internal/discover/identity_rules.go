@@ -44,10 +44,6 @@ func (p identityPredicate) matches(id processIdentity) bool {
 		(p.namespace == nil || id.namespace != "" && p.namespace.MatchString(id.namespace))
 }
 
-type ruleSet struct {
-	include, exclude []services.Selector
-}
-
 func (s ruleSet) usesIdentity() bool {
 	return beylasvc.HasIdentityCriteria(s.include) || beylasvc.HasIdentityCriteria(s.exclude)
 }

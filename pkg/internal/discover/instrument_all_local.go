@@ -37,11 +37,11 @@ func (pf *ProcessFinder) connectInstrumentAllLocal(
 	input *msg.Queue[[]obiDiscover.Event[obiDiscover.ProcessAttrs]],
 	snapshots *msg.Queue[surveywatcher.Snapshot],
 	selector *obiDiscover.DynamicSelector,
-	criteria []services.Selector,
+	rules ruleSet,
 	updates *services.CriteriaUpdates,
 ) {
 	candidates := msg2.QueueFromConfig[[]surveyMatch](pf.cfg.AsOBI(), "localCandidates")
-	swi.Add(criteriaMatcherProvider(pf.cfg, criteria, input, candidates, updates), swarm.WithID("LocalCriteriaMatcher"))
+	swi.Add(criteriaMatcherProvider(rules, input, candidates, updates), swarm.WithID("LocalCriteriaMatcher"))
 	eligible := msg2.QueueFromConfig[[]surveyMatch](pf.cfg.AsOBI(), "localEligibleProcesses")
 	swi.Add(surveySocketFilterProvider(pf.cfg.AsOBI(), snapshots, candidates, eligible), swarm.WithID("LocalSocketFilter"))
 	swi.Add(localPIDSelectorProvider(selector, eligible), swarm.WithID("LocalPIDSelector"))

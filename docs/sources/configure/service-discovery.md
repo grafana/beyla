@@ -105,13 +105,13 @@ discovery:
       service_namespace: shop
 ```
 
-A process started with `OTEL_SERVICE_NAME=payment` and `OTEL_RESOURCE_ATTRIBUTES=service.namespace=shop` matches this rule. Either field can appear on its own. Each accepts a glob. A process must satisfy every predicate in an entry, including any executable or port criteria. A namespace predicate requires a nonempty namespace, even for the glob `"*"`.
+Either field can appear on its own. Each accepts a glob. A process must satisfy every predicate in an entry, including any executable or port criteria. A namespace predicate requires a nonempty namespace, even for the glob `"*"`.
 
-For service selection, Beyla reads the OpenTelemetry SDK's `OTEL_CTX` shared-memory mapping once, on the first discovery scan when the process meets `discovery.min_process_age` (five seconds by default). The selectors can match a service name or namespace already published at that point. SDK values first published or changed after that lookup are unavailable to the selectors. Docker, Kubernetes, and cloud metadata can still update the selection.
+With Kubernetes metadata enabled, the selectors use the pod's identity for the process's container. Beyla waits until Kubernetes reports the pod and resolves its identity from the container environment declared in the pod, annotations, configured labels, naming template, and workload metadata. For example, a pod annotated with `resource.opentelemetry.io/service.name: payment` and `resource.opentelemetry.io/service.namespace: shop` can match the rule in the `production` Kubernetes namespace. Add `k8s_namespace: production` to require both. Beyla checks cached pod metadata at the discovery polling interval. If the pod metadata disappears, the process loses its identity match.
 
-You can combine these predicates with the top-level `service_name` and `service_namespace` naming settings. In flat configuration, `OTEL_SERVICE_NAME` on Beyla sets the global name. The same variable on the target application supplies that application's name.
+With Kubernetes metadata disabled, Beyla resolves the identity from the target's OpenTelemetry environment, runtime or executable, and available Docker and cloud metadata. For example, a process started with `OTEL_SERVICE_NAME=payment` and `OTEL_RESOURCE_ATTRIBUTES=service.namespace=shop` matches the rule. Beyla reads the OpenTelemetry SDK's `OTEL_CTX` shared-memory mapping once, when the process meets `discovery.min_process_age` (five seconds by default). The selectors can match SDK values already published at that point.
 
-With Kubernetes metadata enabled, the same rule can select a container in a pod with the annotations `resource.opentelemetry.io/service.name: payment` and `resource.opentelemetry.io/service.namespace: shop`. The pod can live in a different Kubernetes namespace, such as `production`. Add `k8s_namespace: production` to the entry to require both. Beyla uses the same container environment, annotations, configured labels, naming template, and workload metadata as its telemetry. It checks pod metadata at the discovery polling interval.
+You can combine these predicates with the top-level `service_name` and `service_namespace` naming settings. In flat configuration, `OTEL_SERVICE_NAME` on Beyla sets the global name.
 
 In a v2 configuration, the corresponding rule uses lists of globs under `match.process`. Global naming settings use the `service.name` and `service.namespace` resource attributes. When converting a flat file, `beyla config migrate --allow-partial` reports these two globals for manual migration.
 
@@ -132,9 +132,9 @@ extensions:
               service_namespace_glob: [shop]
 ```
 
-Beyla matches the identity it resolves from the target's OpenTelemetry environment, runtime or executable, and available Docker and cloud metadata. It evaluates predicates before applying a matching rule's `name` or `namespace` override. When metadata changes, Beyla re-evaluates the running process. It can begin or end instrumentation, or change per-rule settings such as exports and routes. Workers follow the existing parent-selection behavior.
+Beyla evaluates predicates before applying a matching rule's `name` or `namespace` override. When metadata changes, Beyla re-evaluates the running process. It can begin or end instrumentation, or change per-rule settings such as exports and routes. Workers follow the existing parent-selection behavior.
 
-Beyla retries missing Docker metadata and caches the first successful lookup. After `docker rename`, selection continues to use the cached container name. Cloud inventory updates can change the selected name or restore the fallback when a cloud name disappears.
+Beyla retries missing Docker metadata for container processes on each discovery poll and caches the first successful lookup. After `docker rename`, selection continues to use the cached container name. Cloud inventory updates can change the selected name or restore the fallback when a cloud name disappears.
 
 With `instrument_all_local: true`, an identity exclusion can remove a directly selected socket service and admit it again when its identity changes. Workers can still inherit selection from an eligible parent.
 

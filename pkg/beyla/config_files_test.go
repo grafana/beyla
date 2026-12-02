@@ -2,6 +2,7 @@ package beyla
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -9,7 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	obisvc "go.opentelemetry.io/obi/pkg/appolly/services"
 	"go.opentelemetry.io/obi/pkg/obi"
+
+	"github.com/grafana/beyla/v3/pkg/services"
 )
 
 const (
@@ -248,6 +252,21 @@ func TestLoadConfigFiles_IntegrationFixtures(t *testing.T) {
 	assert.Equal(t, 8999, cfg.Prometheus.Port)
 	assert.Equal(t, "/internal/metrics", cfg.Prometheus.Path)
 	assert.Equal(t, []string{"/basic/:rnd"}, cfg.Routes.Patterns)
-	assert.True(t, hasOpenPort(cfg, 8080))
+
+	matchesIdentity := func(rules obisvc.GlobDefinitionCriteria, name, namespace string) bool {
+		return slices.ContainsFunc(rules, func(rule obisvc.GlobAttributes) bool {
+			nameGlob := rule.Metadata[services.ServiceName]
+			namespaceGlob := rule.Metadata[services.ServiceNamespace]
+			return nameGlob != nil && namespaceGlob != nil && nameGlob.MatchString(name) && namespaceGlob.MatchString(namespace)
+		})
+	}
+	include, exclude := cfg.Discovery.Instrument, cfg.Discovery.ExcludeInstrument
+	require.Len(t, include, 2)
+	require.Len(t, exclude, 1)
+	assert.True(t, matchesIdentity(include, "testserver", "multiple-configs"))
+	assert.True(t, matchesIdentity(include, "main", "other-namespace"))
+	assert.False(t, matchesIdentity(include, "main", "multiple-configs"))
+	assert.True(t, matchesIdentity(exclude, "testserver-preview", "multiple-configs"))
+	assert.False(t, matchesIdentity(exclude, "testserver", "multiple-configs"))
 	assert.False(t, hasOpenPort(cfg, 8380))
 }

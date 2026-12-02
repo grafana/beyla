@@ -4,6 +4,8 @@ package prom
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"os"
 	"path"
@@ -12,6 +14,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
+	k8sclient "sigs.k8s.io/e2e-framework/klient/k8s"
 	"sigs.k8s.io/e2e-framework/pkg/envconf"
 	"sigs.k8s.io/e2e-framework/pkg/features"
 
@@ -66,6 +73,53 @@ func TestProcessMetrics_NoTraces(t *testing.T) {
 	cluster.TestEnv().Test(t,
 		waitForSomeMetrics(),
 		k8s.FeatureProcessMetricsDecoration(nil))
+}
+
+func TestServiceIdentityChangesSettingsForRetainedPID(t *testing.T) {
+	pq := promtest.Client{HostPort: prometheusHostPort}
+	processForJob := func(job string, timeout time.Duration) map[string]string {
+		t.Helper()
+		query := fmt.Sprintf(`process_memory_usage_bytes{k8s_deployment_name="otherinstance",job=%q}`, job)
+		var labels map[string]string
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			results, err := pq.Query(query)
+			require.NoError(ct, err)
+			require.Len(ct, results, 1, "waiting for %s", query)
+			labels = results[0].Metric
+		}, timeout, time.Second)
+		return labels
+	}
+
+	// The deployment rule already instruments this PID before it acquires a matching identity.
+	before := processForJob("default/otherinstance", 5*time.Minute)
+	require.NotEmpty(t, before["process_pid"])
+	require.NotEmpty(t, before["k8s_pod_uid"])
+	client, err := cluster.TestEnv().EnvConf().NewClient()
+	require.NoError(t, err)
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: before["k8s_pod_name"], Namespace: "default"}}
+	setIdentity := func(name, namespace *string) error {
+		annotations := map[string]*string{
+			"resource.opentelemetry.io/service.name":      name,
+			"resource.opentelemetry.io/service.namespace": namespace,
+		}
+		data, err := json.Marshal(map[string]any{"metadata": map[string]any{"annotations": annotations}})
+		require.NoError(t, err)
+		return client.Resources().Patch(t.Context(), pod, k8sclient.Patch{PatchType: types.MergePatchType, Data: data})
+	}
+	require.NoError(t, setIdentity(ptr.To("payment"), ptr.To("shop")))
+	defer func() { assert.NoError(t, setIdentity(nil, nil)) }()
+
+	// Only the matching rule can supply "reported-payment". Applying its fixed name
+	// to a retained PID requires handling the conflict returned by the real OBI matcher.
+	matched := processForJob("shop/reported-payment", time.Minute)
+	require.Equal(t, before["process_pid"], matched["process_pid"])
+	require.Equal(t, before["k8s_pod_uid"], matched["k8s_pod_uid"])
+
+	require.NoError(t, setIdentity(ptr.To("payment"), ptr.To("warehouse")))
+	// A new namespace makes this series distinguishable from the original baseline.
+	unmatched := processForJob("warehouse/payment", time.Minute)
+	require.Equal(t, before["process_pid"], unmatched["process_pid"])
+	require.Equal(t, before["k8s_pod_uid"], unmatched["k8s_pod_uid"])
 }
 
 const prometheusHostPort = "localhost:39090"

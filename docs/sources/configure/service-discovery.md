@@ -52,6 +52,8 @@ You can override the service name, namespace, and other configurations per servi
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------ |
 | `name`                 | Defines a name for the matching instrumented service. Refer to [name](#name).                                                            | string                   | (see description)        |
 | `namespace`            | Defines a namespace for the matching instrumented service. Refer to [namespace](#namespace).                                             | string                   | (empty or K8s namespace) |
+| `service_name`         | Selects a Linux process by its resolved OpenTelemetry `service.name`. Refer to [service identity](#service-identity-on-linux).           | string (glob)            | (unset)                  |
+| `service_namespace`    | Selects a Linux process by its resolved OpenTelemetry `service.namespace`. Refer to [service identity](#service-identity-on-linux).      | string (glob)            | (unset)                  |
 | `open_ports`           | Selects the process to instrument by the port it has open (listens to). Refer to [open ports](#open-ports).                              | string                   | (unset)                  |
 | `exe_path`             | Selects the processes to instrument by their executable name path. Refer to [executable path](#executable-path).                         | string (glob)            | (unset)                  |
 | `containers_only`      | Selects processes to instrument which are running in an OCI container. Refer to [containers only](#containers-only).                     | boolean                  | false                    |
@@ -91,6 +93,52 @@ Defines a namespace for the matching instrumented service. If you don't set this
 This option is deprecated. Refer to the [overriding service name and namespace](#override-service-name-and-namespace) section to enable automatic configuration of service name and namespace from diverse metadata sources.
 
 This namespace is not a selector for Kubernetes namespaces. Beyla uses its value to set the value of standard telemetry attributes. For example, the [OpenTelemetry `service.namespace` attribute](https://opentelemetry.io/docs/specs/otel/common/attribute-naming/).
+
+### Service identity on Linux
+
+On Linux hosts and Kubernetes nodes, use `service_name` and `service_namespace` in `discovery.instrument` or `discovery.exclude_instrument`. For example, this rule instruments processes named `payment` in the OpenTelemetry `shop` namespace, including processes that haven't opened a socket.
+
+```yaml
+discovery:
+  instrument:
+    - service_name: payment
+      service_namespace: shop
+```
+
+Either field can appear on its own. Each accepts a glob. A process must satisfy every predicate in an entry, including any executable or port criteria. A namespace predicate requires a nonempty namespace, even for the glob `"*"`.
+
+With Kubernetes metadata enabled, the selectors use the pod's identity for the process's container. Beyla waits until Kubernetes reports the pod and resolves its identity from the container environment declared in the pod, annotations, configured labels, naming template, and workload metadata. For example, a pod annotated with `resource.opentelemetry.io/service.name: payment` and `resource.opentelemetry.io/service.namespace: shop` can match the rule in the `production` Kubernetes namespace. Add `k8s_namespace: production` to require both. Beyla checks cached pod metadata at the discovery polling interval. If the pod metadata disappears, the process loses its identity match.
+
+With Kubernetes metadata disabled, Beyla resolves the identity from the target's OpenTelemetry environment, runtime or executable, and available Docker and cloud metadata. For example, a process started with `OTEL_SERVICE_NAME=payment` and `OTEL_RESOURCE_ATTRIBUTES=service.namespace=shop` matches the rule. Beyla reads the OpenTelemetry SDK's `OTEL_CTX` shared-memory mapping once, when the process meets `discovery.min_process_age` (five seconds by default). The selectors can match SDK values already published at that point.
+
+You can combine these predicates with the top-level `service_name` and `service_namespace` naming settings. In flat configuration, `OTEL_SERVICE_NAME` on Beyla sets the global name.
+
+In a v2 configuration, the corresponding rule uses lists of globs under `match.process`. Global naming settings use the `service.name` and `service.namespace` resource attributes. When converting a flat file, `beyla config migrate --allow-partial` reports these two globals for manual migration.
+
+```yaml
+file_format: "1.0"
+extensions:
+  obi:
+    version: "2.0"
+    capture:
+      policy:
+        default_action: exclude
+        match_order: first_match_wins
+      rules:
+        - action: include
+          match:
+            process:
+              service_name_glob: [payment]
+              service_namespace_glob: [shop]
+```
+
+Beyla evaluates predicates before applying a matching rule's `name` or `namespace` override. When metadata changes, Beyla re-evaluates the running process. It can begin or end instrumentation, or change per-rule settings such as exports and routes. Workers follow the existing parent-selection behavior.
+
+Beyla retries missing Docker metadata for container processes on each discovery poll and caches the first successful lookup. After `docker rename`, selection continues to use the cached container name. Cloud inventory updates can change the selected name or restore the fallback when a cloud name disappears.
+
+With `instrument_all_local: true`, an identity exclusion can remove a directly selected socket service and admit it again when its identity changes. Workers can still inherit selection from an eligible parent.
+
+With these predicates enabled, Beyla inspects candidate processes before attachment. It batches identity changes at the discovery polling interval and refreshes the host's selection rules when membership changes. If Linux reuses a PID between updates, the replacement can briefly match the previous process's rule.
 
 ### Open ports
 

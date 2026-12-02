@@ -20,7 +20,6 @@ import (
 
 	_ "github.com/grafana/pyroscope-go/godeltaprof/http/pprof"
 
-	"go.opentelemetry.io/obi/cmd/obi/configbridge"
 	"go.opentelemetry.io/obi/pkg/obi"
 
 	"github.com/grafana/beyla/v3/cmd/beyla/internal/configrefresh"
@@ -47,7 +46,7 @@ func main() {
 	// it needs the same BEYLA_* to OTEL_EBPF_* environment mirroring as the regular config loader.
 	if len(os.Args) > 1 && os.Args[1] == "config" {
 		beyla.OverrideOBIGlobalConfig()
-		if handled, code := configbridge.RunConfigCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
+		if handled, code := beyla.RunConfigCommand(os.Args[1:], os.Stdout, os.Stderr); handled {
 			os.Exit(code)
 		}
 	}

@@ -15,6 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	ti "go.opentelemetry.io/obi/pkg/test/integration"
+
 	"github.com/grafana/beyla/v3/internal/test/tools/docker"
 	"github.com/grafana/beyla/v3/internal/test/tools/promtest"
 )
@@ -51,6 +53,8 @@ func TestMultipleConfigFiles(t *testing.T) {
 	defer cancel()
 	go sendRequests(ctx, multipleConfigsGoServer+"/basic/123")
 	go sendRequests(ctx, multipleConfigsPythonServer+"/")
+	previewURL := "http://" + localComposeAddress(t, compose, "testserver-preview", "8080") + "/basic/123"
+	go sendRequests(ctx, previewURL)
 
 	pq := promtest.Client{HostPort: prometheusHostPort}
 
@@ -62,14 +66,16 @@ func TestMultipleConfigFiles(t *testing.T) {
 		return
 	}
 
-	// The v1 file selects the Python server, but the capture rules of the v2 file replace it.
-	if !t.Run("v1 discovery is replaced", func(t *testing.T) {
-		assertNoRequestMetrics(t, &pq, pythonServerMetrics)
+	// Python matches the namespace of one include and the name of the other.
+	// The preview runs the same Go binary and matches both predicates, but is explicitly excluded.
+	if !t.Run("identity predicates and exclusions", func(t *testing.T) {
+		ti.DoHTTPGet(t, previewURL, http.StatusOK)
+		assertNoRequestMetrics(t, &pq, `service_name=~"main|testserver-preview"`)
 	}) {
 		return
 	}
 
-	t.Run("refresh when the v2 file changes", func(t *testing.T) {
+	t.Run("refresh selects the running Python service by identity", func(t *testing.T) {
 		v2Path := filepath.Join(configDir, "beyla-config-v2.yml")
 		v2, err := os.ReadFile(v2Path)
 		require.NoError(t, err)
@@ -77,6 +83,8 @@ func TestMultipleConfigFiles(t *testing.T) {
 		v2 = append(v2, []byte(`        - action: include
           match:
             process:
+              service_name_glob: ["main"]
+              service_namespace_glob: ["multiple-configs"]
               open_ports: "8380"
 `)...)
 		replacement := v2Path + ".new"
@@ -130,5 +138,5 @@ func assertNoRequestMetrics(t *testing.T, pq *promtest.Client, labels string) {
 		results, err := pq.Query(requestMetricsQuery(labels))
 		assert.NoError(t, err)
 		return err != nil || len(results) != 0
-	}, 10*time.Second, 500*time.Millisecond, "the Python server must not be instrumented")
+	}, 10*time.Second, 500*time.Millisecond, "unexpected request metrics for %s", labels)
 }

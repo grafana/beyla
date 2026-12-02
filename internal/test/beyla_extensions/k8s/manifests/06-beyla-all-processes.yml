@@ -32,8 +32,11 @@ data:
     trace_printer: text
     log_level: debug
     discovery:
-      services:
-        - k8s_deployment_name: (otherinstance|testserver)
+      instrument:
+        - k8s_deployment_name: "{otherinstance,testserver}"
+        - service_name: payment
+          service_namespace: shop
+          name: reported-payment
 ---
 apiVersion: apps/v1
 kind: DaemonSet

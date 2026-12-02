@@ -11,7 +11,18 @@ extensions:
     version: "2.0"
     capture:
       rules:
+        - action: exclude
+          match:
+            process:
+              service_name_glob: ["*-preview"]
+              service_namespace_glob: ["multiple-configs"]
         - action: include
           match:
             process:
-              open_ports: "8080"
+              service_name_glob: ["testser*"]
+              service_namespace_glob: ["multiple-conf*"]
+        - action: include
+          match:
+            process:
+              service_name_glob: ["main"]
+              service_namespace_glob: ["other-namespace"]

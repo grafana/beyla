@@ -26,6 +26,7 @@ import (
 	"github.com/invopop/jsonschema"
 
 	"github.com/grafana/beyla/v3/pkg/beyla"
+	"github.com/grafana/beyla/v3/pkg/services"
 )
 
 // SchemaGenerator holds the state for schema generation.
@@ -59,6 +60,7 @@ var obiPackagesToScan = []string{
 	"pkg/export/otel",
 	"pkg/export/otel/perapp",
 	"pkg/export/prom",
+	"pkg/kube",
 	"pkg/kube/kubeflags",
 	"pkg/transform",
 	"pkg/filter",
@@ -343,7 +345,8 @@ func main() {
 
 	g.processInlineFields(schema)
 	processDeprecated(schema)
-	g.processEnvVars(schema)
+	g.processEnvVars(schema, "Config")
+	instrumentationIdentityFields(schema)
 	normalizeDescriptions(schema)
 	sortSchemaProperties(schema)
 
@@ -520,21 +523,17 @@ func (g *SchemaGenerator) processInlineFields(schema *jsonschema.Schema) {
 	}
 }
 
-// processEnvVars walks through all schemas and adds x-env-var extension.
-func (g *SchemaGenerator) processEnvVars(schema *jsonschema.Schema) {
+// processEnvVars adds the environment tags declared by the Go type of each schema.
+func (g *SchemaGenerator) processEnvVars(schema *jsonschema.Schema, typeName string) {
 	if schema == nil {
 		return
 	}
 
-	for typeName, defSchema := range schema.Definitions {
-		if envVars, ok := g.envVars[typeName]; ok {
-			addEnvVarsToProperties(defSchema, envVars)
-		}
-		g.processEnvVars(defSchema)
-	}
-
-	if envVars, ok := g.envVars["Config"]; ok {
+	if envVars, ok := g.envVars[typeName]; ok {
 		addEnvVarsToProperties(schema, envVars)
+	}
+	for name, def := range schema.Definitions {
+		g.processEnvVars(def, name)
 	}
 }
 
@@ -683,6 +682,18 @@ func addBeylaConfigFields(schema *jsonschema.Schema) {
 		Description: "Enable Cohere native chat API payload extraction and parsing",
 	})
 	genAI.Properties.Set("cohere", &jsonschema.Schema{Type: "object", Properties: properties})
+}
+
+// The shared metadata map also appears in survey selectors, which cannot match service identity.
+func instrumentationIdentityFields(schema *jsonschema.Schema) {
+	for key, attr := range map[string]string{services.ServiceName: "service.name", services.ServiceNamespace: "service.namespace"} {
+		schema.Definitions["SurveySelector"].Properties.Delete(key)
+		for _, name := range []string{"GlobAttributes", "RegexSelector"} {
+			if field, ok := schema.Definitions[name].Properties.Get(key); ok {
+				field.Description = "Match the resolved OpenTelemetry " + attr + " before applying rule-specific overrides."
+			}
+		}
+	}
 }
 
 // customMapper returns a mapper function for types the default reflector cannot process.

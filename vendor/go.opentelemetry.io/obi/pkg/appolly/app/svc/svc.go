@@ -150,6 +150,9 @@ type Attrs struct {
 
 	Exceptions services.ExceptionsConfig
 
+	// JobTraces roots the calls running a job taken off a queue at the fetch that took it
+	JobTraces bool
+
 	LogEnricherEnabled bool
 
 	CustomInRouteMatcher  route.Matcher
@@ -223,6 +226,11 @@ func (i *Attrs) SetAutoNamespace() {
 
 func (i *Attrs) AutoNamespace() bool {
 	return i.getFlag(autoNamespace)
+}
+
+func (i *Attrs) SetExplicitNamespace(namespace string) {
+	i.UID.Namespace = namespace
+	i.clearFlag(autoNamespace)
 }
 
 func (i *Attrs) SetExportsOTelMetrics() {

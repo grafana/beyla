@@ -165,6 +165,8 @@ type Config struct {
 	// Discovery configuration
 	Discovery servicesextra.BeylaDiscoveryConfig `yaml:"discovery"`
 
+	Rust RustConfig `yaml:"rust"`
+
 	LogLevel  string        `yaml:"log_level"  env:"BEYLA_LOG_LEVEL"`
 	LogFormat obi.LogFormat `yaml:"log_format" env:"BEYLA_LOG_FORMAT"`
 
@@ -219,6 +221,11 @@ type Config struct {
 	// Set from a config v2 document. Unexported so Convert ignores them.
 	v2ProtocolSelection *instrumentations.InstrumentationSelection
 	criteriaUpdates     *services.CriteriaUpdates
+}
+
+// RustConfig controls optional Rust Tokio task tracking.
+type RustConfig struct {
+	Enabled bool `yaml:"enabled" env:"BEYLA_RUST_ENABLED"`
 }
 
 // SetLocalPIDSelector supplies the process selector for instrument_all_local before startup.

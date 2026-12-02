@@ -15,7 +15,7 @@ import (
 	"github.com/cilium/ebpf/link"
 	lru "github.com/hashicorp/golang-lru/v2"
 
-	"go.opentelemetry.io/obi/internal/rustexec"
+	"go.opentelemetry.io/obi/internal/rustabi"
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/appolly/app/svc"
 	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
@@ -46,6 +46,9 @@ type rustAttachment struct {
 }
 
 func newRustController(tracer *Tracer) *rustController {
+	if !tracer.cfg.Rust.Enabled {
+		return nil
+	}
 	return &rustController{
 		tracer:      tracer,
 		targets:     map[app.PID]*rustTarget{},
@@ -115,7 +118,7 @@ func (c *rustController) commit(pid app.PID, target *rustTarget, attachment rust
 		}
 	}
 
-	if errors.Is(cause, rustexec.ErrUnsupportedCompiler) {
+	if errors.Is(cause, rustabi.ErrUnsupportedCompiler) {
 		c.tracer.log.Info("Using generic instrumentation for Rust process", "pid", pid, "error", cause)
 	} else if cause != nil {
 		c.tracer.log.Debug("Rust context propagation unavailable", "pid", pid, "error", cause)

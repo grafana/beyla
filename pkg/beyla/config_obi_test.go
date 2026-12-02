@@ -27,6 +27,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/transform"
 
 	"github.com/grafana/beyla/v3/pkg/export/otel/bexport"
+	servicesextra "github.com/grafana/beyla/v3/pkg/services"
 )
 
 func TestCloudMetadataConfig(t *testing.T) {
@@ -92,6 +93,34 @@ cloud_metadata:
 			assert.Equal(t, tc.want, restored.AsOBI().CloudMetadata)
 		})
 	}
+}
+
+func TestOBIRuntimeOptionsRoundTrip(t *testing.T) {
+	defaults := DefaultConfig()
+	defaultOBI := defaults.AsOBI()
+	assert.Equal(t, obi.DefaultConfig.Rust.Enabled, defaults.Rust.Enabled)
+	assert.Equal(t, obi.DefaultConfig.Discovery.InferGoServiceNamespace, defaults.Discovery.InferGoServiceNamespace)
+	assert.Equal(t, obi.DefaultConfig.Rust, defaultOBI.Rust)
+	assert.Equal(t, obi.DefaultConfig.Discovery.InferGoServiceNamespace, defaultOBI.Discovery.InferGoServiceNamespace)
+
+	fromOBI := obi.DefaultConfig
+	fromOBI.Rust.Enabled = true
+	fromOBI.Discovery.InferGoServiceNamespace = true
+	beylaConfig := FromOBI(&fromOBI)
+	assert.Equal(t, fromOBI.Rust.Enabled, beylaConfig.Rust.Enabled)
+	assert.True(t, beylaConfig.Discovery.InferGoServiceNamespace)
+
+	toOBI := (&Config{
+		Rust:      RustConfig{Enabled: true},
+		Discovery: servicesextra.BeylaDiscoveryConfig{InferGoServiceNamespace: true},
+	}).AsOBI()
+	assert.True(t, toOBI.Rust.Enabled)
+	assert.True(t, toOBI.Discovery.InferGoServiceNamespace)
+
+	encoded, err := yaml.Marshal(beylaConfig)
+	require.NoError(t, err)
+	assert.Contains(t, string(encoded), "rust:")
+	assert.Contains(t, string(encoded), "infer_service_namespace")
 }
 
 // TestOverrideOBIGlobalConfig_MetricNames pins the Beyla-renamed metric definitions. The

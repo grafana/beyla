@@ -166,6 +166,33 @@ func TestV1DocumentIsNotV2(t *testing.T) {
 	require.True(t, configbridge.IsNotV2(err))
 }
 
+func TestV2InternalRuntimeSettingsArePreserved(t *testing.T) {
+	data := []byte(`
+file_format: "1.0"
+extensions:
+  obi:
+    version: "2.0"
+    capture:
+      runtimes:
+        go:
+          infer_service_namespace: true
+        rust:
+          enabled: true
+`)
+
+	obiConfig, err := configbridge.LoadV2(data)
+	require.NoError(t, err)
+	config, isV2, err := LoadConfigFiles([]ConfigFile{{Path: "internal-runtime-settings.yaml", Data: data}})
+	require.NoError(t, err)
+	require.True(t, isV2)
+	require.True(t, config.Discovery.InferGoServiceNamespace)
+	require.True(t, config.Rust.Enabled)
+
+	roundTrip := config.AsOBI()
+	require.Equal(t, obiConfig.Discovery.InferGoServiceNamespace, roundTrip.Discovery.InferGoServiceNamespace)
+	require.Equal(t, obiConfig.Rust, roundTrip.Rust)
+}
+
 func hasOpenPort(cfg *Config, port int) bool {
 	for i := range cfg.Discovery.Instrument {
 		if cfg.Discovery.Instrument[i].OpenPorts.Matches(port) {

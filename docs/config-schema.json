@@ -212,6 +212,11 @@
           "type": "array",
           "description": "Executable paths for which we don't run language detection and cannot be selected using the path or language selection criteria"
         },
+        "infer_service_namespace": {
+          "type": "boolean",
+          "description": "InferGoServiceNamespace infers a missing service.namespace from the Go module path.",
+          "x-env-var": "BEYLA_DISCOVERY_INFER_SERVICE_NAMESPACE"
+        },
         "instrument": {
           "$ref": "#/$defs/GlobDefinitionCriteria",
           "description": "Instrument selects the services to instrument via Globs. If this section is set, both the Services and ExcludeServices section is ignored. If the user defined the BEYLA_AUTO_TARGET_EXE or BEYLA_OPEN_PORT variables, they will be automatically added to the instrument criteria, with the lowest preference."
@@ -2680,6 +2685,16 @@
       },
       "type": "object"
     },
+    "RustConfig": {
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "x-env-var": "BEYLA_RUST_ENABLED"
+        }
+      },
+      "type": "object",
+      "description": "RustConfig controls optional Rust Tokio task tracking."
+    },
     "SDKExportedSignals": {
       "properties": {
         "logs": {
@@ -3293,6 +3308,9 @@
     "routes": {
       "$ref": "#/$defs/RoutesConfig",
       "description": "Routes is an optional node. If not set, data will be directly forwarded to exporters."
+    },
+    "rust": {
+      "$ref": "#/$defs/RustConfig"
     },
     "service_name": {
       "type": "string",

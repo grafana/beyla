@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,8 +14,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"go.opentelemetry.io/obi/pkg/export/attributes"
+	attr "go.opentelemetry.io/obi/pkg/export/attributes/names"
 	"go.opentelemetry.io/obi/pkg/kube/kubecache"
 	"go.opentelemetry.io/obi/pkg/obi"
+	"go.opentelemetry.io/obi/pkg/pipe/global"
 	"go.opentelemetry.io/obi/pkg/transform"
 
 	"github.com/grafana/beyla/v3/pkg/beyla"
@@ -38,6 +42,52 @@ func TestKubernetesMetadataConfigPreservesMetadataCacheTLS(t *testing.T) {
 
 	plainTextConfig := kubernetesMetadataConfig(&beyla.Config{}, nil, nil)
 	require.Equal(t, kubecache.ClientTLSConfig{}, plainTextConfig.MetaCacheTLS)
+}
+
+func TestAttributeGroupsForNetworkAndStatsCIDRs(t *testing.T) {
+	tests := []struct {
+		name        string
+		config      string
+		wantNetwork bool
+		wantStats   bool
+	}{
+		{name: "none"},
+		{
+			name:        "network only",
+			config:      "network:\n  cidrs: [10.0.0.0/8]\n",
+			wantNetwork: true,
+		},
+		{
+			name:      "stats only",
+			config:    "stats:\n  cidrs: [10.0.0.0/8]\n",
+			wantStats: true,
+		},
+		{
+			name:        "both",
+			config:      "network:\n  cidrs: [10.0.0.0/8]\nstats:\n  cidrs: [10.0.0.0/8]\n",
+			wantNetwork: true,
+			wantStats:   true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := beyla.LoadConfig(strings.NewReader(tt.config))
+			require.NoError(t, err)
+
+			ctxInfo := &global.ContextInfo{}
+			attributeGroups(cfg, ctxInfo)
+
+			assert.Equal(t, tt.wantNetwork, ctxInfo.MetricAttributeGroups.Has(attributes.GroupNetCIDR))
+			assert.Equal(t, tt.wantStats, ctxInfo.MetricAttributeGroups.Has(attributes.GroupStatsCIDR))
+
+			selector, err := attributes.NewAttrSelector(ctxInfo.MetricAttributeGroups, &attributes.SelectorConfig{})
+			require.NoError(t, err)
+			statAttributes := selector.For(attributes.StatTCPFailedConnections)
+			assert.Equal(t, tt.wantStats, slices.Contains(statAttributes, attr.SrcCIDR))
+			assert.Equal(t, tt.wantStats, slices.Contains(statAttributes, attr.DstCIDR))
+		})
+	}
 }
 
 func TestRunBeylaGPUWithoutDiscovery(t *testing.T) {

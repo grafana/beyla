@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -28,6 +27,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/transform"
 
 	"github.com/grafana/beyla/v3/pkg/export/otel/bexport"
+	servicesextra "github.com/grafana/beyla/v3/pkg/services"
 )
 
 func TestCloudMetadataConfig(t *testing.T) {
@@ -95,7 +95,7 @@ cloud_metadata:
 	}
 }
 
-func TestOBIRuntimeOptionsHaveBeylaV1Aliases(t *testing.T) {
+func TestOBIRuntimeOptionsRoundTrip(t *testing.T) {
 	defaults := DefaultConfig()
 	defaultOBI := defaults.AsOBI()
 	assert.Equal(t, obi.DefaultConfig.Rust.Enabled, defaults.Rust.Enabled)
@@ -111,12 +111,9 @@ func TestOBIRuntimeOptionsHaveBeylaV1Aliases(t *testing.T) {
 	assert.True(t, beylaConfig.Discovery.InferGoServiceNamespace)
 
 	toOBI := (&Config{
-		Rust: RustConfig{Enabled: true},
+		Rust:      RustConfig{Enabled: true},
+		Discovery: servicesextra.BeylaDiscoveryConfig{InferGoServiceNamespace: true},
 	}).AsOBI()
-	assert.True(t, toOBI.Rust.Enabled)
-
-	beylaConfig.Discovery.InferGoServiceNamespace = true
-	toOBI = beylaConfig.AsOBI()
 	assert.True(t, toOBI.Rust.Enabled)
 	assert.True(t, toOBI.Discovery.InferGoServiceNamespace)
 
@@ -124,21 +121,6 @@ func TestOBIRuntimeOptionsHaveBeylaV1Aliases(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(encoded), "rust:")
 	assert.Contains(t, string(encoded), "infer_service_namespace")
-
-	configType := reflect.TypeOf(Config{})
-	rustField, ok := configType.FieldByName("Rust")
-	require.True(t, ok)
-	assert.Equal(t, "rust", rustField.Tag.Get("yaml"))
-	rustEnabled, ok := rustField.Type.FieldByName("Enabled")
-	require.True(t, ok)
-	assert.Equal(t, "enabled", rustEnabled.Tag.Get("yaml"))
-	assert.Equal(t, "BEYLA_RUST_ENABLED", rustEnabled.Tag.Get("env"))
-	discoveryField, ok := configType.FieldByName("Discovery")
-	require.True(t, ok)
-	inferField, ok := discoveryField.Type.FieldByName("InferGoServiceNamespace")
-	require.True(t, ok)
-	assert.Equal(t, "infer_service_namespace", inferField.Tag.Get("yaml"))
-	assert.Equal(t, "BEYLA_DISCOVERY_INFER_SERVICE_NAMESPACE", inferField.Tag.Get("env"))
 }
 
 // TestOverrideOBIGlobalConfig_MetricNames pins the Beyla-renamed metric definitions. The

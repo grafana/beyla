@@ -14,8 +14,6 @@ aliases:
 
 You can configure Beyla by setting [export modes](export-modes/), global properties, and component options.
 
-The [OBI v2 configuration compatibility guide](obi-v2-v1-compatibility/) describes how to control OBI runtime settings through the v1 configuration.
-
 {{< section menuTitle="true" withDescriptions="true">}}
 
 For information on the metrics Beyla exports, refer to the [exported metrics](../metrics/) documentation.

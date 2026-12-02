@@ -165,7 +165,6 @@ type Config struct {
 	// Discovery configuration
 	Discovery servicesextra.BeylaDiscoveryConfig `yaml:"discovery"`
 
-	// Rust controls OBI's Rust Tokio task tracking probes.
 	Rust RustConfig `yaml:"rust"`
 
 	LogLevel  string        `yaml:"log_level"  env:"BEYLA_LOG_LEVEL"`
@@ -224,7 +223,7 @@ type Config struct {
 	criteriaUpdates     *services.CriteriaUpdates
 }
 
-// RustConfig exposes OBI's Rust runtime toggle through Beyla's v1 configuration.
+// RustConfig controls optional Rust Tokio task tracking.
 type RustConfig struct {
 	Enabled bool `yaml:"enabled" env:"BEYLA_RUST_ENABLED"`
 }
@@ -300,7 +299,6 @@ type Attributes struct {
 	Kubernetes           transform.KubernetesDecorator `yaml:"kubernetes"`
 	InstanceID           obicfg.InstanceIDConfig       `yaml:"instance_id"`
 	Select               attributes.Selection          `yaml:"select"`
-	UseV2Selection       bool                          `yaml:"use_v2_selection" env:"BEYLA_ATTRIBUTES_USE_V2_SELECTION"`
 	HostID               HostIDConfig                  `yaml:"host_id"`
 	ExtraGroupAttributes map[string][]attr.Name        `yaml:"extra_group_attributes"`
 	MetadataRetry        obimeta.RetryConfig           `yaml:"metadata_retry"`

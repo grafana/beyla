@@ -45,3 +45,19 @@ YAML section: `javaagent`
 The `Java` agent provides context propagation, TLS traffic capture, and JVM class, thread, CPU, and GC duration metrics. Disabling it leaves HotSpot USDT memory metrics available. The dynamic injection of the agent is supported for `OpenJDK Hotspot` JVM (and derivatives) and for `OpenJ9`. Minimum `Java` version supported is `Java 8`. If a busy JVM needs more time for the agent to attach, increase `attach_timeout`.
 
 Injection of the `Java` agent requires that the target process has writeable file system, for example, the injection process doesn't work for containers with read-only file systems.
+
+## Rust async task context
+
+Beyla can track tasks in the Rust `tokio` runtime to preserve trace context when
+asynchronous tasks move between threads. This uses eBPF probes, not a language
+agent, and is disabled by default. Enable it with the v1 YAML setting or its
+environment variable:
+
+```yaml
+rust:
+  enabled: true
+```
+
+```shell
+BEYLA_RUST_ENABLED=true
+```

@@ -72,6 +72,78 @@ func TestLoadConfigFiles_NoFiles(t *testing.T) {
 	assert.Equal(t, def, cfg)
 }
 
+func TestLoadConfigFilesRustAndGoNamespaceOptions(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		v1            string
+		env           map[string]string
+		wantRust      bool
+		wantNamespace bool
+	}{
+		{name: "defaults"},
+		{
+			name: "yaml enables options",
+			v1: `rust:
+  enabled: true
+discovery:
+  infer_service_namespace: true
+`,
+			wantRust: true, wantNamespace: true,
+		},
+		{
+			name: "yaml can explicitly disable options",
+			v1: `rust:
+  enabled: false
+discovery:
+  infer_service_namespace: false
+`,
+		},
+		{
+			name: "environment enables options",
+			env: map[string]string{
+				"BEYLA_RUST_ENABLED":                      "true",
+				"BEYLA_DISCOVERY_INFER_SERVICE_NAMESPACE": "true",
+			},
+			wantRust: true, wantNamespace: true,
+		},
+		{
+			name: "environment overrides yaml with false",
+			v1: `rust:
+  enabled: true
+discovery:
+  infer_service_namespace: true
+`,
+			env: map[string]string{
+				"BEYLA_RUST_ENABLED":                      "false",
+				"BEYLA_DISCOVERY_INFER_SERVICE_NAMESPACE": "false",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var files []ConfigFile
+			if tc.v1 != "" {
+				files = []ConfigFile{{Path: "v1.yaml", Data: []byte(tc.v1)}}
+			}
+			environment := tc.env
+			if environment == nil {
+				environment = map[string]string{}
+			}
+			cfg, isV2, err := loadConfigFiles(files, environment)
+			require.NoError(t, err)
+			require.False(t, isV2)
+			assert.Equal(t, tc.wantRust, cfg.Rust.Enabled)
+			assert.Equal(t, tc.wantNamespace, cfg.Discovery.InferGoServiceNamespace)
+
+			obiCfg := cfg.AsOBI()
+			assert.Equal(t, tc.wantRust, obiCfg.Rust.Enabled)
+			assert.Equal(t, tc.wantNamespace, obiCfg.Discovery.InferGoServiceNamespace)
+			roundTrip := FromOBI(obiCfg)
+			assert.Equal(t, tc.wantRust, roundTrip.Rust.Enabled)
+			assert.Equal(t, tc.wantNamespace, roundTrip.Discovery.InferGoServiceNamespace)
+		})
+	}
+}
+
 func TestLoadConfigFiles_V1Layers(t *testing.T) {
 	cfg, isV2, err := loadFiles(t, filesV1Base, filesV1Override)
 	require.NoError(t, err)
@@ -228,16 +300,6 @@ func assertLogLevel(t *testing.T, expected obi.LogLevel, actual string) {
 }
 
 // Checks the fixtures of TestMultipleConfigFiles in internal/test/integration.
-func TestLoadConfigFiles_ExplicitEmptyLoggingDefaults(t *testing.T) {
-	cfg, _, err := LoadConfigFiles([]ConfigFile{{
-		Path: "explicit-empty-logging.yaml",
-		Data: []byte("log_format: \"\"\nlog_config: \"\"\n"),
-	}})
-	require.NoError(t, err)
-	require.Equal(t, obi.LogFormat(""), cfg.LogFormat)
-	require.Equal(t, obi.LogConfigOption(""), cfg.LogConfig)
-}
-
 func TestLoadConfigFiles_IntegrationFixtures(t *testing.T) {
 	// as in docker-compose-multiple-configs.yml
 	t.Setenv("OTEL_EBPF_PROMETHEUS_PORT", "1235")

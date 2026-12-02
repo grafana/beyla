@@ -7,18 +7,6 @@
         "enabled": {
           "type": "boolean",
           "x-env-var": "OTEL_EBPF_HTTP_AWS_ENABLED"
-        },
-        "s3": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_HTTP_AWS_S3"
-        },
-        "sns": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_HTTP_AWS_SNS"
-        },
-        "sqs": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_HTTP_AWS_SQS"
         }
       },
       "type": "object"
@@ -107,10 +95,6 @@
         "sensitive_query_params": {
           "$ref": "#/$defs/SensitiveQueryParamsConfig",
           "description": "SensitiveQueryParams controls which query-parameter keys are redacted in url.full and url.query."
-        },
-        "use_v2_selection": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_ATTRIBUTES_USE_V2_SELECTION"
         }
       },
       "type": "object",
@@ -120,10 +104,6 @@
       "properties": {
         "application": {
           "$ref": "#/$defs/AttributeFamilyConfig"
-        },
-        "application_by_instrumentation": {
-          "$ref": "#/$defs/BeylaV1Alias0_instrumentationFilters",
-          "x-env-var": "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
         },
         "network": {
           "$ref": "#/$defs/AttributeFamilyConfig"
@@ -176,10 +156,6 @@
           "type": "boolean",
           "description": "Debugging only option. Make sure the kernel side doesn't filter any PIDs, force user space filtering.",
           "x-env-var": "BEYLA_BPF_PID_FILTER_OFF"
-        },
-        "capture_policy": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1CapturePolicy",
-          "x-env-var": "BEYLA_DISCOVERY_CAPTURE_POLICY"
         },
         "default_exclude_instrument": {
           "$ref": "#/$defs/GlobDefinitionCriteria",
@@ -296,10 +272,6 @@
           ],
           "x-env-var": "OTEL_EBPF_ROUTE_HARVESTER_TIMEOUT"
         },
-        "rules": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1CaptureRules",
-          "x-env-var": "BEYLA_DISCOVERY_RULES"
-        },
         "services": {
           "$ref": "#/$defs/RegexDefinitionCriteria",
           "description": "Services selection. If the user defined the BEYLA_EXECUTABLE_NAME or BEYLA_OPEN_PORT variables, they will be automatically added to the services definition criteria, with the lowest preference.  Use Instrument instead",
@@ -317,658 +289,6 @@
       },
       "type": "object",
       "description": "DiscoveryConfig for the discover.ProcessFinder pipeline"
-    },
-    "BeylaV1Alias0_AttributeFamilyConfig": {
-      "additionalProperties": {
-        "$ref": "#/$defs/BeylaV1Alias0_MatchDefinition"
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_MatchDefinition": {
-      "properties": {
-        "equals": {
-          "type": "integer"
-        },
-        "greater_equals": {
-          "type": "integer"
-        },
-        "greater_than": {
-          "type": "integer"
-        },
-        "less_equals": {
-          "type": "integer"
-        },
-        "less_than": {
-          "type": "integer"
-        },
-        "match": {
-          "type": "string"
-        },
-        "not_equals": {
-          "type": "integer"
-        },
-        "not_match": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_SignalAttributeFamilyConfig": {
-      "properties": {
-        "Metrics": {
-          "$ref": "#/$defs/BeylaV1Alias0_AttributeFamilyConfig"
-        },
-        "Traces": {
-          "$ref": "#/$defs/BeylaV1Alias0_AttributeFamilyConfig"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_instrumentationFilters": {
-      "additionalProperties": {
-        "$ref": "#/$defs/BeylaV1Alias0_SignalAttributeFamilyConfig"
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeAWS": {
-      "properties": {
-        "s3": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_HTTP_AWS_S3"
-        },
-        "sns": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_HTTP_AWS_SNS"
-        },
-        "sqs": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_HTTP_AWS_SQS"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeAliases": {
-      "properties": {
-        "attributes": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeAttributes"
-        },
-        "cloud_metadata": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeCloudMetadata"
-        },
-        "ebpf": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeEBPF"
-        },
-        "filter": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeFilters"
-        },
-        "metrics": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeMetrics"
-        },
-        "otel_metrics_export": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeOTELMetrics"
-        },
-        "otel_traces_export": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeTraces"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeAttributes": {
-      "properties": {
-        "kubernetes": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeKubernetesAttributes"
-        },
-        "sensitive_query_params": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeSensitiveQueryParams"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeCloudMetadata": {
-      "properties": {
-        "detection_enabled": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_CLOUD_METADATA_DETECTION_ENABLED"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeCohere": {
-      "properties": {
-        "enabled": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_HTTP_GENAI_COHERE_ENABLED"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeEBPF": {
-      "properties": {
-        "cgroup_fs_path": {
-          "type": "string",
-          "x-env-var": "BEYLA_EBPF_CGROUP_FS_PATH"
-        },
-        "go_channel_links": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_GO_CHANNEL_LINKS"
-        },
-        "payload_extraction": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimePayloadExtraction"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeFilters": {
-      "properties": {
-        "application_by_instrumentation": {
-          "$ref": "#/$defs/BeylaV1Alias0_instrumentationFilters",
-          "x-env-var": "BEYLA_FILTER_APPLICATION_BY_INSTRUMENTATION"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeGenAI": {
-      "properties": {
-        "cohere": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeCohere"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeHTTPPayload": {
-      "properties": {
-        "aws": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeAWS"
-        },
-        "genai": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeGenAI"
-        },
-        "sqlpp": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeSQLPP"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeKubernetesAttributes": {
-      "properties": {
-        "meta_cache_tls": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeMetaCacheTLS"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeMetaCacheTLS": {
-      "properties": {
-        "ca_file": {
-          "type": "string",
-          "x-env-var": "BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_CA_FILE"
-        },
-        "cert_file": {
-          "type": "string",
-          "x-env-var": "BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_CERT_FILE"
-        },
-        "key_file": {
-          "type": "string",
-          "x-env-var": "BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_KEY_FILE"
-        },
-        "server_name": {
-          "type": "string",
-          "x-env-var": "BEYLA_ATTRIBUTES_KUBERNETES_META_CACHE_TLS_SERVER_NAME"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeMetrics": {
-      "properties": {
-        "connection_info_ttl": {
-          "type": "string",
-          "pattern": "^[0-9]+(ms|s|m)$",
-          "examples": [
-            "30s",
-            "5m",
-            "1ms"
-          ],
-          "x-env-var": "BEYLA_METRICS_CONNECTION_INFO_TTL"
-        },
-        "target_info": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeTargetInfo"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeOTELMetrics": {
-      "properties": {
-        "exemplar_filter": {
-          "type": "string",
-          "x-env-var": "BEYLA_OTEL_METRICS_EXEMPLAR_FILTER"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimePayloadExtraction": {
-      "properties": {
-        "http": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeHTTPPayload"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeSQLPP": {
-      "properties": {
-        "prepared_statements_cache_size": {
-          "type": "integer",
-          "x-env-var": "BEYLA_EBPF_HTTP_SQLPP_PREPARED_STATEMENTS_CACHE_SIZE"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeSensitiveQueryParams": {
-      "properties": {
-        "replacement": {
-          "type": "string",
-          "x-env-var": "BEYLA_ATTRIBUTES_SENSITIVE_QUERY_PARAMS_REPLACEMENT"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeTargetInfo": {
-      "properties": {
-        "enabled": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_METRICS_TARGET_INFO_ENABLED"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias0_v1RuntimeTraces": {
-      "properties": {
-        "http_request_phase_spans": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_HTTP_REQUEST_PHASE_SPANS"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_ExceptionsOverride": {
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "go": {
-          "$ref": "#/$defs/BeylaV1Alias1_GoExceptionsOverride"
-        },
-        "python": {
-          "$ref": "#/$defs/BeylaV1Alias1_PythonExceptionsConfig"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_GoExceptionsOverride": {
-      "properties": {
-        "formatted_errors": {
-          "type": "boolean"
-        },
-        "panics": {
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_IntEnum": {
-      "properties": {
-        "Ranges": {
-          "items": {
-            "$ref": "#/$defs/BeylaV1Alias1_IntRange"
-          },
-          "type": "array"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_IntRange": {
-      "type": "string",
-      "pattern": "^\\s*\\d+\\s*(-\\s*\\d+\\s*)?(,\\s*\\d+\\s*(-\\s*\\d+\\s*)?)*$",
-      "description": "A comma-separated list of numerics or numeric ranges",
-      "examples": [
-        "1",
-        "1000",
-        "8080-8090",
-        "80,443,8000-8999"
-      ]
-    },
-    "BeylaV1Alias1_PythonExceptionsConfig": {
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1CapturePolicy": {
-      "properties": {
-        "default_action": {
-          "type": "string"
-        },
-        "match_order": {
-          "type": "string"
-        },
-        "min_process_age": {
-          "type": "string"
-        },
-        "poll_interval": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1CaptureRule": {
-      "properties": {
-        "action": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "match": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1RuleMatch"
-        },
-        "name": {
-          "type": "string"
-        },
-        "refine": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1RuleRefinement"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1CaptureRules": {
-      "items": {
-        "$ref": "#/$defs/BeylaV1Alias1_v1CaptureRule"
-      },
-      "type": "array"
-    },
-    "BeylaV1Alias1_v1HTTPRoutePolicy": {
-      "properties": {
-        "ignore_mode": {
-          "type": "string",
-          "enum": [
-            "all",
-            "metrics",
-            "traces"
-          ]
-        },
-        "ignored_patterns": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "max_path_segment_cardinality": {
-          "type": "integer"
-        },
-        "patterns": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "unmatched": {
-          "type": "string",
-          "enum": [
-            "heuristic",
-            "low-cardinality",
-            "path",
-            "unset",
-            "wildcard"
-          ]
-        },
-        "wildcard_char": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1LogEnricherMatches": {
-      "items": {
-        "$ref": "#/$defs/BeylaV1Alias1_v1RuleMatch"
-      },
-      "type": "array"
-    },
-    "BeylaV1Alias1_v1RuleExportRefinement": {
-      "properties": {
-        "logs": {
-          "type": "boolean"
-        },
-        "metrics": {
-          "type": "boolean"
-        },
-        "traces": {
-          "type": "boolean"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1RuleExportsOTLP": {
-      "properties": {
-        "port": {
-          "type": "integer"
-        },
-        "protocol": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1RuleHTTPRefinement": {
-      "properties": {
-        "routes": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1RuleHTTPRoutes"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1RuleHTTPRoutes": {
-      "properties": {
-        "incoming": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1HTTPRoutePolicy"
-        },
-        "outgoing": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1HTTPRoutePolicy"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1RuleKubernetesMatch": {
-      "properties": {
-        "metadata_glob": {
-          "additionalProperties": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "type": "object"
-        },
-        "metadata_regex": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "type": "object"
-        },
-        "namespace_glob": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "namespace_regex": {
-          "type": "string"
-        },
-        "pod_annotations": {
-          "additionalProperties": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "type": "object"
-        },
-        "pod_annotations_regex": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "type": "object"
-        },
-        "pod_labels": {
-          "additionalProperties": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "type": "object"
-        },
-        "pod_labels_regex": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "type": "object"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1RuleMatch": {
-      "properties": {
-        "kubernetes": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1RuleKubernetesMatch"
-        },
-        "process": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1RuleProcessMatch"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1RuleProcessMatch": {
-      "properties": {
-        "cmd_args_glob": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "cmd_args_regex": {
-          "type": "string"
-        },
-        "containers_only": {
-          "type": "boolean"
-        },
-        "exe_path_glob": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "exe_path_regex": {
-          "type": "string"
-        },
-        "exports_otlp": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1RuleExportsOTLP"
-        },
-        "language_glob": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "language_regex": {
-          "type": "string"
-        },
-        "open_ports": {
-          "$ref": "#/$defs/BeylaV1Alias1_IntEnum"
-        },
-        "target_pids": {
-          "items": {
-            "type": "integer"
-          },
-          "type": "array",
-          "x-env-var": "BEYLA_TARGET_PID"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1RuleRefinement": {
-      "properties": {
-        "exceptions": {
-          "$ref": "#/$defs/BeylaV1Alias1_ExceptionsOverride"
-        },
-        "exports": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1RuleExportRefinement"
-        },
-        "group_job_spans": {
-          "type": "boolean"
-        },
-        "http": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1RuleHTTPRefinement"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1V2AliasDiscovery": {
-      "properties": {
-        "capture_policy": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1CapturePolicy",
-          "x-env-var": "BEYLA_DISCOVERY_CAPTURE_POLICY"
-        },
-        "rules": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1CaptureRules",
-          "x-env-var": "BEYLA_DISCOVERY_RULES"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1V2AliasEBPF": {
-      "properties": {
-        "log_enricher": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1V2AliasLogEnricher"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1V2AliasLogEnricher": {
-      "properties": {
-        "match": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1LogEnricherMatches",
-          "x-env-var": "BEYLA_LOG_ENRICHER_MATCH"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1V2AliasRoutes": {
-      "properties": {
-        "incoming": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1HTTPRoutePolicy",
-          "x-env-var": "BEYLA_ROUTES_INCOMING"
-        },
-        "outgoing": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1HTTPRoutePolicy",
-          "x-env-var": "BEYLA_ROUTES_OUTGOING"
-        }
-      },
-      "type": "object"
-    },
-    "BeylaV1Alias1_v1V2RuntimeAliases": {
-      "properties": {
-        "discovery": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1V2AliasDiscovery"
-        },
-        "ebpf": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1V2AliasEBPF"
-        },
-        "routes": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1V2AliasRoutes"
-        }
-      },
-      "type": "object"
     },
     "Buckets": {
       "properties": {
@@ -1028,10 +348,6 @@
         "cluster_name": {
           "type": "string",
           "x-env-var": "OTEL_EBPF_CLUSTER_NAME"
-        },
-        "detection_enabled": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_CLOUD_METADATA_DETECTION_ENABLED"
         },
         "refresh_interval": {
           "type": "string",
@@ -1237,10 +553,6 @@
         "buffer_sizes": {
           "$ref": "#/$defs/EBPFBufferSizes"
         },
-        "cgroup_fs_path": {
-          "type": "string",
-          "x-env-var": "BEYLA_EBPF_CGROUP_FS_PATH"
-        },
         "context_propagation": {
           "$ref": "#/$defs/ContextPropagationMode",
           "x-env-var": "OTEL_EBPF_BPF_CONTEXT_PROPAGATION"
@@ -1271,10 +583,6 @@
             "legacy"
           ],
           "x-env-var": "OTEL_EBPF_FORCE_BPF_MAP_READER"
-        },
-        "go_channel_links": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_EBPF_GO_CHANNEL_LINKS"
         },
         "go_http_client_buffer_timeout": {
           "type": "string",
@@ -1502,7 +810,6 @@
               "stats",
               "stats_tcp_failed_connections",
               "stats_tcp_io",
-              "stats_tcp_resets",
               "stats_tcp_retransmits",
               "stats_tcp_rtt",
               "stats_tcp_successful_connections"
@@ -1563,8 +870,7 @@
             "enabled": {
               "type": "boolean",
               "description": "Enable Cohere native chat API payload extraction and parsing",
-              "default": false,
-              "x-env-var": "BEYLA_EBPF_HTTP_GENAI_COHERE_ENABLED"
+              "default": false
             }
           },
           "type": "object"
@@ -1733,22 +1039,9 @@
     },
     "GlobalMetricsConfig": {
       "properties": {
-        "connection_info_ttl": {
-          "type": "string",
-          "pattern": "^[0-9]+(ms|s|m)$",
-          "examples": [
-            "30s",
-            "5m",
-            "1ms"
-          ],
-          "x-env-var": "BEYLA_METRICS_CONNECTION_INFO_TTL"
-        },
         "features": {
           "$ref": "#/$defs/Features",
           "x-env-var": "OTEL_EBPF_METRICS_FEATURES"
-        },
-        "target_info": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeTargetInfo"
         }
       },
       "type": "object"
@@ -2192,9 +1485,6 @@
           "type": "string",
           "x-env-var": "OTEL_EBPF_KUBE_META_CACHE_ADDRESS"
         },
-        "meta_cache_tls": {
-          "$ref": "#/$defs/BeylaV1Alias0_v1RuntimeMetaCacheTLS"
-        },
         "meta_restrict_local_node": {
           "type": "boolean",
           "x-env-var": "OTEL_EBPF_KUBE_META_RESTRICT_LOCAL_NODE"
@@ -2248,10 +1538,6 @@
         },
         "field_names": {
           "$ref": "#/$defs/LogEnricherFieldNames"
-        },
-        "match": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1LogEnricherMatches",
-          "x-env-var": "BEYLA_LOG_ENRICHER_MATCH"
         },
         "plain_text": {
           "$ref": "#/$defs/LogEnricherPlainTextConfig"
@@ -2450,10 +1736,6 @@
           "type": "string",
           "format": "uri",
           "x-env-var": "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"
-        },
-        "exemplar_filter": {
-          "type": "string",
-          "x-env-var": "BEYLA_OTEL_METRICS_EXEMPLAR_FILTER"
         },
         "exponential_histogram": {
           "$ref": "#/$defs/ExponentialHistogramConfig"
@@ -3363,16 +2645,8 @@
           },
           "type": "array"
         },
-        "incoming": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1HTTPRoutePolicy",
-          "x-env-var": "BEYLA_ROUTES_INCOMING"
-        },
         "max_path_segment_cardinality": {
           "type": "integer"
-        },
-        "outgoing": {
-          "$ref": "#/$defs/BeylaV1Alias1_v1HTTPRoutePolicy",
-          "x-env-var": "BEYLA_ROUTES_OUTGOING"
         },
         "patterns": {
           "items": {
@@ -3405,7 +2679,7 @@
         }
       },
       "type": "object",
-      "description": "RustConfig exposes OBI's Rust runtime toggle through Beyla's v1 configuration."
+      "description": "RustConfig controls optional Rust Tokio task tracking."
     },
     "SDKExportedSignals": {
       "properties": {
@@ -3524,10 +2798,6 @@
           },
           "type": "array",
           "x-env-var": "OTEL_EBPF_HTTP_SQLPP_ENDPOINT_PATTERNS"
-        },
-        "prepared_statements_cache_size": {
-          "type": "integer",
-          "x-env-var": "BEYLA_EBPF_HTTP_SQLPP_PREPARED_STATEMENTS_CACHE_SIZE"
         }
       },
       "type": "object"
@@ -3572,10 +2842,6 @@
             "type": "string"
           },
           "type": "array"
-        },
-        "replacement": {
-          "type": "string",
-          "x-env-var": "BEYLA_ATTRIBUTES_SENSITIVE_QUERY_PARAMS_REPLACEMENT"
         }
       },
       "type": "object"
@@ -3812,10 +3078,6 @@
           "format": "uri",
           "x-env-var": "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"
         },
-        "http_request_phase_spans": {
-          "type": "boolean",
-          "x-env-var": "BEYLA_HTTP_REQUEST_PHASE_SPANS"
-        },
         "insecure_skip_verify": {
           "type": "boolean",
           "x-env-var": "OTEL_EBPF_INSECURE_SKIP_VERIFY"
@@ -3971,7 +3233,6 @@
     "log_config": {
       "type": "string",
       "enum": [
-        "",
         "json",
         "yaml"
       ],
@@ -3981,7 +3242,6 @@
     "log_format": {
       "type": "string",
       "enum": [
-        "",
         "json",
         "text"
       ],
@@ -4037,8 +3297,7 @@
       "description": "Routes is an optional node. If not set, data will be directly forwarded to exporters."
     },
     "rust": {
-      "$ref": "#/$defs/RustConfig",
-      "description": "Rust controls OBI's Rust Tokio task tracking probes."
+      "$ref": "#/$defs/RustConfig"
     },
     "service_name": {
       "type": "string",

@@ -338,18 +338,6 @@ func main() {
 
 	schema := reflector.Reflect(&beyla.Config{})
 	addBeylaConfigFields(schema)
-	aliasReflector := *reflector
-	aliasReflector.ExpandedStruct = false
-	for i, aliasValue := range beyla.V1RuntimeAliasSchemaValues() {
-		aliasSchema := aliasReflector.Reflect(aliasValue)
-		prefix := fmt.Sprintf("BeylaV1Alias%d_", i)
-		g.processEnvVars(aliasSchema)
-		g.prefixAliasEnvVars(aliasSchema, prefix)
-		if err := mergeAliasSchema(schema, aliasSchema, prefix); err != nil {
-			fmt.Fprintf(os.Stderr, "Error merging Beyla v1 runtime aliases into schema: %v\n", err)
-			os.Exit(1)
-		}
-	}
 	schema.Title = "Beyla Configuration Schema"
 	schema.Description = "JSON Schema for Beyla eBPF auto-instrumentation configuration"
 
@@ -382,115 +370,6 @@ func main() {
 	} else {
 		fmt.Print(data)
 	}
-}
-
-func (g *SchemaGenerator) prefixAliasEnvVars(alias *jsonschema.Schema, prefix string) {
-	for name := range alias.Definitions {
-		if variables, ok := g.envVars[name]; ok {
-			g.envVars[prefix+name] = variables
-		}
-	}
-}
-
-// mergeAliasSchema overlays a schema reflected from a parser sidecar onto the
-// matching object paths in Config. This keeps first-party compatibility aliases
-// in the generated schema without making them duplicate Config fields. Sidecar
-// definitions are namespaced before copying so they cannot collide with the
-// normal Config schema's definitions.
-func mergeAliasSchema(target, alias *jsonschema.Schema, prefix string) error {
-	if target.Definitions == nil {
-		target.Definitions = jsonschema.Definitions{}
-	}
-	for name, definition := range alias.Definitions {
-		cloned, err := cloneSchema(definition)
-		if err != nil {
-			return fmt.Errorf("cloning alias definition %q: %w", name, err)
-		}
-		rewriteDefinitionRefs(cloned, prefix)
-		target.Definitions[prefix+name] = cloned
-	}
-	return mergeAliasSchemaNode(target, alias, target, alias, prefix)
-}
-
-func mergeAliasSchemaNode(
-	targetRoot, aliasRoot, targetNode, aliasNode *jsonschema.Schema,
-	prefix string,
-) error {
-	targetObject := resolveSchemaRef(targetRoot, targetNode)
-	aliasObject := resolveSchemaRef(aliasRoot, aliasNode)
-	if targetObject == nil || aliasObject == nil || aliasObject.Properties == nil {
-		return nil
-	}
-	if targetObject.Properties == nil {
-		targetObject.Properties = jsonschema.NewProperties()
-	}
-	for pair := aliasObject.Properties.Oldest(); pair != nil; pair = pair.Next() {
-		targetProperty, exists := targetObject.Properties.Get(pair.Key)
-		if exists {
-			if err := mergeExistingAliasProperty(targetRoot, aliasRoot, targetProperty, pair.Value, prefix); err != nil {
-				return err
-			}
-			continue
-		}
-		cloned, err := cloneSchema(pair.Value)
-		if err != nil {
-			return fmt.Errorf("cloning alias property %q: %w", pair.Key, err)
-		}
-		rewriteDefinitionRefs(cloned, prefix)
-		targetObject.Properties.Set(pair.Key, cloned)
-	}
-	return nil
-}
-
-func mergeExistingAliasProperty(
-	targetRoot, aliasRoot, targetProperty, aliasProperty *jsonschema.Schema,
-	prefix string,
-) error {
-	// The same public key may already exist in Config but lack alias
-	// annotations such as its documented environment-variable name.
-	if targetProperty.Extras == nil && aliasProperty.Extras != nil {
-		targetProperty.Extras = make(map[string]any, len(aliasProperty.Extras))
-	}
-	for key, value := range aliasProperty.Extras {
-		if _, present := targetProperty.Extras[key]; !present {
-			targetProperty.Extras[key] = value
-		}
-	}
-	return mergeAliasSchemaNode(targetRoot, aliasRoot, targetProperty, aliasProperty, prefix)
-}
-
-func resolveSchemaRef(root, node *jsonschema.Schema) *jsonschema.Schema {
-	for node != nil && strings.HasPrefix(node.Ref, "#/$defs/") {
-		name := strings.TrimPrefix(node.Ref, "#/$defs/")
-		node = root.Definitions[name]
-	}
-	return node
-}
-
-func cloneSchema(source *jsonschema.Schema) (*jsonschema.Schema, error) {
-	data, err := json.Marshal(source)
-	if err != nil {
-		return nil, err
-	}
-	var cloned jsonschema.Schema
-	if err := json.Unmarshal(data, &cloned); err != nil {
-		return nil, err
-	}
-	if source.Extras != nil {
-		cloned.Extras = make(map[string]any, len(source.Extras))
-		for key, value := range source.Extras {
-			cloned.Extras[key] = value
-		}
-	}
-	return &cloned, nil
-}
-
-func rewriteDefinitionRefs(schema *jsonschema.Schema, prefix string) {
-	visitNestedSchemas(schema, func(node *jsonschema.Schema) {
-		if strings.HasPrefix(node.Ref, "#/$defs/") {
-			node.Ref = "#/$defs/" + prefix + strings.TrimPrefix(node.Ref, "#/$defs/")
-		}
-	})
 }
 
 // jsonSchemaer is the interface for types that provide custom JSON schemas.
@@ -794,14 +673,6 @@ func normalizeDescriptions(schema *jsonschema.Schema) {
 }
 
 func addBeylaConfigFields(schema *jsonschema.Schema) {
-	if schema.Properties != nil {
-		for _, field := range []string{"log_format", "log_config"} {
-			if property, ok := schema.Properties.Get(field); ok {
-				property.Enum = append([]any{""}, property.Enum...)
-			}
-		}
-	}
-
 	genAI, ok := schema.Definitions["GenAIConfig"]
 	if !ok {
 		return

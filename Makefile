@@ -125,9 +125,10 @@ obi-submodule:
 
 .PHONY: install-hooks
 install-hooks:
-	@if [ ! -f .git/hooks/pre-commit ]; then \
+	@hooks_dir=$$(git rev-parse --git-common-dir)/hooks; \
+	if [ ! -f $$hooks_dir/pre-commit ]; then \
 		echo "Installing pre-commit hook..."; \
-		cp hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit; \
+		mkdir -p $$hooks_dir && cp hooks/pre-commit $$hooks_dir/pre-commit && chmod +x $$hooks_dir/pre-commit; \
 		echo "Pre-commit hook installed."; \
 	fi
 
@@ -158,7 +159,7 @@ $(SHFMT): $(TOOLS_MOD)
 bpf2go: $(BPF2GO)
 
 .PHONY: prereqs
-prereqs: install-hooks $(BPF2GO) $(GOLANGCI_LINT) $(GO_LICENSES) $(KIND) $(ENVTEST) $(GOTESTSUM) $(SHFMT)
+prereqs: $(BPF2GO) $(GOLANGCI_LINT) $(GO_LICENSES) $(KIND) $(ENVTEST) $(GOTESTSUM) $(SHFMT)
 	@echo "### Check if prerequisites are met, and installing missing dependencies"
 	mkdir -p $(TEST_OUTPUT)/run
 

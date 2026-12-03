@@ -312,16 +312,20 @@ check-config-schema:
 	@rm -f $(CONFIG_SCHEMA_FILE).tmp
 
 .PHONY: vendor-obi
-vendor-obi: obi-submodule docker-generate generate-obi-tests copy-obi-vendor
+vendor-obi: obi-submodule docker-generate generate-obi-tests
+	@$(MAKE) copy-obi-vendor
 
 .PHONY: vendor-obi-native
-vendor-obi-native: obi-submodule generate generate-obi-tests copy-obi-vendor
+vendor-obi-native: obi-submodule generate generate-obi-tests
+	@$(MAKE) copy-obi-vendor
 
 .PHONY: verify
-verify: prereqs check-bpf2go-version vendor-obi lint test
+verify: prereqs vendor-obi
+	@$(MAKE) check-bpf2go-version lint test
 
 .PHONY: build
-build: vendor-obi verify compile
+build: verify
+	@$(MAKE) compile
 
 .PHONY: all
 all: vendor-obi build
@@ -343,7 +347,8 @@ debug:
 	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build -mod vendor -gcflags "-N -l" -ldflags="-X '$(BUILDINFO_PKG).Version=$(RELEASE_VERSION)' -X '$(BUILDINFO_PKG).Revision=$(RELEASE_REVISION)'" -a -o bin/$(CMD) $(MAIN_GO_FILE)
 
 .PHONY: dev
-dev: generate compile-for-coverage
+dev: generate
+	@$(MAKE) compile-for-coverage
 
 # Generated binary can provide coverage stats according to https://go.dev/blog/integration-test-coverage
 .PHONY: compile-for-coverage compile-cache-for-coverage
@@ -581,7 +586,7 @@ integration-test-arm: prereqs generate-obi-tests prepare-integration-test
 	$(MAKE) cleanup-integration-test
 
 .PHONY: generate-obi-tests
-generate-obi-tests:
+generate-obi-tests: obi-submodule
 	@echo "### Generating OBI integration tests from .obi-src"
 	./scripts/generate-obi-tests.sh
 

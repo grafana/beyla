@@ -299,7 +299,7 @@ class WorkflowContractTests(unittest.TestCase):
             workflow.count("vars.OBI_ADOPTION_REPAIR_ENABLED == 'true'"), 4
         )
         self.assertIn("submodules: recursive", workflow)
-        self.assertIn("mise run vendor:obi", workflow)
+        self.assertIn("make prereqs vendor-obi", workflow)
         self.assertLess(
             workflow.index("name: Prepare generated OBI bindings"),
             workflow.index("name: Run formatting and targeted Go tests"),

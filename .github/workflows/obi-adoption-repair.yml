@@ -202,15 +202,14 @@ jobs:
           --workspace candidate
           --manifest-sha256 "$MANIFEST_SHA256"
           --output test-targets.json
-      - name: Set up Go from trusted tool profile
-        uses: ./.github/actions/setup-mise
+      - name: Set up Go from trusted go.mod
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          profile: obi-fix
+          go-version-file: "go.mod"
+          cache: false
       - name: Prepare generated OBI bindings and vendor inputs
         working-directory: candidate
-        run: |
-          mise run test:prepare-output
-          mise run vendor:obi
+        run: make prereqs vendor-obi
       - name: Run formatting and targeted Go tests without credentials
         run: python3 scripts/release-reconciliation/adoption/obi_adoption_repair.py test --target-file test-targets.json --workspace candidate
 

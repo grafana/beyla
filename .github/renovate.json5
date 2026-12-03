@@ -110,20 +110,6 @@
         '^(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\s*$',
       ],
     },
-    {
-      customType: 'regex',
-      description: 'Track the mise runtime version passed to mise-action (Dockerfile image references are tracked by the native Dockerfile manager)',
-      managerFilePatterns: [
-        '/^\\.github/actions/setup-mise/action\\.yml$/',
-      ],
-      matchStrings: [
-        'version:\\s+"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"',
-      ],
-      depNameTemplate: 'jdx/mise',
-      packageNameTemplate: 'jdx/mise',
-      datasourceTemplate: 'github-releases',
-      extractVersionTemplate: '^v?(?<version>.*)$',
-    },
   ],
   packageRules: [
     {
@@ -291,19 +277,6 @@
       ],
     },
     {
-      description: 'Group the mise-action runtime with pinned official mise Docker images',
-      matchManagers: [
-        'custom.regex',
-      ],
-      matchFileNames: [
-        '.github/actions/setup-mise/action.yml',
-      ],
-      groupName: 'Mise runtime',
-      schedule: [
-        'before 8am on Tuesday',
-      ],
-    },
-    {
       description: 'Group pinned official mise Docker images with the mise-action runtime',
       matchManagers: [
         'dockerfile',
@@ -329,6 +302,24 @@
       ],
       schedule: [
         'before 8am on Wednesday',
+      ],
+    },
+    {
+      // Look up the runtime in GHCR so the version inputs never get ahead of the image tags.
+      description: 'Update mise-action runtime inputs with the official mise Docker images',
+      matchManagers: [
+        'github-actions',
+      ],
+      matchDepNames: [
+        'jdx/mise',
+      ],
+      overrideDatasource: 'docker',
+      overridePackageName: 'ghcr.io/jdx/mise',
+      versioning: 'docker',
+      pinDigests: false,
+      groupName: 'Mise runtime',
+      schedule: [
+        'before 8am on Tuesday',
       ],
     },
     {

@@ -37,9 +37,6 @@
         "actions/cache",
         "jdx/mise",
         "jdx/mise-action"
-      ],
-      "regex": [
-        "jdx/mise"
       ]
     },
     ".github/workflows/_required-check-scope.yml": {

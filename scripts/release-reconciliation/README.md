@@ -62,7 +62,7 @@ Before enabling either path, owners must verify the effective GitHub App permiss
 | Exact-SHA preflight, decision, manifest, and initial publisher | `adoption/preflight/` |
 | Managed status, bounded repair policy, and trusted repair helper | `adoption/obi_adoption_supervisor.py`, `adoption/obi_adoption_repair.py` |
 | Existing label-triggered fixer triage collector (separate legacy flow) | `adoption/legacy/collect_fix_obi_triage.py` |
-| Read-only release observer | `observer/report.py` |
+| Read-only release observer | `observer/reconcile.sh`, `observer/report.py` |
 | Hermetic adoption and observer tests | `tests/` |
 | Daily updater and CI controller | `.github/workflows/bot_sync-obi-submodule.yml`, `.github/workflows/obi-adoption-preflight.yml`, `.github/workflows/obi-adoption-repair.yml`, `.github/workflows/supervisor_rerun-flaky.yml` |
 
@@ -71,10 +71,10 @@ Before enabling either path, owners must verify the effective GitHub App permiss
 Run the same collector used by CI:
 
 ```sh
-mise run release:reconcile
+scripts/release-reconciliation/observer/reconcile.sh
 ```
 
-Requirements: Mise, authenticated `gh` with read-only GitHub API access, `jq`, and Python 3. Set `REPOSITORY=owner/name` to select a repository, or run within a repository recognized by `gh`. The workflow uses only `contents:read` and `actions:read`.
+Requirements: authenticated `gh` with read-only GitHub API access, `jq`, and Python 3. Set `REPOSITORY=owner/name` to select a repository, or run within a repository recognized by `gh`. The workflow uses only `contents:read` and `actions:read`.
 
 The observer samples Beyla `main` and its pinned `.obi-src` SHA, preparation/tag workflow runs, GitHub releases, and Beyla `release-` refs. It emits deterministic JSON between `BEGIN_RELEASE_RECONCILIATION_REPORT` / `END_RELEASE_RECONCILIATION_REPORT` and appends the same report to the Actions summary. Missing or malformed facts are `unknown`, not success. The report is an observation snapshot, not a resume checkpoint or release decision. Weekly cadence and stable/prerelease policy remain owner decisions.
 

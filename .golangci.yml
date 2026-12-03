@@ -4,6 +4,9 @@ formatters:
   enable:
     - gofmt
     - gci
+  exclusions:
+    paths:
+      - ^internal/testgenerated/
   settings:
     gofmt:
       # simplify code: gofmt with `-s` option, true by default

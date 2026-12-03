@@ -181,13 +181,12 @@ fmt: $(GOLANGCI_LINT) $(SHFMT)
 	$(TAPLO) format $(TOML_FILES)
 
 .PHONY: checkfmt
-checkfmt:
+checkfmt: $(GOLANGCI_LINT)
 	@echo '### check correct formatting and imports'
-	@if [ "$(strip $(check_format))" != "" ]; then \
-		echo "$(check_format)"; \
+	@$(GOLANGCI_LINT) fmt --diff || { \
 		echo "Above files are not properly formatted. Run 'make fmt' to fix them"; \
 		exit 1; \
-	fi
+	}
 
 .PHONY: clang-tidy
 clang-tidy:

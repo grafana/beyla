@@ -34,7 +34,7 @@ jobs:
           brew install llvm
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
       - name: Generate and vendor OBI
-        run: make obi-submodule generate generate-obi-tests copy-obi-vendor
+        run: make vendor-obi-native
       - name: Verify generated and Linux-only vendored OBI outputs
         run: |
           test -s vendor/go.opentelemetry.io/obi/pkg/internal/ebpf/logenricher/bpf_x86_bpfel.go

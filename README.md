@@ -200,6 +200,8 @@ The contents of the `.obi-src` are used to build the BPF dependencies, and in a 
 in the `vendor/` directory.
 
 Usually, you just need to run `make vendor-obi` to get the submodule data, compile BPF targets, and vendor them locally.
+`make vendor-obi` compiles the BPF targets in the `obi-generator` container image, so it requires Docker. To compile
+them with your local llvm/clang instead, for example on macOS or without Docker, run `make vendor-obi-native`.
 
 `.obi-src` folder is pinned to a concrete version of the OBI Git history. If you did changes in the upstream
 [opentelemetry-ebpf-instrumentation](https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation)

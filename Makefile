@@ -164,7 +164,7 @@ prereqs: $(BPF2GO) $(GOLANGCI_LINT) $(GO_LICENSES) $(KIND) $(ENVTEST) $(GOTESTSU
 	mkdir -p $(TEST_OUTPUT)/run
 
 .PHONY: fmt
-fmt: prereqs
+fmt: $(GOLANGCI_LINT) $(SHFMT)
 	@echo "### Formatting code and fixing imports"
 	$(GOLANGCI_LINT) fmt
 	$(SHFMT) -w -i 2 --apply-ignore $(SHELL_SCRIPTS)
@@ -193,7 +193,7 @@ docker-clang-tidy: obi-submodule
 		export PATH; make clang-tidy'
 
 .PHONY: lint
-lint: prereqs checkfmt lint-shell lint-actions lint-dockerfiles lint-markdown lint-toml
+lint: $(GOLANGCI_LINT) checkfmt lint-shell lint-actions lint-dockerfiles lint-markdown lint-toml
 	@echo "### Linting code"
 	$(GOLANGCI_LINT) run ./... --timeout=6m
 
@@ -334,7 +334,7 @@ debug:
 	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build -mod vendor -gcflags "-N -l" -ldflags="-X '$(BUILDINFO_PKG).Version=$(RELEASE_VERSION)' -X '$(BUILDINFO_PKG).Revision=$(RELEASE_REVISION)'" -a -o bin/$(CMD) $(MAIN_GO_FILE)
 
 .PHONY: dev
-dev: prereqs generate compile-for-coverage
+dev: generate compile-for-coverage
 
 # Generated binary can provide coverage stats according to https://go.dev/blog/integration-test-coverage
 .PHONY: compile-for-coverage compile-cache-for-coverage
@@ -392,12 +392,12 @@ java-clean:
 java-verify: java-spotless-check java-test java-build
 
 .PHONY: test
-test:
+test: $(ENVTEST)
 	@echo "### Testing code"
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" go test -race -mod vendor -a ./... -coverpkg=./... -coverprofile $(TEST_OUTPUT)/cover.all.txt
 
 .PHONY: test-privileged
-test-privileged:
+test-privileged: $(ENVTEST)
 	@echo "### Testing code with privileged tests enabled"
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" PRIVILEGED_TESTS=true go test -race -mod vendor -a ./... -coverpkg=./... -coverprofile $(TEST_OUTPUT)/cover.all.txt
 
@@ -431,11 +431,11 @@ cov-exclude-generated-shard:
 	grep -vE $(EXCLUDE_COVERAGE_FILES) $(TEST_OUTPUT)/cover-shard-$(SHARD_ID).all.txt > $(TEST_OUTPUT)/cover-shard-$(SHARD_ID).txt
 
 .PHONY: unit-test-matrix-json
-unit-test-matrix-json:
+unit-test-matrix-json: $(GOTESTSUM)
 	@go list -mod vendor ./... | grep -v /internal/testgenerated/ | $(GOTESTSUM) tool ci-matrix --partitions $${PARTITIONS:-3} --timing-files=$(TEST_OUTPUT)/unit-test-shard-*.log
 
 .PHONY: run-unit-test-shard
-run-unit-test-shard:
+run-unit-test-shard: $(ENVTEST) $(GOTESTSUM)
 	@echo "### Running unit test shard $(SHARD_ID)"
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" \
 	$(GOTESTSUM) \
@@ -473,7 +473,7 @@ prepare-integration-test: vendor-obi
 	$(MAKE) cleanup-integration-test
 
 .PHONY: cleanup-integration-test
-cleanup-integration-test:
+cleanup-integration-test: $(KIND)
 	@echo "### Removing integration test clusters"
 	$(KIND) delete cluster -n test-kind-cluster || true
 	@echo "### Removing docker containers and images"
@@ -633,7 +633,7 @@ oats-test-debug: oats-prereq
 	cd $(OATS_DIR)/kafka && OATS_ARTIFACT_DIR="$(PROJECT_DIR)/$(OATS_DIR)/kafka/build" $(OATS_RUNNER) build/oats.log $(OATS_BIN) run --config oats-config.yaml --container-runtime docker --gcx $(GCX_BIN) --timeout "$${TESTCASE_TIMEOUT:-1h}" --absent-timeout 10s --no-cache --pause-on-failure -vvv
 
 .PHONY: update-licenses check-license
-update-licenses: prereqs generate-obi-tests
+update-licenses: $(GO_LICENSES) generate-obi-tests
 	@echo "### Updating third_party_licenses.csv"
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO_LICENSES) report --ignore testing --ignore debug --ignore expvar --ignore structs --ignore go --ignore html --ignore text --ignore compress --ignore mime --ignore database --ignore unique --ignore vendor/golang.org --ignore hash --ignore embed --ignore flag --ignore weak --ignore cmp --ignore net --ignore context --ignore bufio --ignore container --ignore crypto --ignore iter --ignore path --ignore strconv --ignore strings --ignore encoding --ignore reflect --ignore fmt --ignore log --ignore maps --ignore errors --ignore io --ignore slices --ignore runtime --ignore syscall --ignore time --ignore sync --ignore sort --ignore bytes --ignore os --ignore regex --ignore internal --ignore math --ignore unicode --ignore go.opentelemetry.io/obi ./... 2>/dev/null | sed 's/\r$$//' > third_party_licenses.csv
 

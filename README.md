@@ -165,7 +165,7 @@ Beyla's `Makefile` provides several specific-purpose build targets. The most com
 - `docker-generate` - regenerates the eBPF binaries (_preferred method_)
 - `generate` - regenerates the eBPF binaries [^1]
 - `compile` - compiles the `beyla` binary (but does not automatically regenerates the eBPF binaries)
-- `dev` - equivalent to `make prereqs && make docker-generate && make compile`
+- `dev` - equivalent to `make generate && make compile-for-coverage`
 - `test` - runs unit tests
 - `integration-test` - runs integration tests - may require `sudo`
 - `clang-format` - formats C (eBPF) source code[^1]
@@ -186,7 +186,7 @@ cd beyla/
 make dev
 ```
 
-As described in the previous section, `make dev` takes care of setting up the build pre-requisites. Run `make install-hooks` to install the `clang-format` pre-commit hook.
+As described in the previous section, `make dev` installs the tools it needs, regenerates the eBPF binaries and compiles a coverage-enabled `beyla`. Run `make install-hooks` to install the `clang-format` pre-commit hook.
 
 After a successful compilation, binaries can be found in the `bin/` subdirectory.
 

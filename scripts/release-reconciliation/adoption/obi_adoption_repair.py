@@ -41,7 +41,6 @@ MAX_LOG_LINE_CHARS = 500
 UPDATER_EXECUTABLE_ALLOWLIST = frozenset(
     {
         "scripts/generate-obi-tests.sh",
-        "scripts/tests/mise-task-contracts.sh",
         "scripts/extend-beyla-kafka-oats-window.sh",
     }
 )

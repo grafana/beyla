@@ -99,9 +99,9 @@ func TestOBIRuntimeOptionsRoundTrip(t *testing.T) {
 	defaults := DefaultConfig()
 	defaultOBI := defaults.AsOBI()
 	assert.True(t, defaults.Rust.Enabled)
-	assert.Equal(t, obi.DefaultConfig.Discovery.InferGoServiceNamespace, defaults.Discovery.InferGoServiceNamespace)
+	assert.True(t, defaults.Discovery.InferGoServiceNamespace)
 	assert.True(t, defaultOBI.Rust.Enabled)
-	assert.Equal(t, obi.DefaultConfig.Discovery.InferGoServiceNamespace, defaultOBI.Discovery.InferGoServiceNamespace)
+	assert.True(t, defaultOBI.Discovery.InferGoServiceNamespace)
 
 	fromOBI := obi.DefaultConfig
 	fromOBI.Rust.Enabled = true

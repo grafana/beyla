@@ -84,7 +84,7 @@ func TestLoadConfigFilesRustAndGoNamespaceOptions(t *testing.T) {
 		wantRust      bool
 		wantNamespace bool
 	}{
-		{name: "defaults", wantRust: true},
+		{name: "defaults", wantRust: true, wantNamespace: true},
 		{
 			name: "yaml enables options",
 			v1: `rust:
@@ -219,6 +219,7 @@ func TestLoadConfigFiles_V2Layers(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, single.Discovery.PollInterval, DefaultConfig().Discovery.PollInterval)
 	assert.True(t, single.AsOBI().Rust.Enabled)
+	assert.True(t, single.AsOBI().Discovery.InferGoServiceNamespace)
 	// Beyla-only settings keep the Beyla defaults
 	assert.Equal(t, DefaultConfig().Processes, single.Processes)
 }

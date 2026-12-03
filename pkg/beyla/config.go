@@ -70,6 +70,7 @@ func DefaultConfig() *Config {
 	}
 	def.Discovery.DefaultExcludeServices = servicesextra.DefaultExcludeServices
 	def.Discovery.DefaultExcludeInstrument = servicesextra.DefaultExcludeInstrument
+	def.Discovery.InferGoServiceNamespace = true
 	def.Java.Timeout = 45 * time.Second
 	def.Rust.Enabled = true
 	// Resolve DNS metrics through Kubernetes metadata and reverse DNS without
@@ -95,6 +96,7 @@ func overrideOBIV2Defaults() {
 	def := DefaultConfig()
 	obi.DefaultConfig.Java.Timeout = def.Java.Timeout
 	obi.DefaultConfig.Rust.Enabled = def.Rust.Enabled
+	obi.DefaultConfig.Discovery.InferGoServiceNamespace = def.Discovery.InferGoServiceNamespace
 }
 
 type Config struct {

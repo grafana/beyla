@@ -175,7 +175,7 @@ extensions:
     capture:
       runtimes:
         go:
-          infer_service_namespace: true
+          infer_service_namespace: false
         rust:
           enabled: false
 `)
@@ -185,7 +185,7 @@ extensions:
 	config, isV2, err := LoadConfigFiles([]ConfigFile{{Path: "internal-runtime-settings.yaml", Data: data}})
 	require.NoError(t, err)
 	require.True(t, isV2)
-	require.True(t, config.Discovery.InferGoServiceNamespace)
+	require.False(t, config.Discovery.InferGoServiceNamespace)
 	require.False(t, config.Rust.Enabled)
 
 	roundTrip := config.AsOBI()

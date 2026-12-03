@@ -24,12 +24,17 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-      - name: Set up mise
-        uses: ./.github/actions/setup-mise
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          profile: bpf
+          go-version-file: "go.mod"
+          cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
+      - name: Set up LLVM
+        run: |
+          brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
       - name: Generate and vendor OBI
-        run: mise run vendor:obi
+        run: make obi-submodule generate generate-obi-tests copy-obi-vendor
       - name: Verify generated and Linux-only vendored OBI outputs
         run: |
           test -s vendor/go.opentelemetry.io/obi/pkg/internal/ebpf/logenricher/bpf_x86_bpfel.go

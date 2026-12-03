@@ -46,10 +46,12 @@ HELM_UNITTEST_IMG ?= helmunittest/helm-unittest:3.21.0-1.0.3
 
 SHELLCHECK_IMG ?= koalaman/shellcheck:v0.11.0
 HADOLINT_IMG ?= hadolint/hadolint:v2.15.1
+RUMDL_IMG ?= ghcr.io/rvben/rumdl:0.3.7
 ACTIONLINT_IMG ?= rhysd/actionlint:1.7.12
 
 SHELLCHECK ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(SHELLCHECK_IMG)
 HADOLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(HADOLINT_IMG) hadolint
+RUMDL ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(RUMDL_IMG)
 ACTIONLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(ACTIONLINT_IMG)
 
 SHELL_SCRIPTS = $(shell git ls-files -- '*.sh' '*.bash' ':!vendor')
@@ -162,6 +164,7 @@ fmt: prereqs
 	@echo "### Formatting code and fixing imports"
 	$(GOLANGCI_LINT) fmt
 	$(SHFMT) -w -i 2 --apply-ignore $(SHELL_SCRIPTS)
+	$(RUMDL) check --no-cache --fix .
 
 .PHONY: checkfmt
 checkfmt:
@@ -177,7 +180,7 @@ clang-tidy:
 	cd bpf && find . -type f \( -name '*.c' -o -name '*.h' \) ! -path "./bpfcore/*" | xargs $(CLANG_TIDY)
 
 .PHONY: lint
-lint: prereqs checkfmt lint-shell lint-actions lint-dockerfiles
+lint: prereqs checkfmt lint-shell lint-actions lint-dockerfiles lint-markdown
 	@echo "### Linting code"
 	$(GOLANGCI_LINT) run ./... --timeout=6m
 
@@ -196,6 +199,11 @@ lint-actions:
 lint-dockerfiles:
 	@echo "### Linting Dockerfiles"
 	$(HADOLINT) $(DOCKERFILES)
+
+.PHONY: lint-markdown
+lint-markdown:
+	@echo "### Linting Markdown"
+	$(RUMDL) check --no-cache .
 
 # OBI's incremental `generate` only rebuilds files that already exist. A
 # package with a bpf2go directive but no generated output (e.g. a package

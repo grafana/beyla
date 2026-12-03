@@ -231,9 +231,9 @@ OBI_UNGENERATED_BPF_PACKAGES = $(strip $(foreach p,$(OBI_BPF_PACKAGES),$(if $(wi
 OBI_GENERATE_ALL = $(FORCE)$(OBI_UNGENERATED_BPF_PACKAGES)
 
 .PHONY: generate
-generate: obi-submodule
+generate: obi-submodule $(BPF2GO)
 	@echo "### Generating files..."
-	@cd $(OBI_MODULE) && GOOS=linux make $(if $(OBI_GENERATE_ALL),generate/all,generate)
+	@cd $(OBI_MODULE) && GOOS=linux make $(if $(OBI_GENERATE_ALL),generate/all,generate) BPF2GO=$(BPF2GO)
 	@$(MAKE) generate-beyla
 	@$(MAKE) vendor-obi-generated
 

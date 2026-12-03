@@ -98,9 +98,9 @@ cloud_metadata:
 func TestOBIRuntimeOptionsRoundTrip(t *testing.T) {
 	defaults := DefaultConfig()
 	defaultOBI := defaults.AsOBI()
-	assert.Equal(t, obi.DefaultConfig.Rust.Enabled, defaults.Rust.Enabled)
+	assert.True(t, defaults.Rust.Enabled)
 	assert.Equal(t, obi.DefaultConfig.Discovery.InferGoServiceNamespace, defaults.Discovery.InferGoServiceNamespace)
-	assert.Equal(t, obi.DefaultConfig.Rust, defaultOBI.Rust)
+	assert.True(t, defaultOBI.Rust.Enabled)
 	assert.Equal(t, obi.DefaultConfig.Discovery.InferGoServiceNamespace, defaultOBI.Discovery.InferGoServiceNamespace)
 
 	fromOBI := obi.DefaultConfig

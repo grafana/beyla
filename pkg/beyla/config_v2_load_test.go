@@ -177,7 +177,7 @@ extensions:
         go:
           infer_service_namespace: false
         rust:
-          enabled: true
+          enabled: false
 `)
 
 	obiConfig, err := configbridge.LoadV2(data)
@@ -186,7 +186,7 @@ extensions:
 	require.NoError(t, err)
 	require.True(t, isV2)
 	require.False(t, config.Discovery.InferGoServiceNamespace)
-	require.True(t, config.Rust.Enabled)
+	require.False(t, config.Rust.Enabled)
 
 	roundTrip := config.AsOBI()
 	require.Equal(t, obiConfig.Discovery.InferGoServiceNamespace, roundTrip.Discovery.InferGoServiceNamespace)

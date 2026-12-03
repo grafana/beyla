@@ -48,16 +48,17 @@ Injection of the `Java` agent requires that the target process has writeable fil
 
 ## Rust asynchronous task context
 
-Beyla can track tasks in the Rust `tokio` runtime to preserve trace context when
-asynchronous tasks move between threads. This uses eBPF probes, not a language
-agent, and is disabled by default. Enable it with the v1 YAML setting or its
-environment variable:
+By default, Beyla uses eBPF probes to preserve trace context when Rust Tokio
+tasks move between threads. In config v1, use the YAML setting or environment
+variable below to disable task tracking.
 
 ```yaml
 rust:
-  enabled: true
+  enabled: false
 ```
 
 ```shell
-BEYLA_RUST_ENABLED=true
+BEYLA_RUST_ENABLED=false
 ```
+
+In config v2, set `extensions.obi.capture.runtimes.rust.enabled` to `false`.

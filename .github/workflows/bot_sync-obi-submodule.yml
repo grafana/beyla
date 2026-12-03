@@ -125,12 +125,10 @@ jobs:
             paths="$RUNNER_TEMP/source-paths"
             git diff --name-only -z "$base_sha" "$SOURCE_SHA" >"$paths"
             found_generator=false
-            found_contracts=false
             found_removed_helper=false
             while IFS= read -r -d '' path; do
               case "$path" in
                 scripts/generate-obi-tests.sh) found_generator=true ;;
-                scripts/tests/mise-task-contracts.sh) found_contracts=true ;;
                 scripts/extend-beyla-kafka-oats-window.sh)
                   found_removed_helper=true
                   if git cat-file -e "${SOURCE_SHA}:${path}" 2>/dev/null; then
@@ -141,7 +139,7 @@ jobs:
                 *) echo "Unexpected source PR path: $path" >&2; exit 1 ;;
               esac
             done <"$paths"
-            [[ "$found_generator" == true && "$found_contracts" == true && "$found_removed_helper" == true ]] || { echo "Source PR is missing expected transform cleanup files." >&2; exit 1; }
+            [[ "$found_generator" == true && "$found_removed_helper" == true ]] || { echo "Source PR is missing expected transform cleanup files." >&2; exit 1; }
           fi
 
           [[ "$(git -C .obi-src remote get-url origin)" == "https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation.git" ]] || { echo "Unexpected OBI submodule remote." >&2; exit 1; }
@@ -197,7 +195,7 @@ jobs:
           set -euo pipefail
           validate_path() {
             case "$1" in
-              .obi-src|go.mod|go.sum|internal/testgenerated/*|schemas/*|vendor/*|scripts/generate-obi-tests.sh|scripts/tests/mise-task-contracts.sh|scripts/extend-beyla-kafka-oats-window.sh) ;;
+              .obi-src|go.mod|go.sum|internal/testgenerated/*|schemas/*|vendor/*|scripts/generate-obi-tests.sh|scripts/extend-beyla-kafka-oats-window.sh) ;;
               *) echo "Unexpected adoption path: $1" >&2; exit 1 ;;
             esac
           }
@@ -300,7 +298,7 @@ jobs:
           grep -Fxq "patch_sha256=$PATCH_SHA256" metadata.txt
           validate_path() {
             case "$1" in
-              .obi-src|go.mod|go.sum|internal/testgenerated/*|schemas/*|vendor/*|scripts/generate-obi-tests.sh|scripts/tests/mise-task-contracts.sh|scripts/extend-beyla-kafka-oats-window.sh) ;;
+              .obi-src|go.mod|go.sum|internal/testgenerated/*|schemas/*|vendor/*|scripts/generate-obi-tests.sh|scripts/extend-beyla-kafka-oats-window.sh) ;;
               *) echo "Unexpected adoption artifact path: $1" >&2; exit 1 ;;
             esac
           }

@@ -164,10 +164,18 @@ lint: prereqs checkfmt
 	@echo "### Linting code"
 	$(GOLANGCI_LINT) run ./... --timeout=6m
 
+# OBI's incremental `generate` only rebuilds files that already exist. A
+# package with a bpf2go directive but no generated output (e.g. a package
+# that gained a directive after a submodule bump) would be silently skipped.
+# Set FORCE=1 to regenerate everything.
+OBI_BPF_PACKAGES = $(sort $(dir $(shell grep -rl --include='*.go' '^//go:generate \$$BPF2GO' $(OBI_MODULE)/pkg)))
+OBI_UNGENERATED_BPF_PACKAGES = $(strip $(foreach p,$(OBI_BPF_PACKAGES),$(if $(wildcard $(p)*_bpfel.go),,$(p))))
+OBI_GENERATE_ALL = $(FORCE)$(OBI_UNGENERATED_BPF_PACKAGES)
+
 .PHONY: generate
 generate: obi-submodule
 	@echo "### Generating files..."
-	@cd $(OBI_MODULE) && GOOS=linux make generate
+	@cd $(OBI_MODULE) && GOOS=linux make $(if $(OBI_GENERATE_ALL),generate/all,generate)
 	@$(MAKE) generate-beyla
 
 # Beyla-owned BPF programs use OBI's headers, but never write into OBI or vendor.
@@ -182,6 +190,7 @@ generate-beyla: $(BPF2GO)
 .PHONY: docker-generate
 docker-generate: obi-submodule
 	@echo "### Generating files (submodule:  $(OBI_MODULE))"
+	$(if $(OBI_GENERATE_ALL),find $(OBI_MODULE)/pkg -name '*_bpfel*' -delete)
 	@cd $(OBI_MODULE) && make docker-generate
 	$(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" \
 		-v "$(PROJECT_DIR):/src:z" -w /src -e GOCACHE=/tmp/go-build \

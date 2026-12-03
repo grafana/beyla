@@ -5,8 +5,8 @@ idiomatic_version_file_enable_tools = ["go"]
 clang = "22.1.8"
 "conda:llvm-tools" = "23.1.6"
 clang-format = "23.1.6"
-java = "temurin-21"
-gradle = "9.9.1"
+java = "temurin-21.0.8+9.0.LTS"
+gradle = "9.9.3"
 
 [tools."github:cpp-linter/clang-tools-static-binaries"]
 version = "2026.09.01-5fb8802d"

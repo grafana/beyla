@@ -147,16 +147,20 @@ You should be able to query traces and metrics in your Grafana board.
 ### Development environment requirements
 
 #### Minimum requirements
+
 - go 1.26
 - docker
 - GNU make
+
 #### Optional requirements
+
 - llvm >= 19
 - clang >= 19
 
 #### Common `Makefile` targets
 
 Beyla's `Makefile` provides several specific-purpose build targets. The most common ones are:
+
 - `prereqs` - install the build pre-requisites
 - `docker-generate` - regenerates the eBPF binaries (_preferred method_)
 - `generate` - regenerates the eBPF binaries [^1]
@@ -171,10 +175,10 @@ Beyla's `Makefile` provides several specific-purpose build targets. The most com
 
 #### Quickstart
 
-```
-$ git clone https://github.com/grafana/beyla.git
-$ cd beyla/
-$ make dev
+```bash
+git clone https://github.com/grafana/beyla.git
+cd beyla/
+make dev
 ```
 
 As described in the previous section, `make dev` takes care of setting up the build pre-requisites, including deploying a `clang-format` pre-commit hook.
@@ -220,6 +224,7 @@ Build the docker image with `make dev-image-build`.
 #### Formatting and linting code
 
 Beyla uses linters to enforce our coding style and best practices:
+
 - `golangci-lint` for Go code
 - `clang-format` for formatting C code
 - `clang-tidy` for static analysis of the C code

@@ -16,6 +16,9 @@ formatters:
         - prefix(go.opentelemetry.io/obi)
         - prefix(github.com/grafana)
         - localmodule
+  exclusions:
+    paths:
+      - ^internal/testgenerated/ # Generated OBI tests, not in git
 run:
   build-tags:
     - integration

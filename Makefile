@@ -304,6 +304,9 @@ check-config-schema:
 .PHONY: vendor-obi
 vendor-obi: obi-submodule docker-generate generate-obi-tests copy-obi-vendor
 
+.PHONY: vendor-obi-native
+vendor-obi-native: obi-submodule generate generate-obi-tests copy-obi-vendor
+
 .PHONY: verify
 verify: prereqs vendor-obi lint test
 

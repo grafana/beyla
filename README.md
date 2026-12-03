@@ -170,6 +170,7 @@ Beyla's `Makefile` provides several specific-purpose build targets. The most com
 - `integration-test` - runs integration tests - may require `sudo`
 - `clang-format` - formats C (eBPF) source code[^1]
 - `vendor-obi` - Downloads all the Opentelemetry-eBPF-Instrumentation (OBI) dependencies in a submodule, builds the BPF targets, and vendors it.
+- `vendor-obi-native` - same as `vendor-obi`, but builds the BPF targets with the local llvm/clang instead of Docker[^1]
 
 [^1]: Requires llvm/clang
 

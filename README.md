@@ -173,6 +173,10 @@ Beyla's `Makefile` provides several specific-purpose build targets. The most com
 
 [^1]: Requires llvm/clang
 
+Tools are looked up in `PATH` and can be overridden through `make` variables, for example
+`make generate BPF_CLANG=/opt/llvm/bin/clang` or `make clang-format CLANG_FORMAT=clang-format-22`.
+`make generate FORCE=1` and `make docker-generate FORCE=1` regenerate all the eBPF binaries.
+
 #### Quickstart
 
 ```bash

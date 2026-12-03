@@ -236,10 +236,14 @@ build: vendor-obi verify compile
 .PHONY: all
 all: vendor-obi build
 
+GPU_INTERPRETER_amd64 := /lib64/ld-linux-x86-64.so.2
+GPU_INTERPRETER_arm64 := /lib/ld-linux-aarch64.so.1
+GPU_LDFLAGS = $(if $(and $(filter beyla_nvml,$(BUILD_TAGS)),$(filter linux,$(GOOS)),$(GPU_INTERPRETER_$(GOARCH))),-I $(GPU_INTERPRETER_$(GOARCH)))
+
 .PHONY: compile compile-cache
 compile:
 	@echo "### Compiling Beyla"
-	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build -mod vendor -ldflags="-s -w -X '$(BUILDINFO_PKG).Version=$(RELEASE_VERSION)' -X '$(BUILDINFO_PKG).Revision=$(RELEASE_REVISION)'" -a -o bin/$(CMD) $(MAIN_GO_FILE)
+	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build -mod vendor -tags "$(BUILD_TAGS)" -ldflags="-s -w $(GPU_LDFLAGS) -X '$(BUILDINFO_PKG).Version=$(RELEASE_VERSION)' -X '$(BUILDINFO_PKG).Revision=$(RELEASE_REVISION)'" -a -o bin/$(CMD) $(MAIN_GO_FILE)
 compile-cache:
 	@echo "### Compiling Beyla K8s cache"
 	CGO_ENABLED=0 GOOS=$(GOOS) GOARCH=$(GOARCH) go build -mod vendor -ldflags="-s -w -X '$(BUILDINFO_PKG).Version=$(RELEASE_VERSION)' -X '$(BUILDINFO_PKG).Revision=$(RELEASE_REVISION)'" -a -o bin/$(CACHE_CMD) $(CACHE_MAIN_GO_FILE)
@@ -315,6 +319,15 @@ test:
 test-privileged:
 	@echo "### Testing code with privileged tests enabled"
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" PRIVILEGED_TESTS=true go test -race -mod vendor -a ./... -coverpkg=./... -coverprofile $(TEST_OUTPUT)/cover.all.txt
+
+# GPU integration tests use fixtures and require no GPU hardware.
+.PHONY: test-gpu-integration
+test-gpu-integration:
+	CGO_ENABLED=0 go test -mod=vendor -tags "integration $(BUILD_TAGS)" ./pkg/export/gpumetrics -run TestGPUIntegration -count=1
+
+.PHONY: test-gpu-nvml-integration
+test-gpu-nvml-integration:
+	CGO_ENABLED=0 go test -mod=vendor -tags "integration beyla_nvml" ./pkg/internal/infraolly/gpu -run TestNVMLIntegration -count=1
 
 .PHONY: helm-unittest
 helm-unittest:

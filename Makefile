@@ -167,7 +167,7 @@ lint: prereqs checkfmt
 .PHONY: generate
 generate: obi-submodule
 	@echo "### Generating files..."
-	@cd $(OBI_MODULE) && make generate
+	@cd $(OBI_MODULE) && GOOS=linux make generate
 	@$(MAKE) generate-beyla
 
 # Beyla-owned BPF programs use OBI's headers, but never write into OBI or vendor.

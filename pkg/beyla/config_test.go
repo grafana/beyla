@@ -428,6 +428,7 @@ network:
 		},
 		NodeJS:            obi.NodeJSConfig{Enabled: true},
 		Java:              obi.JavaConfig{Enabled: true, Timeout: 45 * time.Second},
+		GPUDevices:        GPUDeviceMetricsConfig{Interval: 30 * time.Second},
 		JVMRuntimeMetrics: obi.JVMRuntimeMetricsConfig{SamplingInterval: time.Second},
 		Injector: SDKInject{
 			EnabledSDKs: []servicesextra.InstrumentableType{

@@ -179,10 +179,16 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 	}
 
 	gpu := protocols[protocolGPU]
+	gpuDeviceMetrics := cfg.GPUDevices.Enabled
 	gpuInstrumentation := schema.GPUInstrumentation{
 		Enabled:     gpu.Enabled,
 		Filters:     gpu.Filters,
 		EnabledMode: cfg.EBPF.InstrumentCuda,
+		DeviceMetrics: schema.GPUDeviceMetrics{
+			Enabled:    &gpuDeviceMetrics,
+			Interval:   schema.Duration(cfg.GPUDevices.Interval),
+			DriverRoot: cfg.GPUDevices.DriverRoot,
+		},
 	}
 
 	aerospike := protocols[protocolAerospike]
@@ -299,6 +305,9 @@ func captureRuntimes(cfg *obi.Config) schema.CaptureRuntimes {
 				BytecodeInstrumentation: cfg.Java.DebugInstrumentation,
 			},
 			AttachTimeout: schema.Duration(cfg.Java.Timeout),
+		},
+		Rust: schema.Runtime{
+			Enabled: cfg.Rust.Enabled,
 		},
 	}
 }

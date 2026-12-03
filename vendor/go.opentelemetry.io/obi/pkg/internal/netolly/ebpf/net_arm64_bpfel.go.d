@@ -11,7 +11,8 @@ pkg/internal/netolly/ebpf/net_arm64_bpfel.go: \
  bpf/common/globals.h \
  bpf/common/pin_internal.h \
  bpf/netolly/flows_common.h \
- bpf/netolly/flow.h
+ bpf/netolly/flow.h \
+ bpf/netolly/flow_lock.h
 
 bpf/bpfcore/vmlinux.h:
 
@@ -36,4 +37,6 @@ bpf/common/pin_internal.h:
 bpf/netolly/flows_common.h:
 
 bpf/netolly/flow.h:
+
+bpf/netolly/flow_lock.h:
 

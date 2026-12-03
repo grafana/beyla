@@ -1,4 +1,3 @@
-ARG RUNTIME_IMG=scratch
 ARG GEN_IMG=ghcr.io/open-telemetry/obi-generator:0.2.18@sha256:00da54aef610c9d8ed77757afab9c419079f17852bad0e02fe0102e5ce508be4
 
 # Build JNI native library using Go image (has gcc + apt; installs cross-compiler)
@@ -65,7 +64,7 @@ ARG TARGETARCH
 
 # set it to a non-empty value if you are building this image
 # from a custom, local OBI repository
-# In that case, regenerate the OBI sources and vendor dependencies with
+# In that case, regenerate the OBI sources and NVML helper, and vendor dependencies with
 # `mise run vendor:obi` before building this image.
 # Or directly run the development image build task.
 ARG DEV_OBI
@@ -100,6 +99,7 @@ COPY internal/java/.mise/ internal/java/.mise/
 COPY internal/test/oats/mise.toml internal/test/oats/
 COPY Makefile Makefile
 COPY scripts/obi-configbridge/ scripts/obi-configbridge/
+COPY scripts/obi-gpubridge/ scripts/obi-gpubridge/
 COPY LICENSE LICENSE
 COPY NOTICE NOTICE
 COPY third_party_licenses.csv third_party_licenses.csv
@@ -116,17 +116,17 @@ RUN if [ -z "${DEV_OBI}" ]; then \
     export PATH && \
     make -C .obi-src generate BPF2GO=/go/bin/bpf2go && \
     BPF2GO=/go/bin/bpf2go BPF_CLANG=clang mise run --skip-tools --skip-deps generate:beyla && \
+    make -C .obi-src nvml-helper-build && \
     go mod vendor; \
     fi
 
 # The Java agent is embedded at Go compile time, so the platform-specific jar
 # must be copied into vendor before building the Beyla binary.
 COPY --from=javaagent-builder /build/build/obi-java-agent.jar /src/vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded/obi-java-agent.jar
-ARG BUILD_TAGS
 RUN mise run --skip-tools compile
 
 # Create final image from minimal + built binary
-FROM ${RUNTIME_IMG}
+FROM scratch
 
 LABEL maintainer="Grafana Labs <hello@grafana.com>"
 

@@ -8,13 +8,14 @@ replace go.opentelemetry.io/obi => ./.obi-src
 
 replace go.opentelemetry.io/obi/cmd/obi/configbridge => ./scripts/obi-configbridge
 
+replace go.opentelemetry.io/obi/pkg/gpubridge => ./scripts/obi-gpubridge
+
 require (
 	github.com/aws/aws-sdk-go-v2 v1.48.0
 	github.com/aws/aws-sdk-go-v2/credentials v1.21.3
 	github.com/aws/aws-sdk-go-v2/service/route53 v1.73.0
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/cilium/ebpf v0.22.0
-	github.com/ebitengine/purego v0.11.3
 	github.com/goccy/go-json v0.12.0
 	github.com/google/uuid v1.6.0
 	github.com/grafana/pyroscope-go/godeltaprof v0.1.12
@@ -47,6 +48,7 @@ require (
 	go.opentelemetry.io/collector/pdata v1.71.0
 	go.opentelemetry.io/obi v1.0.0
 	go.opentelemetry.io/obi/cmd/obi/configbridge v0.0.0-00010101000000-000000000000
+	go.opentelemetry.io/obi/pkg/gpubridge v0.0.0-00010101000000-000000000000
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/metric v1.47.0
 	go.opentelemetry.io/otel/sdk v1.47.0
@@ -109,6 +111,7 @@ require (
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/elastic/go-freelru v0.16.0 // indirect
 	github.com/emicklei/go-restful/v3 v3.13.0 // indirect
 	github.com/evanphx/json-patch/v5 v5.9.11 // indirect

@@ -13,7 +13,6 @@ import (
 
 	"go.opentelemetry.io/obi/pkg/appolly/app/request"
 	obiDiscover "go.opentelemetry.io/obi/pkg/appolly/discover"
-	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
 	"go.opentelemetry.io/obi/pkg/cloud"
 	"go.opentelemetry.io/obi/pkg/docker"
 	"go.opentelemetry.io/obi/pkg/export/attributes"
@@ -21,6 +20,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/export/imetrics"
 	obiotel "go.opentelemetry.io/obi/pkg/export/otel"
 	"go.opentelemetry.io/obi/pkg/export/otel/otelcfg"
+	"go.opentelemetry.io/obi/pkg/gpubridge"
 	"go.opentelemetry.io/obi/pkg/health"
 	"go.opentelemetry.io/obi/pkg/kube"
 	meta "go.opentelemetry.io/obi/pkg/metadata"
@@ -28,8 +28,6 @@ import (
 	"go.opentelemetry.io/obi/pkg/netolly/flowdef"
 	"go.opentelemetry.io/obi/pkg/obi"
 	"go.opentelemetry.io/obi/pkg/pipe/global"
-	"go.opentelemetry.io/obi/pkg/pipe/msg"
-	"go.opentelemetry.io/obi/pkg/pipe/swarm"
 	statsagent "go.opentelemetry.io/obi/pkg/statsolly/agent"
 	"go.opentelemetry.io/obi/pkg/transform"
 
@@ -37,7 +35,6 @@ import (
 	"github.com/grafana/beyla/v3/pkg/export/otel"
 	"github.com/grafana/beyla/v3/pkg/internal/appolly"
 	msg2 "github.com/grafana/beyla/v3/pkg/internal/helpers/msg"
-	"github.com/grafana/beyla/v3/pkg/internal/pipe"
 	"github.com/grafana/beyla/v3/pkg/webhook"
 )
 
@@ -68,20 +65,18 @@ func RunBeyla(ctx context.Context, cfg *beyla.Config, opts ...Option) error {
 	gpu := cfg.GPUMetricsEnabled()
 	webhookEnabled := cfg.Injector.Webhook.Enabled()
 
-	processEvents := msg2.QueueFromConfig[exec.ProcessEvent](cfg.AsOBI(), "processEvents")
-
 	// if one of nodes fail, the other should stop
 	g, ctx := errgroup.WithContext(ctx)
 
 	if gpu {
-		startGPUMetrics(ctx, g, ctxInfo, cfg, processEvents)
+		startGPUDeviceMetrics(ctx, g, ctxInfo, cfg)
 	}
 
 	startHealthCheck(ctx, g, cfg.HealthCheck)
 
 	if app {
 		g.Go(func() error {
-			if err := setupAppO11y(ctx, ctxInfo, cfg, processEvents); err != nil {
+			if err := setupAppO11y(ctx, ctxInfo, cfg); err != nil {
 				return fmt.Errorf("setupAppO11y: %w", err)
 			}
 			return nil
@@ -142,10 +137,10 @@ func normalizeConfig(c *beyla.Config) {
 	c.Attributes.Select.Normalize()
 }
 
-func setupAppO11y(ctx context.Context, ctxInfo *global.ContextInfo, config *beyla.Config, processEvents *msg.Queue[exec.ProcessEvent]) error {
+func setupAppO11y(ctx context.Context, ctxInfo *global.ContextInfo, config *beyla.Config) error {
 	slog.Info("starting Beyla in Application Observability mode")
 
-	instr, err := appolly.New(ctx, ctxInfo, config, processEvents)
+	instr, err := appolly.New(ctx, ctxInfo, config)
 	if err != nil {
 		slog.Debug("can't create new instrumenter", "error", err)
 		return fmt.Errorf("can't create new instrumenter: %w", err)
@@ -166,18 +161,16 @@ func setupAppO11y(ctx context.Context, ctxInfo *global.ContextInfo, config *beyl
 	return nil
 }
 
-// startGPUMetrics instantiates the GPU metrics pipeline and runs it in g. It instantiates the
-// pipeline before returning, so it is subscribed to processEvents before the app pipeline sends any.
-func startGPUMetrics(ctx context.Context, g *errgroup.Group, ctxInfo *global.ContextInfo, cfg *beyla.Config, processEvents *msg.Queue[exec.ProcessEvent]) {
-	slog.Info("starting Beyla GPU metrics")
-	runner, err := pipe.BuildGPU(ctx, cfg, ctxInfo, processEvents)
-	if err != nil {
-		g.Go(func() error { return fmt.Errorf("instantiating GPU metrics pipeline: %w", err) })
-		return
-	}
+// startGPUDeviceMetrics runs OBI's GPU device metrics in g. It must be called before the
+// application pipeline is built, so that the pipeline reports the processes it instruments.
+func startGPUDeviceMetrics(ctx context.Context, g *errgroup.Group, ctxInfo *global.ContextInfo, cfg *beyla.Config) {
+	gpubridge.TrackProcesses(ctxInfo)
 	g.Go(func() error {
-		runner.Start(ctx, swarm.WithCancelTimeout(cfg.ShutdownTimeout))
-		return <-runner.Done()
+		slog.Info("starting Beyla GPU device metrics")
+		if err := gpubridge.Run(ctx, ctxInfo, cfg.AsOBI()); err != nil {
+			return fmt.Errorf("GPU device metrics: %w", err)
+		}
+		return nil
 	})
 }
 

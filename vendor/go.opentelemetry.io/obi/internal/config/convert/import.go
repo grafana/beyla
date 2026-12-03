@@ -285,6 +285,7 @@ func validateUnsupportedV2Fields(src *schema.Extension) error {
 		{path: "capture.runtimes.go.filter", filters: src.Capture.Runtimes.Go.Filter},
 		{path: "capture.runtimes.nodejs.filter", filters: src.Capture.Runtimes.NodeJS.Filter},
 		{path: "capture.runtimes.java.filter", filters: src.Capture.Runtimes.Java.Filter},
+		{path: "capture.runtimes.rust.filter", filters: src.Capture.Runtimes.Rust.Filter},
 	}
 	for _, runtimeFilter := range runtimeFilters {
 		if len(runtimeFilter.filters) != 0 {
@@ -890,6 +891,7 @@ func selectorFromRule(
 		}
 		selector := regexSelectorFromRule(rule)
 		selector.Exceptions = rule.Refine.Exceptions
+		selector.JobTraces = jobTracesFromRule(rule.Refine)
 		selector.ExportModes, selector.Routes = v2RuleRefinement(
 			rule.Refine,
 			completeExports,
@@ -900,12 +902,18 @@ func selectorFromRule(
 
 	selector := globSelectorFromRule(rule)
 	selector.Exceptions = rule.Refine.Exceptions
+	selector.JobTraces = jobTracesFromRule(rule.Refine)
 	selector.ExportModes, selector.Routes = v2RuleRefinement(
 		rule.Refine,
 		completeExports,
 		completeRoutes,
 	)
 	return &selector, nil, true
+}
+
+func jobTracesFromRule(refine schema.RuleRefinement) *services.JobTracesConfig {
+	enabled := refine.GroupJobSpans == nil || *refine.GroupJobSpans
+	return &services.JobTracesConfig{Enabled: enabled}
 }
 
 func ruleMatchOnlyExportsOTLP(match schema.RuleMatch) bool {
@@ -1325,6 +1333,7 @@ func applyFullV2Instrumentation(cfg *obi.Config, instrumentation schema.Instrume
 	cfg.EBPF.CouchbaseDBCacheSize = instrumentation.Couchbase.DBCacheSize
 	cfg.EBPF.DNSRequestTimeout = instrumentation.DNS.RequestTimeout.TimeDuration()
 	cfg.EBPF.InstrumentCuda = instrumentation.GPU.EnabledMode
+	applyV2GPUDeviceMetrics(cfg, instrumentation.GPU.DeviceMetrics)
 }
 
 func applyPartialV2Instrumentation(cfg *obi.Config, instrumentation schema.Instrumentation) {
@@ -1389,6 +1398,20 @@ func applyPartialV2Instrumentation(cfg *obi.Config, instrumentation schema.Instr
 	}
 	if !zeroValue(instrumentation.GPU.EnabledMode) {
 		cfg.EBPF.InstrumentCuda = instrumentation.GPU.EnabledMode
+	}
+	applyV2GPUDeviceMetrics(cfg, instrumentation.GPU.DeviceMetrics)
+}
+
+// applyV2GPUDeviceMetrics keeps the defaults of the settings the document omits.
+func applyV2GPUDeviceMetrics(cfg *obi.Config, deviceMetrics schema.GPUDeviceMetrics) {
+	if deviceMetrics.Enabled != nil {
+		cfg.GPUDevices.Enabled = *deviceMetrics.Enabled
+	}
+	if !zeroValue(deviceMetrics.Interval) {
+		cfg.GPUDevices.Interval = deviceMetrics.Interval.TimeDuration()
+	}
+	if deviceMetrics.DriverRoot != "" {
+		cfg.GPUDevices.DriverRoot = deviceMetrics.DriverRoot
 	}
 }
 
@@ -1998,6 +2021,7 @@ func applyFullV2Runtimes(cfg *obi.Config, runtimes schema.CaptureRuntimes) {
 	cfg.Java.Debug = runtimes.Java.Debug.Enabled
 	cfg.Java.DebugInstrumentation = runtimes.Java.Debug.BytecodeInstrumentation
 	cfg.Java.Timeout = runtimes.Java.AttachTimeout.TimeDuration()
+	cfg.Rust.Enabled = runtimes.Rust.Enabled
 }
 
 func applyPartialV2Runtimes(cfg *obi.Config, runtimes schema.CaptureRuntimes) {
@@ -2018,6 +2042,9 @@ func applyPartialV2Runtimes(cfg *obi.Config, runtimes schema.CaptureRuntimes) {
 	}
 	if !zeroValue(runtimes.Java.AttachTimeout) {
 		cfg.Java.Timeout = runtimes.Java.AttachTimeout.TimeDuration()
+	}
+	if runtimes.Rust.Enabled {
+		cfg.Rust.Enabled = true
 	}
 }
 
@@ -2587,6 +2614,7 @@ func completeRuntimes(runtimes schema.CaptureRuntimes) bool {
 		(runtimes.Go.Enabled ||
 			runtimes.NodeJS.Enabled ||
 			runtimes.Java.Enabled ||
+			runtimes.Rust.Enabled ||
 			!zeroValue(runtimes.Java.Debug))
 }
 

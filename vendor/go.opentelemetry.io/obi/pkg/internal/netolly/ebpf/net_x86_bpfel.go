@@ -71,7 +71,11 @@ type NetFlowMetricsT struct {
 	IfaceDirection  uint8
 	Initiator       uint8
 	Errno           uint8
-	Pad             [7]uint8
+	Pad             [3]uint8
+	Lock            struct {
+		_   structs.HostLayout
+		Val uint32
+	}
 }
 
 type NetFlowRecordT struct {
@@ -84,9 +88,10 @@ type NetFlowRecordT struct {
 type NetPacketCount NetPacketCountT
 
 type NetPacketCountT struct {
-	_       structs.HostLayout
-	Total   uint64
-	Ignored uint64
+	_          structs.HostLayout
+	Total      uint64
+	Ignored    uint64
+	Collisions uint64
 }
 
 // Names of all BPF objects in the ELF.

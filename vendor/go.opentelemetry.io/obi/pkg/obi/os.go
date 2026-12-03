@@ -206,6 +206,14 @@ func checkCapabilitiesForSetOptions(config *Config, caps *helpers.OSCapabilities
 }
 
 func CheckOSCapabilities(config *Config) error {
+	// A configuration that only reports the GPU device metrics loads no eBPF
+	// program. It reads sysfs, and runs the NVML helper with the capabilities
+	// that gpu-monitoring.md describes, which are not required when the host
+	// has no NVIDIA GPU.
+	if !config.EBPFPipelinesEnabled() {
+		return nil
+	}
+
 	caps, err := helpers.GetCurrentProcCapabilities()
 	if err != nil {
 		return fmt.Errorf("unable to query OS capabilities: %w", err)

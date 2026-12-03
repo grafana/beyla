@@ -408,6 +408,7 @@
       "gomod": [
         "./.obi-src",
         "./scripts/obi-configbridge",
+        "./scripts/obi-gpubridge",
         "cloud.google.com/go/auth",
         "cloud.google.com/go/auth/oauth2adapt",
         "cloud.google.com/go/compute/metadata",
@@ -611,6 +612,7 @@
         "go.opentelemetry.io/ebpf-profiler",
         "go.opentelemetry.io/obi",
         "go.opentelemetry.io/obi/cmd/obi/configbridge",
+        "go.opentelemetry.io/obi/pkg/gpubridge",
         "go.opentelemetry.io/otel",
         "go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc",
         "go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp",
@@ -910,6 +912,13 @@
       ]
     },
     "scripts/obi-configbridge/go.mod": {
+      "gomod": [
+        "../../.obi-src",
+        "go",
+        "go.opentelemetry.io/obi"
+      ]
+    },
+    "scripts/obi-gpubridge/go.mod": {
       "gomod": [
         "../../.obi-src",
         "go",

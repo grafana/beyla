@@ -38,7 +38,6 @@ import (
 
 	"github.com/grafana/beyla/v3/pkg/config"
 	botel "github.com/grafana/beyla/v3/pkg/export/otel"
-	"github.com/grafana/beyla/v3/pkg/export/otel/bexport"
 	"github.com/grafana/beyla/v3/pkg/export/otel/spanscfg"
 	maps2 "github.com/grafana/beyla/v3/pkg/internal/helpers/maps"
 	"github.com/grafana/beyla/v3/pkg/internal/infraolly/process"
@@ -203,6 +202,12 @@ type Config struct {
 	NodeJS obi.NodeJSConfig `yaml:"nodejs"`
 
 	Java obi.JavaConfig `yaml:"javaagent"`
+
+	// Rust is set only by config v2.
+	Rust obi.RustConfig `yaml:"-" env:"-"`
+
+	// GPUDevices configures OBI's GPU device metrics, which the "gpu" metrics feature enables.
+	GPUDevices GPUDeviceMetricsConfig `yaml:"gpu_device_metrics"`
 
 	// Topology enables extra topology-related features, such as inter-cluster connection spans.
 	Topology spanscfg.Topology `yaml:"topology"`
@@ -537,6 +542,10 @@ func (c *Config) validate(context validationContext) error {
 		return ConfigError(err.Error())
 	}
 
+	if c.GPUMetricsEnabled() && c.GPUDevices.Interval <= 0 {
+		return ConfigError("gpu_device_metrics.interval (BEYLA_GPU_DEVICE_METRICS_INTERVAL) must be greater than 0s")
+	}
+
 	return nil
 }
 
@@ -636,10 +645,10 @@ func (c *Config) otelStatsO11yEnabled() bool {
 	return (c.OTELMetrics.EndpointEnabled() || c.Grafana.OTLP.MetricsEnabled()) && c.Metrics.Features.StatMetrics()
 }
 
-// GPUMetricsEnabled reports whether GPU metrics and a metrics exporter are enabled.
+// GPUMetricsEnabled reports whether the GPU device metrics and a metrics exporter are enabled.
 func (c *Config) GPUMetricsEnabled() bool {
 	obiCfg := c.AsOBI()
-	return bexport.Has(obiCfg.JoinMetricsConfig().Features, bexport.FeatureGPU) &&
+	return obiCfg.GPUDevices.Enabled &&
 		(obiCfg.OTELMetrics.EndpointEnabled() || c.Prometheus.EndpointEnabled())
 }
 

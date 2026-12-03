@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE alias="generate-nvml-helper"
+#MISE description="Build OBI's NVML helper, which Beyla embeds to read the NVIDIA GPUs"
+#MISE depends=["submodule:obi"]
+set -euo pipefail
+root=${MISE_CONFIG_ROOT}
+obi_module=${OBI_MODULE-$(awk '$1 == "replace" && $2 == "go.opentelemetry.io/obi" && $3 == "=>" { print $4; exit }' "$root/go.mod")}
+# OBI embeds the helper of each architecture from pkg/internal/nvml/embedded,
+# which go mod vendor and vendor:sync-generated copy into vendor/.
+echo "### Building OBI's NVML helper (make nvml-helper-build)"
+make -C "$obi_module" nvml-helper-build

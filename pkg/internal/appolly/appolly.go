@@ -56,8 +56,8 @@ type Instrumenter struct {
 	runtimeMetrics *msg.Queue[[]runtimemetrics.RuntimeMetricSnapshot]
 }
 
-// New Instrumenter, given a Config. The decorated process events are sent to processEvents.
-func New(ctx context.Context, ctxInfo *global.ContextInfo, config *beyla.Config, processEvents *msg.Queue[exec.ProcessEvent]) (*Instrumenter, error) {
+// New Instrumenter, given a Config
+func New(ctx context.Context, ctxInfo *global.ContextInfo, config *beyla.Config) (*Instrumenter, error) {
 	setupFeatureContextInfo(ctx, ctxInfo, config)
 
 	tracesInput := msg2.QueueFromConfig[[]request.Span](config.AsOBI(), "tracesInput")
@@ -89,8 +89,9 @@ func New(ctx context.Context, ctxInfo *global.ContextInfo, config *beyla.Config,
 		processEventsDockerDecorated,
 	))
 
+	processEventsCloudDecorated := msg2.QueueFromConfig[exec.ProcessEvent](obiCfg, "processEventsCloudDecorated")
 	swi.Add(transform.CloudProcessEventDecoratorProviderWithConfig(
-		ctxInfo, obiCfg.NameResolver, processEventsDockerDecorated, processEvents,
+		ctxInfo, obiCfg.NameResolver, processEventsDockerDecorated, processEventsCloudDecorated,
 	), swarm.WithID("CloudProcessEventDecorator"))
 
 	runtimeMetrics := newRuntimeMetricsQueue(config.AsOBI())
@@ -103,7 +104,7 @@ func New(ctx context.Context, ctxInfo *global.ContextInfo, config *beyla.Config,
 	}
 	ctxInfo.AppO11y.EBPFEventContext = ebpfEventContext
 
-	bp, err := pipe.Build(ctx, config, ctxInfo, tracesInput, processEvents, runtimeMetrics)
+	bp, err := pipe.Build(ctx, config, ctxInfo, tracesInput, processEventsCloudDecorated, runtimeMetrics)
 	if err != nil {
 		return nil, fmt.Errorf("can't instantiate instrumentation pipeline: %w", err)
 	}

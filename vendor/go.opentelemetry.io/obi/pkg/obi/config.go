@@ -230,6 +230,9 @@ var DefaultConfig = Config{
 		InstrumentCuda: config.CudaModeAuto,
 	},
 	PeerMetadata: peer.DefaultConfig(),
+	GPUDevices: config.GPUDeviceMetrics{
+		Interval: 30 * time.Second,
+	},
 	CloudMetadata: transform.CloudMetadataConfig{
 		DetectionEnabled: true,
 		RefreshInterval:  30 * time.Second,
@@ -408,6 +411,9 @@ type Config struct {
 	Exceptions services.ExceptionsConfig `yaml:"-" env:"-"`
 	Logs       otelcfg.LogsConfig        `yaml:"-" env:"-"`
 
+	// GPUDevices is set only by config v2.
+	GPUDevices config.GPUDeviceMetrics `yaml:"-" env:"-"`
+
 	// Exec allows selecting the instrumented executable whose complete path contains the Exec value.
 	//
 	// Deprecated: Use OTEL_EBPF_AUTO_TARGET_EXE
@@ -477,6 +483,7 @@ type Config struct {
 
 	NodeJS NodeJSConfig `yaml:"nodejs"`
 	Java   JavaConfig   `yaml:"javaagent"`
+	Rust   RustConfig   `yaml:"-" env:"-"`
 
 	JVMRuntimeMetrics    JVMRuntimeMetricsConfig    `yaml:"jvm_runtime_metrics"`
 	DotnetRuntimeMetrics DotnetRuntimeMetricsConfig `yaml:"dotnet_runtime_metrics"`
@@ -750,6 +757,15 @@ type NodeJSConfig struct {
 	ManualSpans bool `yaml:"manual_spans" env:"OTEL_EBPF_NODEJS_MANUAL_SPANS"`
 }
 
+// RustConfig controls the Rust runtime probes. Config v2 only
+// (capture.runtimes.rust.enabled): Config v1 is frozen.
+type RustConfig struct {
+	// Enabled attaches the Tokio task-tracking probes. Off (the default), no Rust
+	// probe is attached, the Rust maps are shrunk at load, and parents are resolved
+	// by thread identity, as for any native binary.
+	Enabled bool
+}
+
 type JavaConfig struct {
 	// Enabled turns on the Java injector agent, used for TLS tracing, virtual thread
 	// correlation, and agent-backed runtime metrics. Setting it to false disables
@@ -886,7 +902,7 @@ func (c *Config) validate(context validationContext) error {
 	networkEnabled := c.enabledForValidation(FeatureNetO11y, context)
 	applicationEnabled := context.applicationPipelineInitialized || c.enabledForValidation(FeatureAppO11y, context)
 	statsEnabled := c.enabledForValidation(FeatureStatsO11y, context)
-	if !networkEnabled && !applicationEnabled && !statsEnabled {
+	if !networkEnabled && !applicationEnabled && !statsEnabled && !c.GPUDevices.Enabled {
 		return ConfigError("at least one of 'network', 'application' or 'stats' features must be enabled. " +
 			"Enable an OpenTelemetry or Prometheus metrics export, then enable any of the network*, application* or stats*" +
 			"features using the 'OTEL_EBPF_METRICS_FEATURES=network,application,stats' environment variable " +
@@ -907,6 +923,12 @@ func (c *Config) validate(context validationContext) error {
 	}
 	otelMetricsEnabled := context.hostMetricsSink || c.OTELMetrics.EndpointEnabled()
 	tracesEnabled := context.hostTracesSink || c.Traces.Enabled()
+
+	if c.GPUDevices.Enabled && !otelMetricsEnabled && !c.Prometheus.EndpointEnabled() {
+		return ConfigError("enabling the GPU device metrics requires to enable at least the OpenTelemetry" +
+			" metrics exporter: otel_metrics_export or prometheus_export sections in the YAML configuration file; or the" +
+			" OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_METRICS_ENDPOINT or OTEL_EBPF_PROMETHEUS_PORT environment variables")
+	}
 
 	if networkEnabled && !otelMetricsEnabled &&
 		!c.Prometheus.EndpointEnabled() && !c.NetworkFlows.Print {
@@ -1110,6 +1132,15 @@ func (c *Config) Enabled(feature Feature) bool {
 	return false
 }
 
+// EBPFPipelinesEnabled reports whether a feature that loads eBPF programs is
+// enabled. The GPU device metrics are the only feature that does not. The
+// selected metrics are taken into account as well, as the pipeline they
+// describe can be enabled by whatever consumes them, such as a Collector.
+func (c *Config) EBPFPipelinesEnabled() bool {
+	return c.Enabled(FeatureAppO11y) || c.Enabled(FeatureNetO11y) || c.Enabled(FeatureStatsO11y) ||
+		c.Metrics.Features.AnyNetwork() || c.Metrics.Features.StatMetrics()
+}
+
 func (c *Config) SpanMetricsEnabledForTraces() bool {
 	return c.Metrics.Features.AnySpanMetrics() &&
 		(c.OTELMetrics.EndpointEnabled() || c.Prometheus.EndpointEnabled())
@@ -1204,6 +1235,25 @@ func (c *Config) normalize() {
 	if c.NetworkFlows.Enable {
 		c.Metrics.Features |= export.FeatureNetwork
 	}
+}
+
+// JobTracesEnabled reports whether any selected workload groups its job spans, which all do unless a rule turns it off.
+func (c *Config) JobTracesEnabled() bool {
+	// the top-level target options select workloads that no rule refines
+	if c.TargetPIDs.Len() > 0 || c.AutoTargetExe.IsSet() || c.AutoTargetLanguage.IsSet() || c.Exec.IsSet() || c.Port.Len() > 0 {
+		return true
+	}
+	for _, s := range c.Discovery.Instrument {
+		if s.JobTraces.IsEnabled() {
+			return true
+		}
+	}
+	for _, s := range c.Discovery.Services {
+		if s.JobTraces.IsEnabled() {
+			return true
+		}
+	}
+	return false
 }
 
 // ExceptionsEnabled reports whether any selected workload can request capture.

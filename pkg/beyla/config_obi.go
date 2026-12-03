@@ -15,6 +15,7 @@ import (
 
 	"github.com/grafana/beyla/v3/pkg/buildinfo"
 	"github.com/grafana/beyla/v3/pkg/export/otel"
+	"github.com/grafana/beyla/v3/pkg/export/otel/bexport"
 	cfgutil "github.com/grafana/beyla/v3/pkg/helpers/config"
 )
 
@@ -78,6 +79,11 @@ func overrideOBI(src *Config, dst *obi.Config) {
 			return otel.ResolveOTLPEndpoint(src.Traces.TracesEndpoint, src.Traces.CommonEndpoint, &src.Grafana.OTLP)
 		}
 		dst.Traces.InjectHeaders = src.Grafana.OTLP.OverrideHeaders
+	}
+	// config v1 enables OBI's GPU device metrics through the "gpu" metrics
+	// feature, globally or in any discovery rule
+	if bexport.Has(dst.JoinMetricsConfig().Features, bexport.FeatureGPU) {
+		dst.GPUDevices.Enabled = true
 	}
 }
 

@@ -232,11 +232,22 @@ Beyla uses linters to enforce our coding style and best practices:
 - `golangci-lint` for Go code
 - `clang-format` for formatting C code
 - `clang-tidy` for static analysis of the C code
+- `shellcheck` and `shfmt` for shell scripts
+- `actionlint` for GitHub Actions workflows
+- `hadolint` for Dockerfiles
+- `rumdl` for Markdown
+- `taplo` for TOML
 
 Go, shell, configuration, workflow, Dockerfile, and Markdown checks, along with BPF clang-tidy, are run on pull requests. You can invoke the checks and formatters manually:
 
-- `make lint` invokes `golangci-lint` on the Go code
+- `make lint` invokes all the linters except `clang-tidy`
+- `make lint-shell`, `make lint-actions`, `make lint-dockerfiles`, `make lint-markdown` and `make lint-toml` invoke the individual non-Go linters
+- `make fmt` formats Go, shell, Markdown and TOML files
 - `make clang-tidy` invokes `clang-tidy` on the C/eBPF code
+- `make docker-clang-tidy` invokes `clang-tidy` inside the generator image
+
+`shellcheck`, `actionlint`, `hadolint`, `rumdl` and `taplo` run in containers by default. To use locally installed
+binaries, override the corresponding `make` variable, for example `make lint-shell SHELLCHECK=shellcheck`.
 
 `clang-format` is invoked automatically as a `pre-commit` git hook, you can run it directly by using the `Makefile` `clang-format` target.
 

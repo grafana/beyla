@@ -605,8 +605,7 @@ clean-testoutput:
 
 .PHONY: clang-format
 clang-format:
-	find ./bpf -type f -name "*.c" | xargs -P 0 -n 1 $(CLANG_FORMAT) -i
-	find ./bpf -type f -name "*.h" | xargs -P 0 -n 1 $(CLANG_FORMAT) -i
+	find ./bpf -type f \( -name "*.c" -o -name "*.h" \) -exec $(CLANG_FORMAT) -i {} +
 
 .PHONY: clean-ebpf-generated-files
 clean-ebpf-generated-files:

@@ -158,6 +158,15 @@ $(SHFMT): $(TOOLS_MOD)
 .PHONY: bpf2go
 bpf2go: $(BPF2GO)
 
+.PHONY: check-bpf2go-version
+check-bpf2go-version:
+	@expected=$$(go list -m -f '{{.Version}}' github.com/cilium/ebpf); \
+	actual=$$(cd $(TOOLS_MOD_DIR) && go list -m -f '{{.Version}}' github.com/cilium/ebpf); \
+	if [ "$$actual" != "$$expected" ]; then \
+		echo "bpf2go $$actual from $(TOOLS_MOD_DIR) does not match github.com/cilium/ebpf $$expected"; \
+		exit 1; \
+	fi
+
 .PHONY: prereqs
 prereqs: $(BPF2GO) $(GOLANGCI_LINT) $(GO_LICENSES) $(KIND) $(ENVTEST) $(GOTESTSUM) $(SHFMT)
 	@echo "### Check if prerequisites are met, and installing missing dependencies"
@@ -309,7 +318,7 @@ vendor-obi: obi-submodule docker-generate generate-obi-tests copy-obi-vendor
 vendor-obi-native: obi-submodule generate generate-obi-tests copy-obi-vendor
 
 .PHONY: verify
-verify: prereqs vendor-obi lint test
+verify: prereqs check-bpf2go-version vendor-obi lint test
 
 .PHONY: build
 build: vendor-obi verify compile

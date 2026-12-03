@@ -19,8 +19,9 @@ COPY go.sum go.sum
 COPY Makefile Makefile
 COPY internal/test/beyla_extensions/components/beyla/beyla_wrapper.sh /beyla_wrapper.sh
 
-# Build
-RUN make compile-for-coverage
+# The Java-agent variant changes the embedded JAR but can reuse other Go packages.
+RUN --mount=type=cache,id=beyla-go-build,target=/root/.cache/go-build \
+    make compile-for-coverage
 
 # The enrollment tests inspect BPF maps and exercise seccomp fallbacks.
 COPY .obi-src/internal/test/integration/components/obi/testtool/ internal/test/obitesttool/

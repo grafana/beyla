@@ -93,7 +93,6 @@ GOLANGCI_LINT = $(TOOLS_DIR)/golangci-lint
 BPF2GO ?= $(TOOLS_DIR)/bpf2go
 GO_LICENSES = $(TOOLS_DIR)/go-licenses
 KIND = $(TOOLS_DIR)/kind
-GINKGO = $(TOOLS_DIR)/ginkgo
 GOTESTSUM = $(TOOLS_DIR)/gotestsum
 
 # Required for k8s-cache unit tests
@@ -447,7 +446,7 @@ k8s-integration-test-matrix-json:
 
 .PHONY: oats-integration-test-matrix-json
 oats-integration-test-matrix-json:
-	@./scripts/generate-dir-matrix.sh internal/testgenerated/oats /harness/
+	@./scripts/generate-dir-matrix.sh internal/testgenerated/oats "" oats-config.yaml
 
 .PHONY: beyla-integration-test-matrix-json
 beyla-integration-test-matrix-json:
@@ -499,73 +498,45 @@ itest-coverage-data:
 	# exclude generated files from coverage data
 	grep -vE $(EXCLUDE_COVERAGE_FILES) $(TEST_OUTPUT)/itest-covdata.all.txt > $(TEST_OUTPUT)/itest-covdata.txt || true
 
-$(GINKGO): $(TOOLS_MOD)
-	$(call go-install-tool,$@,github.com/onsi/ginkgo/v2/ginkgo)
+OATS_DIR := internal/testgenerated/oats
+OATS_SUITES := sql mongo redis kafka http memcached ai nats amqp
+OATS_TOOLS_DIR := $(PROJECT_DIR)/.tools/oats
+OATS_BIN := $(OATS_TOOLS_DIR)/oats
+GCX_BIN := $(OATS_TOOLS_DIR)/gcx
+OATS_FINALIZER := $(OATS_TOOLS_DIR)/weaver-finalizer
+OATS_RUNNER = $(abspath $(OBI_MODULE))/scripts/run-oats-with-log.sh
+
+.PHONY: oats-install-tools
+oats-install-tools: obi-submodule
+	$(OBI_MODULE)/scripts/install-oats-tools.sh $(OATS_TOOLS_DIR)
+
+.PHONY: oats-build-finalizer
+oats-build-finalizer: vendor-obi
+	mkdir -p $(OATS_TOOLS_DIR)
+	go build -o $(OATS_FINALIZER) ./$(OATS_DIR)/finalizer
 
 .PHONY: oats-prereq
-oats-prereq: $(GINKGO) vendor-obi
+oats-prereq: vendor-obi oats-install-tools oats-build-finalizer
 	mkdir -p $(TEST_OUTPUT)/run
+	DOCKER_BUILDKIT=1 $(OCI_BIN) build -t hatest-obi -f internal/test/beyla_extensions/components/beyla/Dockerfile .
 
-.PHONY: oats-test-sql
-oats-test-sql: oats-prereq
-	mkdir -p internal/testgenerated/oats/sql/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/sql && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
+.PHONY: $(addprefix oats-test-,$(OATS_SUITES))
+$(addprefix oats-test-,$(OATS_SUITES)): oats-test-%: oats-prereq
+	mkdir -p $(OATS_DIR)/$*/build
+	cd $(OATS_DIR)/$* && OATS_ARTIFACT_DIR="$(PROJECT_DIR)/$(OATS_DIR)/$*/build" $(OATS_RUNNER) build/oats.log $(OATS_BIN) run --config oats-config.yaml --container-runtime docker --gcx $(GCX_BIN) --timeout "$${TESTCASE_TIMEOUT:-5m}" --absent-timeout 10s --no-cache -vvv
 
-.PHONY: oats-test-redis
-oats-test-redis: oats-prereq
-	mkdir -p internal/testgenerated/oats/redis/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/redis && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
-
-.PHONY: oats-test-kafka
-oats-test-kafka: oats-prereq
-	mkdir -p internal/testgenerated/oats/kafka/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/kafka && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
-
-.PHONY: oats-test-http
-oats-test-http: oats-prereq
-	mkdir -p internal/testgenerated/oats/http/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/http && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
-
-.PHONY: oats-test-mongo
-oats-test-mongo: oats-prereq
-	mkdir -p internal/testgenerated/oats/mongo/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/mongo && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
-
-.PHONY: oats-test-memcached
-oats-test-memcached: oats-prereq
-	mkdir -p internal/testgenerated/oats/memcached/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/memcached && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
-
-.PHONY: oats-test-ai
-oats-test-ai: oats-prereq
-	mkdir -p internal/testgenerated/oats/ai/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/ai && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
-
-.PHONY: oats-test-nats
-oats-test-nats: oats-prereq
-	mkdir -p internal/testgenerated/oats/nats/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/nats && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
-
-.PHONY: oats-test-amqp
-oats-test-amqp: oats-prereq
-	mkdir -p internal/testgenerated/oats/amqp/$(TEST_OUTPUT)/run
-	cd internal/testgenerated/oats/amqp && TESTCASE_TIMEOUT=5m TESTCASE_BASE_PATH=./yaml $(GINKGO) -v -r
-
-# The shared OATS harness is a library module (imported by the suite modules via
-# ../harness), not an OATS suite: it has plain Go unit tests and needs no Ginkgo,
-# Docker or vendored OBI. It is excluded from the OATS shard matrix on purpose and
-# runs in its own fast CI job. Mirrors OBI's "OATS harness unit tests" job.
-.PHONY: oats-test-harness
-oats-test-harness: generate-obi-tests
-	go test -C internal/testgenerated/oats/harness -race ./...
+.PHONY: oats-test-finalizer
+oats-test-finalizer: vendor-obi
+	go test -race ./$(OATS_DIR)/finalizer
 
 .PHONY: oats-test
-oats-test: oats-test-sql oats-test-mongo oats-test-redis oats-test-kafka oats-test-http oats-test-memcached oats-test-ai oats-test-nats oats-test-amqp
+oats-test: $(addprefix oats-test-,$(OATS_SUITES))
 	$(MAKE) itest-coverage-data
 
 .PHONY: oats-test-debug
 oats-test-debug: oats-prereq
-	cd internal/testgenerated/oats/kafka && TESTCASE_BASE_PATH=./yaml TESTCASE_MANUAL_DEBUG=true TESTCASE_TIMEOUT=1h $(GINKGO) -v -r
+	mkdir -p $(OATS_DIR)/kafka/build
+	cd $(OATS_DIR)/kafka && OATS_ARTIFACT_DIR="$(PROJECT_DIR)/$(OATS_DIR)/kafka/build" $(OATS_RUNNER) build/oats.log $(OATS_BIN) run --config oats-config.yaml --container-runtime docker --gcx $(GCX_BIN) --timeout "$${TESTCASE_TIMEOUT:-1h}" --absent-timeout 10s --no-cache --pause-on-failure -vvv
 
 .PHONY: update-licenses check-license
 update-licenses: prereqs generate-obi-tests

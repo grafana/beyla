@@ -44,6 +44,12 @@ OCI_BIN ?= docker
 HELM_DOCS_IMG ?= $(shell sed -n 's|.*docker://\(jnorwood/helm-docs[^[:space:]]*\).*|\1|p' .github/workflows/helm-test.yml | head -1)
 HELM_UNITTEST_IMG ?= helmunittest/helm-unittest:3.21.0-1.0.3
 
+SHELLCHECK_IMG ?= koalaman/shellcheck:v0.11.0
+
+SHELLCHECK ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(SHELLCHECK_IMG)
+
+SHELL_SCRIPTS = $(shell git ls-files -- '*.sh' '*.bash' ':!vendor')
+
 # BPF code generator dependencies
 CLANG ?= clang
 CFLAGS := -O2 -g -Wunaligned-access -Wpacked -Wpadded -Wall -Werror $(CFLAGS)
@@ -95,6 +101,7 @@ BPF2GO ?= $(TOOLS_DIR)/bpf2go
 GO_LICENSES = $(TOOLS_DIR)/go-licenses
 KIND = $(TOOLS_DIR)/kind
 GOTESTSUM = $(TOOLS_DIR)/gotestsum
+SHFMT = $(TOOLS_DIR)/shfmt
 
 # Required for k8s-cache unit tests
 ENVTEST = $(TOOLS_DIR)/setup-envtest
@@ -134,11 +141,14 @@ $(ENVTEST): $(TOOLS_MOD)
 $(GOTESTSUM): $(TOOLS_MOD)
 	$(call go-install-tool,$@,gotest.tools/gotestsum)
 
+$(SHFMT): $(TOOLS_MOD)
+	$(call go-install-tool,$@,mvdan.cc/sh/v3/cmd/shfmt)
+
 .PHONY: bpf2go
 bpf2go: $(BPF2GO)
 
 .PHONY: prereqs
-prereqs: install-hooks $(BPF2GO) $(GOLANGCI_LINT) $(GO_LICENSES) $(KIND) $(ENVTEST) $(GOTESTSUM)
+prereqs: install-hooks $(BPF2GO) $(GOLANGCI_LINT) $(GO_LICENSES) $(KIND) $(ENVTEST) $(GOTESTSUM) $(SHFMT)
 	@echo "### Check if prerequisites are met, and installing missing dependencies"
 	mkdir -p $(TEST_OUTPUT)/run
 
@@ -146,6 +156,7 @@ prereqs: install-hooks $(BPF2GO) $(GOLANGCI_LINT) $(GO_LICENSES) $(KIND) $(ENVTE
 fmt: prereqs
 	@echo "### Formatting code and fixing imports"
 	$(GOLANGCI_LINT) fmt
+	$(SHFMT) -w -i 2 --apply-ignore $(SHELL_SCRIPTS)
 
 .PHONY: checkfmt
 checkfmt:
@@ -161,9 +172,15 @@ clang-tidy:
 	cd bpf && find . -type f \( -name '*.c' -o -name '*.h' \) ! -path "./bpfcore/*" | xargs $(CLANG_TIDY)
 
 .PHONY: lint
-lint: prereqs checkfmt
+lint: prereqs checkfmt lint-shell
 	@echo "### Linting code"
 	$(GOLANGCI_LINT) run ./... --timeout=6m
+
+.PHONY: lint-shell
+lint-shell: $(SHFMT)
+	@echo "### Linting shell scripts"
+	$(SHELLCHECK) $(SHELL_SCRIPTS)
+	$(SHFMT) -d -i 2 --apply-ignore $(SHELL_SCRIPTS)
 
 # OBI's incremental `generate` only rebuilds files that already exist. A
 # package with a bpf2go directive but no generated output (e.g. a package

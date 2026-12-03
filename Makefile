@@ -160,8 +160,8 @@ bpf2go: $(BPF2GO)
 
 .PHONY: check-bpf2go-version
 check-bpf2go-version:
-	@expected=$$(go list -m -f '{{.Version}}' github.com/cilium/ebpf); \
-	actual=$$(cd $(TOOLS_MOD_DIR) && go list -m -f '{{.Version}}' github.com/cilium/ebpf); \
+	@expected=$$(go list -m -f '{{.Version}}' github.com/cilium/ebpf) && \
+	actual=$$(cd $(TOOLS_MOD_DIR) && go list -m -f '{{.Version}}' github.com/cilium/ebpf) && \
 	if [ "$$actual" != "$$expected" ]; then \
 		echo "bpf2go $$actual from $(TOOLS_MOD_DIR) does not match github.com/cilium/ebpf $$expected"; \
 		exit 1; \
@@ -444,6 +444,8 @@ cov-exclude-generated-shard:
 	grep -vE $(EXCLUDE_COVERAGE_FILES) $(TEST_OUTPUT)/cover-shard-$(SHARD_ID).all.txt > $(TEST_OUTPUT)/cover-shard-$(SHARD_ID).txt
 
 .PHONY: unit-test-matrix-json
+unit-test-matrix-json: SHELL := bash
+unit-test-matrix-json: .SHELLFLAGS := -o pipefail -c
 unit-test-matrix-json: $(GOTESTSUM)
 	@go list -mod vendor ./... | grep -v /internal/testgenerated/ | $(GOTESTSUM) tool ci-matrix --partitions $${PARTITIONS:-3} --timing-files=$(TEST_OUTPUT)/unit-test-shard-*.log
 
@@ -646,6 +648,8 @@ oats-test-debug: oats-prereq
 	cd $(OATS_DIR)/kafka && OATS_ARTIFACT_DIR="$(PROJECT_DIR)/$(OATS_DIR)/kafka/build" $(OATS_RUNNER) build/oats.log $(OATS_BIN) run --config oats-config.yaml --container-runtime docker --gcx $(GCX_BIN) --timeout "$${TESTCASE_TIMEOUT:-1h}" --absent-timeout 10s --no-cache --pause-on-failure -vvv
 
 .PHONY: update-licenses check-license
+update-licenses: SHELL := bash
+update-licenses: .SHELLFLAGS := -o pipefail -c
 update-licenses: $(GO_LICENSES) generate-obi-tests
 	@echo "### Updating third_party_licenses.csv"
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 $(GO_LICENSES) report --ignore testing --ignore debug --ignore expvar --ignore structs --ignore go --ignore html --ignore text --ignore compress --ignore mime --ignore database --ignore unique --ignore vendor/golang.org --ignore hash --ignore embed --ignore flag --ignore weak --ignore cmp --ignore net --ignore context --ignore bufio --ignore container --ignore crypto --ignore iter --ignore path --ignore strconv --ignore strings --ignore encoding --ignore reflect --ignore fmt --ignore log --ignore maps --ignore errors --ignore io --ignore slices --ignore runtime --ignore syscall --ignore time --ignore sync --ignore sort --ignore bytes --ignore os --ignore regex --ignore internal --ignore math --ignore unicode --ignore go.opentelemetry.io/obi ./... 2>/dev/null | sed 's/\r$$//' > third_party_licenses.csv

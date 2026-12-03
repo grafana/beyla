@@ -194,7 +194,8 @@ docker-generate: obi-submodule
 	$(if $(OBI_GENERATE_ALL),find $(OBI_MODULE)/pkg -name '*_bpfel*' -delete)
 	@cd $(OBI_MODULE) && make docker-generate
 	$(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" \
-		-v "$(PROJECT_DIR):/src:z" -w /src -e GOCACHE=/tmp/go-build \
+		-v "$(PROJECT_DIR):/src:z" -w /src \
+		-e GOCACHE=/tmp/go-build -e GOPATH=/tmp/go -e GOTOOLCHAIN=auto \
 		--entrypoint /bin/sh $(GEN_IMG) -c \
 		'for llvm_bin in /usr/lib/llvm*/bin; do PATH="$$llvm_bin:$$PATH"; done; \
 		export PATH; make generate-beyla BPF2GO=/go/bin/bpf2go'

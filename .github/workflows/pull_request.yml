@@ -142,6 +142,9 @@ jobs:
       - name: Lint
         run: make lint
 
+      - name: Lint BPF sources
+        run: make docker-clang-tidy
+
   lint-dashboard:
     name: Lint dashboards
     runs-on: ubuntu-latest

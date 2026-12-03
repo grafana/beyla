@@ -183,6 +183,14 @@ checkfmt:
 clang-tidy:
 	cd bpf && find . -type f \( -name '*.c' -o -name '*.h' \) ! -path "./bpfcore/*" | xargs $(CLANG_TIDY)
 
+.PHONY: docker-clang-tidy
+docker-clang-tidy: obi-submodule
+	$(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" \
+		-v "$(PROJECT_DIR):/src:z" -w /src \
+		--entrypoint /bin/sh $(GEN_IMG) -c \
+		'for llvm_bin in /usr/lib/llvm*/bin; do PATH="$$llvm_bin:$$PATH"; done; \
+		export PATH; make clang-tidy'
+
 .PHONY: lint
 lint: prereqs checkfmt lint-shell lint-actions lint-dockerfiles lint-markdown lint-toml
 	@echo "### Linting code"

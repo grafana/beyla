@@ -42,6 +42,17 @@
   customManagers: [
     {
       customType: 'regex',
+      description: 'Update linter images run by the Makefile',
+      managerFilePatterns: [
+        '/^Makefile$/',
+      ],
+      matchStrings: [
+        '(?:SHELLCHECK|HADOLINT|RUMDL|TAPLO|ACTIONLINT)_IMG \\?= (?<depName>[^:\\s]+):(?<currentValue>\\S+)',
+      ],
+      datasourceTemplate: 'docker',
+    },
+    {
+      customType: 'regex',
       managerFilePatterns: [
         '/^\\.github/workflows/backport\\.yml$/',
       ],

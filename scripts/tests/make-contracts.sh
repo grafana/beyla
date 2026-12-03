@@ -26,7 +26,10 @@ run_make() {
 
 for goal in all build verify lint fmt generate docker-generate vendor-obi vendor-obi-native \
   compile test artifact integration-test oats-test java-build; do
-  plan=$(make -n -C "$root" "$goal" 2>&1 || true)
+  if ! plan=$(make -n -C "$root" "$goal" 2>&1); then
+    printf '%s\n' "$plan" >&2
+    exit 1
+  fi
   if grep -qE '(^|[^[:alnum:]_.-])mise([[:space:]]|$)' <<<"$plan"; then
     echo "make $goal invokes mise" >&2
     exit 1

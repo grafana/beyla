@@ -74,7 +74,10 @@ ENV GOARCH=$TARGETARCH
 
 WORKDIR /src
 
-RUN apk add make git bash
+# Use the current patched packages from the pinned generator image's Alpine
+# repositories; exact package versions are not stable in rolling repositories.
+# hadolint ignore=DL3018
+RUN apk add --no-cache make git bash
 
 # Copy the go manifests and source
 COPY .git/ .git/

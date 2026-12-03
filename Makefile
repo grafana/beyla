@@ -177,6 +177,7 @@ generate: obi-submodule
 	@echo "### Generating files..."
 	@cd $(OBI_MODULE) && GOOS=linux make $(if $(OBI_GENERATE_ALL),generate/all,generate)
 	@$(MAKE) generate-beyla
+	@$(MAKE) vendor-obi-generated
 
 # Beyla-owned BPF programs use OBI's headers, but never write into OBI or vendor.
 .PHONY: generate-beyla
@@ -197,6 +198,13 @@ docker-generate: obi-submodule
 		--entrypoint /bin/sh $(GEN_IMG) -c \
 		'for llvm_bin in /usr/lib/llvm*/bin; do PATH="$$llvm_bin:$$PATH"; done; \
 		export PATH; make generate-beyla BPF2GO=/go/bin/bpf2go'
+	@$(MAKE) vendor-obi-generated
+
+.PHONY: vendor-obi-generated
+vendor-obi-generated:
+	@echo "### Copying generated eBPF files into vendor..."
+	cd $(OBI_MODULE) && find pkg \( -name '*_bpfel.go' -o -name '*_bpfel.o' -o -name '*_bpfeb.go' -o -name '*_bpfeb.o' \) | \
+		tar -cf - -T - | tar -xf - -C $(PROJECT_DIR)/vendor/go.opentelemetry.io/obi
 
 .PHONY: copy-obi-vendor
 copy-obi-vendor: vendor-obi-tests

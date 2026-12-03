@@ -102,6 +102,7 @@ ENVTEST_K8S_VERSION = 1.30.0
 .PHONY: obi-submodule
 obi-submodule:
 	@echo "# Updating OBI Git submodule..."
+	git submodule sync --recursive
 	git submodule update --init --recursive
 
 .PHONY: install-hooks

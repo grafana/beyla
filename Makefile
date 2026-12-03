@@ -132,27 +132,27 @@ install-hooks:
 		echo "Pre-commit hook installed."; \
 	fi
 
-# An explicitly supplied bpf2go (for example the generator image's binary) is
+# An explicitly supplied tool (for example the generator image's bpf2go) is
 # managed by its caller. Don't try to overwrite it when local manifests are newer.
 $(BPF2GO): $(if $(filter $(TOOLS_DIR)/bpf2go,$(BPF2GO)),$(TOOLS_MOD))
 	$(call go-install-tool,$@,github.com/cilium/ebpf/cmd/bpf2go)
 
-$(GOLANGCI_LINT): $(TOOLS_MOD)
+$(GOLANGCI_LINT): $(if $(filter $(TOOLS_DIR)/golangci-lint,$(GOLANGCI_LINT)),$(TOOLS_MOD))
 	$(call go-install-tool,$@,github.com/golangci/golangci-lint/v2/cmd/golangci-lint)
 
-$(GO_LICENSES): $(TOOLS_MOD)
+$(GO_LICENSES): $(if $(filter $(TOOLS_DIR)/go-licenses,$(GO_LICENSES)),$(TOOLS_MOD))
 	$(call go-install-tool,$@,github.com/google/go-licenses/v2)
 
-$(KIND): $(TOOLS_MOD)
+$(KIND): $(if $(filter $(TOOLS_DIR)/kind,$(KIND)),$(TOOLS_MOD))
 	$(call go-install-tool,$@,sigs.k8s.io/kind)
 
-$(ENVTEST): $(TOOLS_MOD)
+$(ENVTEST): $(if $(filter $(TOOLS_DIR)/setup-envtest,$(ENVTEST)),$(TOOLS_MOD))
 	$(call go-install-tool,$@,sigs.k8s.io/controller-runtime/tools/setup-envtest)
 
-$(GOTESTSUM): $(TOOLS_MOD)
+$(GOTESTSUM): $(if $(filter $(TOOLS_DIR)/gotestsum,$(GOTESTSUM)),$(TOOLS_MOD))
 	$(call go-install-tool,$@,gotest.tools/gotestsum)
 
-$(SHFMT): $(TOOLS_MOD)
+$(SHFMT): $(if $(filter $(TOOLS_DIR)/shfmt,$(SHFMT)),$(TOOLS_MOD))
 	$(call go-install-tool,$@,mvdan.cc/sh/v3/cmd/shfmt)
 
 .PHONY: bpf2go

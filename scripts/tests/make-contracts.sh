@@ -58,8 +58,9 @@ grep -q "Total tests matching 'Test': 2" <<<"$matrix_output"
 grep -q 'TestAlpha' <<<"$matrix_output"
 grep -q 'TestBeta' <<<"$matrix_output"
 
-# kind comes from TOOLS_DIR, and an explicit KIND override still wins. Mocks
-# ensure cleanup invokes no real containers or images.
+# kind comes from TOOLS_DIR, and an explicit KIND override still wins without
+# being reinstalled, even when older than the tools module. Mocks ensure
+# cleanup invokes no real containers or images.
 mkdir -p "$tmp/bin" "$tmp/tools"
 cat >"$tmp/bin/docker" <<'SH'
 #!/usr/bin/env bash
@@ -71,6 +72,7 @@ printf '%s\n' "$*" >>"$KIND_LOG"
 SH
 chmod +x "$tmp/bin/docker" "$tmp/tools/kind"
 cp "$tmp/tools/kind" "$tmp/custom-kind"
+touch -t 200001010000 "$tmp/custom-kind"
 KIND_LOG="$tmp/kind" run_make -C "$root" cleanup-integration-test \
   TOOLS_DIR="$tmp/tools" OCI_BIN="$tmp/bin/docker" COMPOSE_ARGS=
 grep -q 'delete cluster' "$tmp/kind"

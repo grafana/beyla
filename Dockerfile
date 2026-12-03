@@ -88,6 +88,7 @@ COPY internal/tools/ internal/tools/
 COPY vendor/ vendor/
 COPY go.mod go.mod
 COPY go.sum go.sum
+COPY .obi-src/ .obi-src/
 COPY Makefile Makefile
 COPY scripts/obi-configbridge/ scripts/obi-configbridge/
 COPY LICENSE LICENSE
@@ -97,10 +98,15 @@ COPY third_party_licenses.csv third_party_licenses.csv
 # Point make to the pre-installed bpf2go binary in the generator image
 ENV BPF2GO=/go/bin/bpf2go
 
+# .obi-src is a worktree; its .git file points to a host path that is not
+# present in the image, so remove that pointer before running its Makefile.
 # Build
 RUN if [ -z "${DEV_OBI}" ]; then \
-    /generate.sh && \
-    make copy-obi-vendor \
+    rm -f .obi-src/.git && \
+    for llvm_bin in /usr/lib/llvm*/bin; do PATH="$llvm_bin:$PATH"; done; \
+    export PATH && \
+    make -o obi-submodule generate && \
+    go mod vendor \
     ; fi
 
 # The Java agent is embedded at Go compile time, so the platform-specific jar

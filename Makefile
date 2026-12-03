@@ -45,12 +45,15 @@ HELM_DOCS_IMG ?= $(shell sed -n 's|.*docker://\(jnorwood/helm-docs[^[:space:]]*\
 HELM_UNITTEST_IMG ?= helmunittest/helm-unittest:3.21.0-1.0.3
 
 SHELLCHECK_IMG ?= koalaman/shellcheck:v0.11.0
+HADOLINT_IMG ?= hadolint/hadolint:v2.15.1
 ACTIONLINT_IMG ?= rhysd/actionlint:1.7.12
 
 SHELLCHECK ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(SHELLCHECK_IMG)
+HADOLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(HADOLINT_IMG) hadolint
 ACTIONLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(ACTIONLINT_IMG)
 
 SHELL_SCRIPTS = $(shell git ls-files -- '*.sh' '*.bash' ':!vendor')
+DOCKERFILES = $(shell git ls-files -- ':(glob)**/Dockerfile*' ':!vendor')
 
 # BPF code generator dependencies
 CLANG ?= clang
@@ -174,7 +177,7 @@ clang-tidy:
 	cd bpf && find . -type f \( -name '*.c' -o -name '*.h' \) ! -path "./bpfcore/*" | xargs $(CLANG_TIDY)
 
 .PHONY: lint
-lint: prereqs checkfmt lint-shell lint-actions
+lint: prereqs checkfmt lint-shell lint-actions lint-dockerfiles
 	@echo "### Linting code"
 	$(GOLANGCI_LINT) run ./... --timeout=6m
 
@@ -188,6 +191,11 @@ lint-shell: $(SHFMT)
 lint-actions:
 	@echo "### Linting GitHub Actions workflows"
 	$(ACTIONLINT)
+
+.PHONY: lint-dockerfiles
+lint-dockerfiles:
+	@echo "### Linting Dockerfiles"
+	$(HADOLINT) $(DOCKERFILES)
 
 # OBI's incremental `generate` only rebuilds files that already exist. A
 # package with a bpf2go directive but no generated output (e.g. a package

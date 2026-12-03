@@ -186,7 +186,7 @@ cd beyla/
 make dev
 ```
 
-As described in the previous section, `make dev` takes care of setting up the build pre-requisites, including deploying a `clang-format` pre-commit hook.
+As described in the previous section, `make dev` takes care of setting up the build pre-requisites. Run `make install-hooks` to install the `clang-format` pre-commit hook.
 
 After a successful compilation, binaries can be found in the `bin/` subdirectory.
 
@@ -250,7 +250,7 @@ Go, shell, configuration, workflow, Dockerfile, and Markdown checks, along with 
 `shellcheck`, `actionlint`, `hadolint`, `rumdl` and `taplo` run in containers by default. To use locally installed
 binaries, override the corresponding `make` variable, for example `make lint-shell SHELLCHECK=shellcheck`.
 
-`clang-format` is invoked automatically as a `pre-commit` git hook, you can run it directly by using the `Makefile` `clang-format` target.
+The `pre-commit` git hook installed by `make install-hooks` invokes `clang-format`. You can also run it directly by using the `Makefile` `clang-format` target.
 
 #### Running VM tests
 

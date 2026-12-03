@@ -148,7 +148,7 @@ You should be able to query traces and metrics in your Grafana board.
 
 #### Minimum requirements
 
-- go 1.26
+- go 1.27
 - docker
 - GNU make
 

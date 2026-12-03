@@ -1,10 +1,6 @@
 # Build the binary for the k8s-cache service
 FROM golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666 AS builder
 
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
-COPY --from=ghcr.io/jdx/mise:2026.11.4@sha256:085be191bbe51dbe93894681b7f29f6c014ae267e7a365c0b8b6a2fdd882ac63 /usr/local/bin/mise /usr/local/bin/mise
-ENV MISE_ENABLE_TOOLS=none
-
 ARG TARGETARCH
 ENV GOARCH=$TARGETARCH
 
@@ -15,11 +11,7 @@ COPY go.mod go.mod
 COPY go.sum go.sum
 COPY LICENSE LICENSE
 COPY NOTICE NOTICE
-COPY mise.toml mise.lock ./
-COPY .mise/ .mise/
-COPY internal/java/mise.toml internal/java/
-COPY internal/java/.mise/ internal/java/.mise/
-COPY internal/test/oats/mise.toml internal/test/oats/
+COPY Makefile Makefile
 COPY third_party_licenses.csv third_party_licenses.csv
 COPY cmd/ cmd/
 COPY pkg/ pkg/
@@ -27,7 +19,7 @@ COPY vendor/ vendor/
 COPY .git/ .git/
 
 # Build
-RUN mise run --skip-tools compile:cache
+RUN make compile-cache
 
 # Create final image from minimal + built binary
 FROM scratch

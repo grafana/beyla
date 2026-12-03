@@ -89,7 +89,7 @@ TOOLS_MOD := $(TOOLS_MOD_DIR)/go.mod $(TOOLS_MOD_DIR)/go.sum
 define go-install-tool
 @mkdir -p $(dir $(1))
 @echo "### Installing $(2)"
-@cd $(TOOLS_MOD_DIR) && GOBIN=$(abspath $(dir $(1))) go install $(2)
+@cd $(TOOLS_MOD_DIR) && GOBIN=$(abspath $(dir $(1))) GOOS=$$(go env GOHOSTOS) GOARCH=$$(go env GOHOSTARCH) go install $(2)
 endef
 
 # Check that given variables are set and all have non-empty values,

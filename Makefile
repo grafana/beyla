@@ -49,6 +49,7 @@ CLANG ?= clang
 CFLAGS := -O2 -g -Wunaligned-access -Wpacked -Wpadded -Wall -Werror $(CFLAGS)
 
 CLANG_TIDY ?= clang-tidy
+CLANG_FORMAT ?= clang-format
 
 # regular expressions for excluded file patterns
 EXCLUDE_COVERAGE_FILES="(_bpfel.go)|(/beyla/v2/internal/test/)|(/beyla/v2/configs/)|(/v2/examples/)|(.pb.go)|(/beyla/v2/pkg/export/otel/metric/)"
@@ -157,7 +158,7 @@ checkfmt:
 
 .PHONY: clang-tidy
 clang-tidy:
-	cd bpf && find . -type f \( -name '*.c' -o -name '*.h' \) ! -path "./bpfcore/*" | xargs clang-tidy
+	cd bpf && find . -type f \( -name '*.c' -o -name '*.h' \) ! -path "./bpfcore/*" | xargs $(CLANG_TIDY)
 
 .PHONY: lint
 lint: prereqs checkfmt
@@ -604,8 +605,8 @@ clean-testoutput:
 
 .PHONY: clang-format
 clang-format:
-	find ./bpf -type f -name "*.c" | xargs -P 0 -n 1 clang-format -i
-	find ./bpf -type f -name "*.h" | xargs -P 0 -n 1 clang-format -i
+	find ./bpf -type f -name "*.c" | xargs -P 0 -n 1 $(CLANG_FORMAT) -i
+	find ./bpf -type f -name "*.h" | xargs -P 0 -n 1 $(CLANG_FORMAT) -i
 
 .PHONY: clean-ebpf-generated-files
 clean-ebpf-generated-files:

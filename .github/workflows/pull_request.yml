@@ -88,6 +88,12 @@ jobs:
           restore-keys: |
             go-build-pr-race-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: Test Make contracts
+        run: bash scripts/tests/make-contracts.sh
+
+      - name: Verify cross-target Go tool installation
+        run: bash scripts/tests/bpf2go-cross-target.sh
+
       - name: Check bpf2go matches cilium/ebpf
         run: make check-bpf2go-version
 

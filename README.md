@@ -169,6 +169,12 @@ repository's Mise roots with:
 mise install --monorepo
 ```
 
+To reclaim disk space, see Mise's docs on [clearing cached data][mise cache]
+and [removing unused tool versions][mise prune].
+
+[mise cache]: https://mise.jdx.dev/cli/cache/clear.html
+[mise prune]: https://mise.jdx.dev/cli/prune.html
+
 When a task needs a pinned tool that is not installed yet, Mise installs it
 automatically. In CI, jobs select exact tool sets through named profiles in the
 [shared setup action](.github/actions/setup-mise/README.md). For environment
@@ -235,21 +241,6 @@ separately with `mise run install:hooks`. Use `mise run dev`
 when you specifically need a coverage-enabled binary.
 
 After a successful compilation, binaries can be found in the `bin/` subdirectory.
-
-#### Cleaning up Mise installations
-
-`mise cache clear` removes cached data only; it does not uninstall tools. To
-remove installed tool versions no longer selected by any tracked Mise config,
-preview the cleanup, then prune unused versions:
-
-```shell
-mise prune --dry-run
-mise prune --tools
-```
-
-Versions still requested by a tracked project config are kept. To explicitly
-remove one installed version, use `mise uninstall <tool>@<version>`; this can
-affect other projects that use the same version.
 
 #### Managing code dependencies to opentelemetry-ebpf-instrumentation
 

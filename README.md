@@ -190,6 +190,21 @@ As described in the previous section, `make dev` installs the tools it needs, re
 
 After a successful compilation, binaries can be found in the `bin/` subdirectory.
 
+#### Using Mise (optional)
+
+[Mise](https://mise.jdx.dev) can install the tools that `make` looks up in `PATH`. `mise.toml` pins
+clang, llvm-tools, clang-format, clang-tidy, a JDK and Gradle, and reads the Go version from `go.mod`.
+Neither `make` nor CI uses Mise.
+
+```bash
+mise trust
+mise install
+mise exec -- make generate
+```
+
+Overrides work as usual, for example `mise exec -- make clang-format CLANG_FORMAT=clang-format-22`.
+With [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise) in your shell, plain `make` uses the same tools.
+
 #### Managing code dependencies to opentelemetry-ebpf-instrumentation
 
 Beyla vendors part of the code from the [opentelemetry-ebpf-instrumentation](https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation)

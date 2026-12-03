@@ -88,6 +88,9 @@ jobs:
           restore-keys: |
             go-build-pr-race-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: Check bpf2go matches cilium/ebpf
+        run: make check-bpf2go-version
+
       - name: Generate and vendor OBI
         run: make vendor-obi
 

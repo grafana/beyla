@@ -548,16 +548,18 @@ Beyla uses the following criteria in this order to automatically set the service
    - `k8s.container.name`
 5. The executable name of the instrumented process.
 
-For Go services, you can optionally infer a missing `service.namespace` from
-the main Go module path. This is disabled by default and does not replace a
-namespace that is already set. Enable it with
-`discovery.infer_service_namespace` or
-`BEYLA_DISCOVERY_INFER_SERVICE_NAMESPACE`:
+By default, Beyla infers a missing `service.namespace` for Go services from
+the main Go module path. In config v1, set
+`BEYLA_DISCOVERY_INFER_SERVICE_NAMESPACE=false` or use the following YAML to
+disable inference.
 
 ```yaml
 discovery:
-  infer_service_namespace: true
+  infer_service_namespace: false
 ```
+
+In config v2, set `extensions.obi.capture.runtimes.go.infer_service_namespace`
+to `false`.
 
 You can override the Kubernetes labels from the previous bullet 3 via configuration.
 

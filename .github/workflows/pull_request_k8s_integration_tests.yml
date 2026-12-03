@@ -178,7 +178,7 @@ jobs:
         if: failure()
         timeout-minutes: 5
         run: |
-          if ! clusters=$(kind get clusters 2>/dev/null); then
+          if ! clusters=$(./bin/kind get clusters 2>/dev/null); then
             echo "::warning::Could not list live kind clusters for log export"
             exit 0
           fi
@@ -192,7 +192,7 @@ jobs:
             [ -n "$cluster" ] || continue
 
             echo "Exporting logs for kind cluster $cluster"
-            if ! kind export logs "testoutput/kind/$cluster" --name "$cluster"; then
+            if ! ./bin/kind export logs "testoutput/kind/$cluster" --name "$cluster"; then
               echo "::warning::Could not export logs for kind cluster $cluster"
             fi
           done <<< "$clusters"

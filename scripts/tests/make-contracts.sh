@@ -114,9 +114,8 @@ run_make -C "$root" cov-exclude-generated-shard \
 grep -q keep-3.go "$tmp/shard-output/cover-shard-3.txt"
 [[ ! -e "$tmp/shard-output/cover-shard-2.txt" ]]
 
-# Unit-shard packages are a whitespace-separated list on one line, as
-# `gotestsum tool ci-matrix` writes them, and each is passed as a separate
-# argument.
+# Unit-shard packages are a whitespace-separated list, which may span lines,
+# and each is passed as a separate argument.
 cat >"$tmp/bin/setup-envtest" <<'SH'
 #!/usr/bin/env bash
 echo /fake/envtest
@@ -129,9 +128,10 @@ chmod +x "$tmp/bin/setup-envtest" "$tmp/bin/gotestsum"
 mkdir -p "$tmp/unit-output"
 GOTESTSUM_LOG="$tmp/gotestsum" run_make -C "$root" run-unit-test-shard \
   ENVTEST="$tmp/bin/setup-envtest" GOTESTSUM="$tmp/bin/gotestsum" \
-  TEST_OUTPUT="$tmp/unit-output" SHARD_ID=3 UNIT_TEST_PACKAGES='./pkg/alpha  ./pkg/beta'
+  TEST_OUTPUT="$tmp/unit-output" SHARD_ID=3 UNIT_TEST_PACKAGES=$'./pkg/alpha  ./pkg/beta\n./pkg/gamma'
 grep -Fx '<./pkg/alpha>' "$tmp/gotestsum" >/dev/null
 grep -Fx '<./pkg/beta>' "$tmp/gotestsum" >/dev/null
+grep -Fx '<./pkg/gamma>' "$tmp/gotestsum" >/dev/null
 
 # OATS suites run the OATS CLI from the suite directory, with the shared
 # tools, artifact directory, log and timeouts. A fixture tree keeps this check

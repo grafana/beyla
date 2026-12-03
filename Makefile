@@ -455,7 +455,7 @@ run-unit-test-shard: $(ENVTEST) $(GOTESTSUM)
 		--jsonfile=$(TEST_OUTPUT)/unit-test-shard-$(SHARD_ID).log \
 		-- -race -mod vendor -a -coverpkg=./... \
 		-coverprofile $(TEST_OUTPUT)/cover-shard-$(SHARD_ID).all.txt \
-		$(UNIT_TEST_PACKAGES)
+		$(strip $(UNIT_TEST_PACKAGES))
 
 .PHONY: coverage-report
 coverage-report: cov-exclude-generated

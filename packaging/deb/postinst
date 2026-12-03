@@ -106,6 +106,12 @@ configure)
       echo "beyla: changing instrumentation mode after install is unsupported; preserving existing configuration" >&2
       exit 1
     fi
+    # Existing SDK installations created before the process detector opt-in
+    # need the same default as new installs. This only edits sdk.env and does
+    # not restart enrolled applications; their owners can restart deliberately.
+    if [ "$BEYLA_SDK_MODE" = sdk ]; then
+      BEYLA_PACKAGE_ROOT="$P" python3 "$P/usr/lib/beyla/configure.py" --migrate-sdk-env
+    fi
   fi
   BEYLA_PACKAGE_ROOT="$P" python3 "$P/usr/lib/beyla/validate-alloy.py"
   alloy_dropin="$P/etc/systemd/system/alloy.service.d/50-beyla.conf"

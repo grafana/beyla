@@ -26,6 +26,66 @@ import sitecustomize
 sitecustomize.inject = lambda: None
 
 
+class TestProcessResourceDetectorOptIn(unittest.TestCase):
+    def test_process_detector_appends_preserving_existing_detectors(self):
+        with patch.dict(os.environ, {
+            'BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR': 'true',
+            'OTEL_EXPERIMENTAL_RESOURCE_DETECTORS': 'host, os',
+        }, clear=True):
+            sitecustomize.enable_process_resource_detector()
+            self.assertEqual('host, os,process', os.environ['OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'])
+
+    def test_process_detector_is_not_duplicated(self):
+        with patch.dict(os.environ, {
+            'BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR': 'true',
+            'OTEL_EXPERIMENTAL_RESOURCE_DETECTORS': 'host,process',
+        }, clear=True):
+            sitecustomize.enable_process_resource_detector()
+            self.assertEqual('host,process', os.environ['OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'])
+
+    def test_wildcard_is_preserved_without_adding_a_duplicate_detector(self):
+        with patch.dict(os.environ, {
+            'BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR': 'true',
+            'OTEL_EXPERIMENTAL_RESOURCE_DETECTORS': 'host, *',
+        }, clear=True):
+            sitecustomize.enable_process_resource_detector()
+            self.assertEqual('host, *', os.environ['OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'])
+
+    def test_detector_is_enabled_before_sdk_initialize(self):
+        events = []
+
+        class AutoInstrumentation:
+            @staticmethod
+            def initialize():
+                events.append(os.environ.get('OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'))
+
+        with patch.dict(os.environ, {'BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR': 'true'}, clear=True):
+            with patch('_beyla_otel.resource.initialize_with_resource_detection', lambda initialize: initialize()):
+                sitecustomize.initialize_auto_instrumentation(AutoInstrumentation)
+        self.assertEqual(['process'], events)
+
+    def test_detector_is_added_when_list_is_unset_or_empty(self):
+        for configured in (None, ''):
+            environment = {'BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR': 'true'}
+            if configured is not None:
+                environment['OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'] = configured
+            with patch.dict(os.environ, environment, clear=True):
+                sitecustomize.enable_process_resource_detector()
+                self.assertEqual('process', os.environ['OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'])
+
+    def test_process_detector_requires_opt_in_and_skips_custom_config(self):
+        with patch.dict(os.environ, {'OTEL_EXPERIMENTAL_RESOURCE_DETECTORS': 'host'}, clear=True):
+            sitecustomize.enable_process_resource_detector()
+            self.assertEqual('host', os.environ['OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'])
+        with patch.dict(os.environ, {
+            'BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR': 'true',
+            'OTEL_EXPERIMENTAL_RESOURCE_DETECTORS': 'host',
+            'OTEL_CONFIG_FILE': '/etc/app/otel.yaml',
+        }, clear=True):
+            sitecustomize.enable_process_resource_detector()
+            self.assertEqual('host', os.environ['OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'])
+
+
 class TestParseDependencyLine(unittest.TestCase):
     """Test the parse_dependency_line function."""
     

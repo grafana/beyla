@@ -2,6 +2,11 @@
 idiomatic_version_file_enable_tools = ["go"]
 
 [tools]
+shellcheck = "0.11.0"
+hadolint = "2.15.1"
+rumdl = "0.3.7"
+taplo = "0.10.0"
+actionlint = "1.7.12"
 clang = "22.1.8"
 "conda:llvm-tools" = "23.1.6"
 clang-format = "23.1.6"

@@ -53,7 +53,7 @@ RUMDL ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z"
 TAPLO ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(TAPLO_IMG)
 ACTIONLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(ACTIONLINT_IMG)
 
-SHELL_SCRIPTS = $(shell git ls-files -- '*.sh' '*.bash' ':!vendor')
+SHELL_SCRIPTS = $(sort $(shell git ls-files -- '*.sh' '*.bash' ':!vendor') $(shell git grep -nI -E '^.!.*[/ ](ba)?sh( |$$)' -- ':!vendor' | awk -F: '$$2 == 1 { print $$1 }'))
 DOCKERFILES = $(shell git ls-files -- ':(glob)**/Dockerfile*' ':!vendor')
 TOML_FILES = $(shell git ls-files -- '*.toml' ':!vendor')
 

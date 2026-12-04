@@ -47,7 +47,7 @@
         '/^Makefile$/',
       ],
       matchStrings: [
-        '(?:SHELLCHECK|HADOLINT|RUMDL|TAPLO|ACTIONLINT)_IMG \\?= (?<depName>[^:\\s]+):(?<currentValue>\\S+)',
+        '(?:SHELLCHECK|HADOLINT|RUMDL|TAPLO|ACTIONLINT)_IMG \\?= (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)',
       ],
       datasourceTemplate: 'docker',
     },

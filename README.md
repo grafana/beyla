@@ -167,8 +167,12 @@ Beyla's `Makefile` provides several specific-purpose build targets. The most com
 - `generate` - regenerates the eBPF binaries [^1]
 - `compile` - compiles the `beyla` binary (but does not automatically regenerates the eBPF binaries)
 - `dev` - native generation followed by coverage-enabled compilation (`generate` + `compile-for-coverage`); does not build/embed the Java agent
-- `build-native` - native OBI generation/vendor, Java-agent build, and Beyla compilation
+- `build-native` - native OBI generation/vendor, Java-agent build, and Beyla compilation (without the full verification flow)
+- `build-verified-native` - verified native build, including the repository's verification checks
+- `lint` - lint using native tools on `PATH`
+- `fmt` - format using native tools on `PATH`
 - `lint-native` - lint using native tools on `PATH`
+- `lint-docker` - use the Docker-backed lint toolchain
 - `test` - runs unit tests
 - `integration-test` - runs integration tests - may require `sudo`
 - `clang-format` - formats C (eBPF) source code[^1]
@@ -188,23 +192,34 @@ git clone https://github.com/grafana/beyla.git
 cd beyla/
 mise trust
 mise install --locked
-mise exec -- make build-native
+mise run build
 ```
 
-`make build-native` is the full native build: it generates and vendors OBI, builds the Java agent, then compiles Beyla. The same tools can be installed independently and placed on `PATH` if you do not use Mise. `make dev` remains a coverage-enabled development target (native generation plus Go compilation); it does not build/embed the Java agent and is not the full fresh-checkout build. Run `make install-hooks` only if you want to install the optional `clang-format` pre-commit hook; it does not replace an existing hook. After a successful compilation, binaries can be found in the `bin/` subdirectory.
+`mise run build` runs the full verified native flow. `make build-native` is a faster native build that generates and vendors OBI, builds the Java agent, and compiles Beyla without the full verification flow. The same tools can be installed independently and placed on `PATH` if you do not use Mise. `make dev` remains a coverage-enabled development target (native generation plus Go compilation); it does not build/embed the Java agent and is not the full fresh-checkout build. Run `make install-hooks` only if you want to install the optional `clang-format` pre-commit hook; it does not replace an existing hook. After a successful compilation, binaries can be found in the `bin/` subdirectory.
 
 #### Using Mise (optional)
 
-[Mise](https://mise.jdx.dev) can provide the pinned native build and lint tools. The profile includes clang 22.1.8, LLVM utilities (including `llvm-strip`) 23.1.6, clang-format 23.1.6, clang-tidy, JDK 21, and Gradle 9.9.3; `mise.lock` locks resolved versions and checksums. Install the pinned tools with `mise install --locked`, then run native targets inside the Mise environment:
+[Mise](https://mise.jdx.dev) provides optional pinned tools and generated task wrappers. The profile pins native build/lint tools, JDK, Gradle, and related utilities; `mise.lock` records resolved versions and checksums. From a fresh checkout, review and trust the project configuration, then install its locked tools and inspect the available tasks (the generated `mise run` task names replace the former `//` namespaces):
 
 ```bash
 mise trust
 mise install --locked
-mise exec -- make build-native
-mise exec -- make lint-native
+mise tasks
 ```
 
-Normal CI uses locked Mise provisioning for its native build and lint path. A separate smoke check exercises native building without Mise or Docker. This is an optional convenience, not a requirement: you can instead install compatible tools yourself and make them available on `PATH`, or override tool locations through Make variables (for example `make build-native CLANG=/opt/llvm/bin/clang`). Native generation needs clang and LLVM utilities including `llvm-strip`; native lint also uses clang-tidy. The full native build additionally needs a suitable C compiler, JDK, and Gradle for Java-agent native components. Docker remains the route for the containerized legacy/default targets.
+The generated task wrappers provide concise entry points for the verified native build and lint, plus grouped Make tasks:
+
+```bash
+mise run build
+mise run lint
+mise run lint:fix
+mise run generate:force
+mise run java:build
+mise run java:spotless-check
+mise run oats:test:kafka
+```
+
+`mise tasks` lists the complete generated task surface. Task wrappers are optional convenience aliases; direct Make targets remain independently usable. `mise run build` and `mise run lint` run the verified native build/lint flow; `mise run lint:fix` formats with native tools, while `make build-native` remains available as a faster native build that skips the full verification flow. The standard `make lint` and `make fmt` targets use native tools from `PATH`; `make lint-docker` is the explicit Docker-backed lint fallback. Native generation needs clang and LLVM utilities including `llvm-strip`; native lint also uses clang-tidy. The full native build additionally needs a suitable C compiler, JDK, and Gradle for Java-agent native components. Docker-backed Make targets remain available independently of Mise. Normal CI uses locked Mise provisioning for its native build and lint path, with a separate smoke check for native building without Mise or Docker.
 
 Locked provisioning pins tool versions and verifies downloaded artifacts, but installation may still need network access to source dependencies and approved download mirrors; it is not an offline build guarantee. Native builds on different distributions are not promised to produce byte-for-byte identical output.
 

@@ -1819,3 +1819,67 @@ url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0
 [tools.java."platforms.windows-x64"]
 checksum = "sha256:5dbb74a4edda94c2aae97a1e30f448db0ad9023a9466fe31a8c68377d9dfbac4"
 url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.8%2B9/OpenJDK21U-jdk_x64_windows_hotspot_21.0.8_9.zip"
+
+[[tools."github:grafana/gcx"]]
+version = "1.9.1"
+backend = "github:grafana/gcx"
+specifiers = ["v1.9.1"]
+
+[tools."github:grafana/gcx".options]
+matching_regex = '^gcx_1\.9\.1_linux_(amd64|arm64)\.tar\.gz$'
+
+[tools."github:grafana/gcx"."platforms.linux-arm64"]
+checksum = "sha256:e5e1e096e863adcbede30cea1b3fff1da170a7bb81d5b4f67a66a7bd452b8f7e"
+checksum_source = "mise-versions"
+url = "https://github.com/grafana/gcx/releases/download/v1.9.1/gcx_1.9.1_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/grafana/gcx/releases/assets/796419724"
+
+[tools."github:grafana/gcx"."platforms.linux-arm64-musl"]
+checksum = "sha256:e5e1e096e863adcbede30cea1b3fff1da170a7bb81d5b4f67a66a7bd452b8f7e"
+checksum_source = "mise-versions"
+url = "https://github.com/grafana/gcx/releases/download/v1.9.1/gcx_1.9.1_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/grafana/gcx/releases/assets/796419724"
+
+[tools."github:grafana/gcx"."platforms.linux-x64"]
+checksum = "sha256:c40c250d10df7e7955dc276d1c47f329560a68c3774aa8e2fb4ed10308b57651"
+checksum_source = "mise-versions"
+url = "https://github.com/grafana/gcx/releases/download/v1.9.1/gcx_1.9.1_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/grafana/gcx/releases/assets/796419518"
+
+[tools."github:grafana/gcx"."platforms.linux-x64-musl"]
+checksum = "sha256:c40c250d10df7e7955dc276d1c47f329560a68c3774aa8e2fb4ed10308b57651"
+checksum_source = "mise-versions"
+url = "https://github.com/grafana/gcx/releases/download/v1.9.1/gcx_1.9.1_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/grafana/gcx/releases/assets/796419518"
+
+[[tools."github:grafana/oats"]]
+version = "0.11.0"
+backend = "github:grafana/oats"
+specifiers = ["v0.11.0"]
+
+[tools."github:grafana/oats".options]
+matching_regex = '^oats_0\.11\.0_linux_(amd64|arm64)\.tar\.gz$'
+
+[tools."github:grafana/oats"."platforms.linux-arm64"]
+checksum = "sha256:35b63d3b53291dc8f05f1f1981b01a5119d41d0820602a655100881ac72e05eb"
+url = "https://github.com/grafana/oats/releases/download/v0.11.0/oats_0.11.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/grafana/oats/releases/assets/716732575"
+provenance = "github-attestations"
+
+[tools."github:grafana/oats"."platforms.linux-arm64-musl"]
+checksum = "sha256:35b63d3b53291dc8f05f1f1981b01a5119d41d0820602a655100881ac72e05eb"
+url = "https://github.com/grafana/oats/releases/download/v0.11.0/oats_0.11.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/grafana/oats/releases/assets/716732575"
+provenance = "github-attestations"
+
+[tools."github:grafana/oats"."platforms.linux-x64"]
+checksum = "sha256:35608cc075c3c9af15559c52652096272cf7a1aaf49c455a1646d825025e7e75"
+url = "https://github.com/grafana/oats/releases/download/v0.11.0/oats_0.11.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/grafana/oats/releases/assets/716732513"
+provenance = "github-attestations"
+
+[tools."github:grafana/oats"."platforms.linux-x64-musl"]
+checksum = "sha256:35608cc075c3c9af15559c52652096272cf7a1aaf49c455a1646d825025e7e75"
+url = "https://github.com/grafana/oats/releases/download/v0.11.0/oats_0.11.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/grafana/oats/releases/assets/716732513"
+provenance = "github-attestations"

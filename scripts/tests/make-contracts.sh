@@ -24,7 +24,7 @@ run_make() {
   fi
 }
 
-for goal in all build build-native verify lint lint-native fmt generate docker-generate vendor-obi vendor-obi-native \
+for goal in all build build-native build-verified-native verify verify-native lint lint-native lint-docker fmt fmt-native generate docker-generate vendor-obi vendor-obi-native \
   compile test artifact integration-test oats-test java-build; do
   if ! plan=$(make -n -C "$root" "$goal" 2>&1); then
     printf '%s\n' "$plan" >&2
@@ -44,6 +44,20 @@ vendor_line=$(grep -nF 'make vendor-obi-native' <<<"$native_build" | head -1 | c
 java_line=$(grep -nF 'make java-build' <<<"$native_build" | head -1 | cut -d: -f1)
 compile_line=$(grep -nF 'make compile' <<<"$native_build" | head -1 | cut -d: -f1)
 [[ -n $vendor_line && -n $java_line && -n $compile_line && $vendor_line -lt $java_line && $java_line -lt $compile_line ]]
+# The verified native flow runs generator compatibility, OBI vendoring,
+# native lint and unit tests before Java embedding and final compilation.
+verified=$(make -n -C "$root" build-verified-native 2>&1)
+for target in 'make check-bpf2go-version' 'make vendor-obi-native' 'make lint-native' 'make test' 'make java-build' 'make compile'; do
+  grep -qF "$target" <<<"$verified"
+done
+check_line=$(grep -nF 'make check-bpf2go-version' <<<"$verified" | head -1 | cut -d: -f1)
+vendor_line=$(grep -nF 'make vendor-obi-native' <<<"$verified" | head -1 | cut -d: -f1)
+lint_line=$(grep -nF 'make lint-native' <<<"$verified" | head -1 | cut -d: -f1)
+test_line=$(grep -nF 'make test' <<<"$verified" | head -1 | cut -d: -f1)
+java_line=$(grep -nF 'make java-build' <<<"$verified" | head -1 | cut -d: -f1)
+compile_line=$(grep -nF 'make compile' <<<"$verified" | head -1 | cut -d: -f1)
+[[ $check_line -lt $vendor_line && $vendor_line -lt $lint_line && $lint_line -lt $test_line && $test_line -lt $java_line && $java_line -lt $compile_line ]]
+
 native_lint=$(make -n -C "$root" lint-native 2>&1)
 grep -qF 'make NATIVE_LINT=1 lint' <<<"$native_lint"
 grep -qF 'shellcheck ' <<<"$native_lint"
@@ -52,8 +66,60 @@ if grep -qE '(^|[[:space:]])docker([[:space:]]|$)' <<<"$native_lint"; then
   echo 'make lint-native invokes Docker' >&2
   exit 1
 fi
+# Public Make lint/fmt defaults remain native; Docker is opt-in via lint-docker.
+for goal in lint fmt; do
+  default_plan=$(make -n -C "$root" "$goal" 2>&1)
+  if grep -qE '(^|[[:space:]])docker([[:space:]]|$)' <<<"$default_plan"; then
+    echo "make $goal default invokes Docker" >&2
+    exit 1
+  fi
+done
+docker_lint=$(make -n -C "$root" lint-docker 2>&1)
+grep -qF 'docker run' <<<"$docker_lint"
+grep -qF 'docker-clang-tidy' <<<"$docker_lint"
+grep -qF 'make check-bpf2go-version lint-docker test' <<<"$(make -n -C "$root" verify 2>&1)"
+
+# Standalone unit-test entry points create their output directory without
+# depending on `prereqs` or installing unrelated tools.
+cat >"$tmp/envtest" <<'SH'
+#!/usr/bin/env bash
+echo /fake/envtest
+SH
+cat >"$tmp/gotestsum" <<'SH'
+#!/usr/bin/env bash
+exit 0
+SH
+chmod +x "$tmp/envtest" "$tmp/gotestsum"
+for goal in test test-privileged; do
+  test_plan=$(make -n -C "$root" "$goal" ENVTEST="$tmp/envtest" TEST_OUTPUT="$tmp/test-output")
+  grep -qF "mkdir -p \"$tmp/test-output/run\"" <<<"$test_plan"
+done
+shard_plan=$(make -n -C "$root" run-unit-test-shard ENVTEST="$tmp/envtest" GOTESTSUM="$tmp/gotestsum" \
+  SHARD_ID=1 UNIT_TEST_PACKAGES=./pkg TEST_OUTPUT="$tmp/test-output")
+grep -qF "mkdir -p \"$tmp/test-output/run\"" <<<"$shard_plan"
 override_lint=$(make -n -C "$root" lint-native SHELLCHECK=/approved/bin/shellcheck 2>&1)
 grep -qF '/approved/bin/shellcheck' <<<"$override_lint"
+
+# Formatter includes C formatting and existing Go/shell/TOML/Markdown behavior.
+fmt_native=$(make -n -C "$root" fmt-native 2>&1)
+grep -qF 'clang-format-native' <<<"$fmt_native"
+grep -qF "'*.cpp' ':!vendor/**' ':!.obi-src/**'" <<<"$fmt_native"
+grep -qF 'read -r -d' <<<"$fmt_native"
+grep -qF 'golangci-lint fmt' <<<"$fmt_native"
+
+# Suite names are one per line and remain sourced from OATS_SUITES.
+expected_suites=$'sql\nmongo\nredis\nkafka\nhttp\nmemcached\nai\nnats\namqp'
+[[ $(make -s -C "$root" oats-suite-names) == "$expected_suites" ]]
+
+# PATH-provided OATS and gcx are selected only as a complete pair.
+mkdir -p "$tmp/oats-path"
+for tool in oats gcx; do
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/oats-path/$tool"
+  chmod +x "$tmp/oats-path/$tool"
+done
+path_oats_plan=$(PATH="$tmp/oats-path:$PATH" make -n -C "$root" -o oats-prereq oats-test-sql 2>&1)
+grep -qF -- '--gcx /' <<<"$path_oats_plan"
+grep -qF "$tmp/oats-path/gcx" <<<"$path_oats_plan"
 
 # Make uses the Dockerfile's digest-pinned generator image.
 gen_img=$(sed -n 's/^ARG GEN_IMG=//p' "$root/Dockerfile")
@@ -203,6 +269,29 @@ cat >"$fixture/.tools/oats/oats" <<'SH'
 printf '%s|%s|%s\n' "$PWD" "$*" "${OATS_ARTIFACT_DIR:-}" >>"$OATS_CALL_LOG"
 SH
 chmod +x "$fixture/.obi-src/scripts/run-oats-with-log.sh" "$fixture/.tools/oats/oats"
+cat >"$fixture/.obi-src/scripts/install-oats-tools.sh" <<'SH'
+#!/usr/bin/env bash
+echo 'unexpected OATS download' >&2
+exit 99
+SH
+chmod +x "$fixture/.obi-src/scripts/install-oats-tools.sh"
+# Existing selected executables are used as a pair and suppress downloading.
+cat >"$fixture/.tools/oats/gcx" <<'SH'
+#!/usr/bin/env bash
+exit 0
+SH
+chmod +x "$fixture/.tools/oats/gcx"
+run_make -C "$fixture" -o obi-submodule oats-install-tools
+if make -s -C "$fixture" -o obi-submodule oats-install-tools OATS_BIN="$fixture/missing-oats" >"$tmp/oats-invalid.log" 2>&1; then
+  echo 'oats-install-tools accepted a missing explicit OATS_BIN' >&2
+  exit 1
+fi
+grep -qF 'OATS_BIN is not executable or available on PATH' "$tmp/oats-invalid.log"
+if make -s -C "$fixture" -o obi-submodule oats-install-tools GCX_BIN="$fixture/missing-gcx" >"$tmp/gcx-invalid.log" 2>&1; then
+  echo 'oats-install-tools accepted a missing explicit GCX_BIN' >&2
+  exit 1
+fi
+grep -qF 'GCX_BIN is not executable or available on PATH' "$tmp/gcx-invalid.log"
 
 oats_args() {
   echo "run --config oats-config.yaml --container-runtime docker --gcx $fixture/.tools/oats/gcx --timeout $1 --absent-timeout 10s --no-cache$2 -vvv"

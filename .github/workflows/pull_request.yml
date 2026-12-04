@@ -105,6 +105,15 @@ jobs:
       - name: Test Make contracts
         run: bash scripts/tests/make-contracts.sh
 
+      - name: Check generated Mise Make tasks
+        run: python3 scripts/mise_make_tasks.py --check
+
+      - name: Test generated Mise Make tasks
+        run: python3 -m unittest scripts/tests/test_mise_make_tasks.py
+
+      - name: Check OATS Mise pins against OBI
+        run: python3 scripts/ci/check_oats_mise_pins.py
+
       - name: Check Renovate tool pins
         env:
           GITHUB_TOKEN: ${{ github.token }}

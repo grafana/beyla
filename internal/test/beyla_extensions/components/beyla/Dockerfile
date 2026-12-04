@@ -3,13 +3,6 @@
 # The production-ready minimal image is in the project root's dockerfile.
 FROM golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666 AS builder
 
-# Track the pinned base image's current security updates instead of archive
-# package versions that can disappear.
-# hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
-COPY --from=ghcr.io/jdx/mise:2026.11.16@sha256:73f5e8ef98aa76ca8442309cbb301100372d9f187c3643a737138ca8601dfacf /usr/local/bin/mise /usr/local/bin/mise
-ENV MISE_ENABLE_TOOLS=none
-
 ARG TARGETARCH
 
 ENV GOARCH=$TARGETARCH
@@ -23,16 +16,12 @@ COPY cmd/ cmd/
 COPY pkg/ pkg/
 COPY go.mod go.mod
 COPY go.sum go.sum
-COPY mise.toml mise.lock ./
-COPY .mise/ .mise/
-COPY internal/java/mise.toml internal/java/mise.lock internal/java/
-COPY internal/java/.mise/ internal/java/.mise/
-COPY internal/test/oats/mise.toml internal/test/oats/
+COPY Makefile Makefile
 COPY internal/test/beyla_extensions/components/beyla/beyla_wrapper.sh /beyla_wrapper.sh
 
 # The Java-agent variant changes the embedded JAR but can reuse other Go packages.
 RUN --mount=type=cache,id=beyla-go-build,target=/root/.cache/go-build \
-    mise run --skip-tools compile:coverage
+    make compile-for-coverage
 
 # The enrollment tests inspect BPF maps and exercise seccomp fallbacks.
 COPY .obi-src/internal/test/integration/components/obi/testtool/ internal/test/obitesttool/

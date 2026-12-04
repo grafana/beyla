@@ -34,13 +34,8 @@ jobs:
         with:
           persist-credentials: "false"
 
-      - name: Set up mise
-        uses: ./.github/actions/setup-mise
-        with:
-          profile: none
-
       - name: Run unit tests
-        run: mise run helm:unittest
+        run: make helm-unittest
 
   lint-helm-chart:
     runs-on: ubuntu-latest

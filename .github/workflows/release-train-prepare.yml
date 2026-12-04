@@ -48,10 +48,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up mise
-        uses: ./.github/actions/setup-mise
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          profile: bpf
+          go-version-file: go.mod
+          cache: false
 
       - name: Get GitHub App token
         id: get-github-app-token

@@ -13,7 +13,6 @@ ALLOWED = (
     "schemas/",
     "vendor/",
     "scripts/generate-obi-tests.sh",
-    "scripts/tests/mise-task-contracts.sh",
     "scripts/extend-beyla-kafka-oats-window.sh",
 )
 SHA = re.compile(r"^[0-9a-f]{40}$")

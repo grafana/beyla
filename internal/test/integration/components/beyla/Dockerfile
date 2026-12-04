@@ -3,12 +3,6 @@
 # The production-ready minimal image is in the project root's dockerfile.
 FROM golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666 AS builder
 
-# Track current security updates from the pinned Debian base's package mirror.
-# hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
-COPY --from=ghcr.io/jdx/mise:2026.11.16@sha256:73f5e8ef98aa76ca8442309cbb301100372d9f187c3643a737138ca8601dfacf /usr/local/bin/mise /usr/local/bin/mise
-ENV MISE_ENABLE_TOOLS=none
-
 ARG TARGETARCH
 
 ENV GOARCH=$TARGETARCH
@@ -22,15 +16,11 @@ COPY pkg/ pkg/
 COPY vendor/ vendor/
 COPY go.mod go.mod
 COPY go.sum go.sum
-COPY mise.toml mise.lock ./
-COPY .mise/ .mise/
-COPY internal/java/mise.toml internal/java/mise.lock internal/java/
-COPY internal/java/.mise/ internal/java/.mise/
-COPY internal/test/oats/mise.toml internal/test/oats/
+COPY Makefile Makefile
 COPY internal/test/integration/components/beyla/beyla_wrapper.sh /beyla_wrapper.sh
 
 # Build
-RUN mise run --skip-tools compile:coverage
+RUN make compile-for-coverage
 
 # Create final image from minimal + built binary
 FROM ubuntu@sha256:678c6550cc43645e08669028bc177f50be4e7c5b8cca677067b1914d4afc7a03

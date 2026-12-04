@@ -1,13 +1,6 @@
 # Development container
 
-DevContainers development environment bundling Bash, Go, Make, Git, mise, and the Docker CLI.
-
-The container copies its Go toolchain and standalone mise executable from
-pinned image stages rather than installing them separately. Keep the mise
-image pin aligned with the main build Dockerfile and its version aligned with
-`.github/actions/setup-mise/action.yml`, so local and CI tasks use the same mise
-version. Mise provides the task runner for the repository's `mise run`
-commands.
+DevContainers development environment bundling Bash, Go, Make, Git, and the Docker CLI.
 
 ## Requirements
 
@@ -55,10 +48,9 @@ for the IDE workflow. Rebuild the container after changing its configuration.
 ## Other aspects to consider
 
 Development sessions run as the non-root `vscode` user so permission-sensitive
-unit tests work correctly. The mounted Docker socket is useful for building
-images and running container-backed integration tests; local OBI generation uses
-`mise run vendor:obi` and does not require Docker. Use `sudo` only for commands
-that need elevated permissions.
+unit tests work correctly. On startup, this user joins the mounted Docker socket's
+group, allowing `make docker-generate` without running tests as root. Use `sudo`
+only for commands that need elevated permissions.
 
 After updating an existing root-based container, rebuild it in your IDE or run
 `devcontainer up --workspace-folder . --remove-existing-container` from the host.

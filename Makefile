@@ -47,11 +47,19 @@ RUMDL_IMG ?= ghcr.io/rvben/rumdl:0.3.7@sha256:5a671c4a5398116b83c83b3ed85a4b62d5
 TAPLO_IMG ?= tamasfe/taplo:0.10.0@sha256:e0e247250609d2c0f3a77bc8003dc21eaa16ffd1b07ef4bad16c35f6845eec2b
 ACTIONLINT_IMG ?= rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 
+ifeq ($(NATIVE_LINT),1)
+SHELLCHECK ?= shellcheck
+HADOLINT ?= hadolint
+RUMDL ?= rumdl
+TAPLO ?= taplo
+ACTIONLINT ?= actionlint
+else
 SHELLCHECK ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(SHELLCHECK_IMG)
 HADOLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(HADOLINT_IMG) hadolint
 RUMDL ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(RUMDL_IMG)
 TAPLO ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(TAPLO_IMG)
 ACTIONLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(ACTIONLINT_IMG)
+endif
 
 SHELL_SCRIPTS = $(sort $(shell git ls-files -- '*.sh' '*.bash' ':!vendor') $(shell git grep -nI -E '^.!.*[/ ](ba)?sh( |$$)' -- ':!vendor' | awk -F: '$$2 == 1 { print $$1 }'))
 DOCKERFILES = $(shell git ls-files -- ':(glob)**/Dockerfile*' ':!vendor')
@@ -189,6 +197,20 @@ checkfmt: $(GOLANGCI_LINT)
 clang-tidy:
 	cd bpf && find . -type f \( -name '*.c' -o -name '*.h' \) ! -path "./bpfcore/*" | xargs $(CLANG_TIDY)
 
+# Native toolchain checks share the exact same lint recipes as `lint`; callers
+# can provision the executable tools on PATH (or override them individually).
+# Keep this sequential so clang-tidy never races lint's prerequisite installs.
+.PHONY: lint-native
+lint-native:
+	@$(MAKE) NATIVE_LINT=1 lint
+	@$(MAKE) clang-tidy
+
+# Keep the Renovate dependency policy check available without making it part of
+# ordinary/native lint (Flint is provisioned only in the CI job that runs it).
+.PHONY: check-renovate-deps
+check-renovate-deps:
+	@git ls-files -- . ':!.obi-src/**' ':!vendor/**' ':!internal/testgenerated/**' | flint checker renovate-deps --files-from -
+
 .PHONY: docker-clang-tidy
 docker-clang-tidy: obi-submodule
 	$(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" \
@@ -256,7 +278,7 @@ generate-beyla: $(BPF2GO)
 docker-generate: obi-submodule
 	@echo "### Generating files (submodule:  $(OBI_MODULE))"
 	$(if $(OBI_GENERATE_ALL),find $(OBI_MODULE)/pkg -name '*_bpfel*' -delete)
-	@cd $(OBI_MODULE) && make docker-generate
+	@$(MAKE) -C "$(OBI_MODULE)" docker-generate GEN_IMG="$(GEN_IMG)"
 	$(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" \
 		-v "$(PROJECT_DIR):/src:z" -w /src \
 		-e GOCACHE=/tmp/go-build -e GOPATH=/tmp/go -e GOTOOLCHAIN=auto \
@@ -323,6 +345,14 @@ verify: prereqs vendor-obi
 
 .PHONY: build
 build: verify
+	@$(MAKE) compile
+
+.PHONY: build-native
+# Keep generation, Java embedding, and compilation ordered: vendor refreshes
+# the embedded package, and compile requires the Java agent to be present.
+build-native:
+	@$(MAKE) vendor-obi-native
+	@$(MAKE) java-build
 	@$(MAKE) compile
 
 .PHONY: all

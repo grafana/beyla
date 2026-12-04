@@ -148,14 +148,15 @@ You should be able to query traces and metrics in your Grafana board.
 
 #### Minimum requirements
 
-- go 1.27
-- docker
+- Go 1.27
 - GNU make
+
+Docker is used by the legacy/default containerized targets such as `make docker-generate`, `make vendor-obi`, and `make build`. Native targets use locally available tools instead.
 
 #### Optional requirements
 
-- llvm >= 19
-- clang >= 19
+- clang, LLVM utilities including `llvm-strip`, and clang-tidy (see the native tool profile below)
+- For the full native build: a C compiler, JDK, and Gradle
 
 #### Common `Makefile` targets
 
@@ -165,7 +166,9 @@ Beyla's `Makefile` provides several specific-purpose build targets. The most com
 - `docker-generate` - regenerates the eBPF binaries (_preferred method_)
 - `generate` - regenerates the eBPF binaries [^1]
 - `compile` - compiles the `beyla` binary (but does not automatically regenerates the eBPF binaries)
-- `dev` - equivalent to `make generate && make compile-for-coverage`
+- `dev` - native generation followed by coverage-enabled compilation (`generate` + `compile-for-coverage`); does not build/embed the Java agent
+- `build-native` - native OBI generation/vendor, Java-agent build, and Beyla compilation
+- `lint-native` - lint using native tools on `PATH`
 - `test` - runs unit tests
 - `integration-test` - runs integration tests - may require `sudo`
 - `clang-format` - formats C (eBPF) source code[^1]
@@ -183,28 +186,27 @@ Tools are looked up in `PATH` and can be overridden through `make` variables, fo
 ```bash
 git clone https://github.com/grafana/beyla.git
 cd beyla/
-make dev
+mise trust
+mise install --locked
+mise exec -- make build-native
 ```
 
-As described in the previous section, `make dev` installs the tools it needs, regenerates the eBPF binaries and compiles a coverage-enabled `beyla`. Run `make install-hooks` to install the `clang-format` pre-commit hook.
-
-After a successful compilation, binaries can be found in the `bin/` subdirectory.
+`make build-native` is the full native build: it generates and vendors OBI, builds the Java agent, then compiles Beyla. The same tools can be installed independently and placed on `PATH` if you do not use Mise. `make dev` remains a coverage-enabled development target (native generation plus Go compilation); it does not build/embed the Java agent and is not the full fresh-checkout build. Run `make install-hooks` only if you want to install the optional `clang-format` pre-commit hook; it does not replace an existing hook. After a successful compilation, binaries can be found in the `bin/` subdirectory.
 
 #### Using Mise (optional)
 
-[Mise](https://mise.jdx.dev) can install the tools that `make` looks up in `PATH`. `mise.toml` pins
-the exact versions of clang, llvm-tools, clang-format, clang-tidy, a JDK and Gradle, and reads the Go
-version from `go.mod`. There is no `mise.lock`, so the downloaded artifacts aren't pinned by checksum.
-Neither `make` nor CI uses Mise.
+[Mise](https://mise.jdx.dev) can provide the pinned native build and lint tools. The profile includes clang 22.1.8, LLVM utilities (including `llvm-strip`) 23.1.6, clang-format 23.1.6, clang-tidy, JDK 21, and Gradle 9.9.3; `mise.lock` locks resolved versions and checksums. Install the pinned tools with `mise install --locked`, then run native targets inside the Mise environment:
 
 ```bash
 mise trust
-mise install
-mise exec -- make generate
+mise install --locked
+mise exec -- make build-native
+mise exec -- make lint-native
 ```
 
-Overrides work as usual, for example `mise exec -- make clang-format CLANG_FORMAT=clang-format-22`.
-With [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise) in your shell, plain `make` uses the same tools.
+Normal CI uses locked Mise provisioning for its native build and lint path. A separate smoke check exercises native building without Mise or Docker. This is an optional convenience, not a requirement: you can instead install compatible tools yourself and make them available on `PATH`, or override tool locations through Make variables (for example `make build-native CLANG=/opt/llvm/bin/clang`). Native generation needs clang and LLVM utilities including `llvm-strip`; native lint also uses clang-tidy. The full native build additionally needs a suitable C compiler, JDK, and Gradle for Java-agent native components. Docker remains the route for the containerized legacy/default targets.
+
+Locked provisioning pins tool versions and verifies downloaded artifacts, but installation may still need network access to source dependencies and approved download mirrors; it is not an offline build guarantee. Native builds on different distributions are not promised to produce byte-for-byte identical output.
 
 #### Managing code dependencies to opentelemetry-ebpf-instrumentation
 

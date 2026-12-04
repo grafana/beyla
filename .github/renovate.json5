@@ -121,6 +121,69 @@
   ],
   packageRules: [
     {
+      description: 'Look up llvm-tools in the conda-forge channel',
+      matchManagers: [
+        'mise',
+      ],
+      matchDepNames: [
+        'conda:llvm-tools',
+      ],
+      overridePackageName: 'conda-forge/llvm-tools',
+    },
+    {
+      description: 'Compare clang-tools calendar/hash release tags by their date components',
+      matchManagers: [
+        'mise',
+      ],
+      matchDepNames: [
+        'github:cpp-linter/clang-tools-static-binaries',
+      ],
+      versioning: 'regex:^(?<major>\\d{4})\\.(?<minor>\\d{2})\\.(?<patch>\\d{2})-[a-f0-9]+$',
+    },
+    {
+      description: 'Update the Renovate mise tool weekly and keep its lock aligned',
+      matchManagers: [
+        'mise',
+      ],
+      matchDepNames: [
+        'npm:renovate',
+      ],
+      groupName: 'linters',
+      commitMessageTopic: 'linter updates',
+      separateMajorMinor: false,
+      schedule: [
+        '* 0-3 * * 1',
+      ],
+      timezone: 'UTC',
+      updateNotScheduled: false,
+    },
+    {
+      // Match the native Mise tools to the same group as their duplicate
+      // container image pins managed by the custom regex manager above.
+      description: 'Group Mise and container-backed lint tool updates weekly',
+      matchManagers: [
+        'mise',
+      ],
+      matchDepNames: [
+        'actionlint',
+        'aqua:grafana/flint',
+        'clang-format',
+        'github:cpp-linter/clang-tools-static-binaries',
+        'hadolint',
+        'rumdl',
+        'shellcheck',
+        'taplo',
+      ],
+      groupName: 'linters',
+      commitMessageTopic: 'linter updates',
+      separateMajorMinor: false,
+      schedule: [
+        '* 0-3 * * 1',
+      ],
+      timezone: 'UTC',
+      updateNotScheduled: false,
+    },
+    {
       description: 'OBI submodule is updated by bot_sync-obi-submodule.yml, not Renovate',
       matchManagers: [
         'git-submodules',
@@ -301,6 +364,50 @@
       ],
       timezone: 'UTC',
       updateNotScheduled: false,
+    },
+    {
+      // Keep the Gradle tool, Docker build image, and Gradle action version
+      // input in one update PR. The earlier allowedVersions rule still blocks
+      // only the known arm64-incomplete Docker tag.
+      description: 'Group Gradle toolchain updates across Mise, Docker, and Actions',
+      matchManagers: [
+        'dockerfile',
+        'mise',
+        'github-actions',
+      ],
+      matchDepNames: [
+        'gradle',
+      ],
+      groupName: 'Java toolchain',
+      schedule: [
+        'before 8am on Tuesday',
+      ],
+    },
+    {
+      description: 'Group Mise and setup-java JDK version updates',
+      matchManagers: [
+        'mise',
+      ],
+      matchDepNames: [
+        'java',
+      ],
+      groupName: 'Java toolchain',
+      schedule: [
+        'before 8am on Tuesday',
+      ],
+    },
+    {
+      description: 'Group setup-java version inputs with the Mise JDK toolchain',
+      matchManagers: [
+        'github-actions',
+      ],
+      matchDepNames: [
+        'java-jdk',
+      ],
+      groupName: 'Java toolchain',
+      schedule: [
+        'before 8am on Tuesday',
+      ],
     },
   ],
   labels: [

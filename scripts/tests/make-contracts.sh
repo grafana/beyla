@@ -24,7 +24,7 @@ run_make() {
   fi
 }
 
-for goal in all build verify lint fmt generate docker-generate vendor-obi vendor-obi-native \
+for goal in all build build-native verify lint lint-native fmt generate docker-generate vendor-obi vendor-obi-native \
   compile test artifact integration-test oats-test java-build; do
   if ! plan=$(make -n -C "$root" "$goal" 2>&1); then
     printf '%s\n' "$plan" >&2
@@ -36,10 +36,47 @@ for goal in all build verify lint fmt generate docker-generate vendor-obi vendor
   fi
 done
 
+# Native build preserves the required order: OBI generation/vendoring, Java
+# agent embedding, then Go compilation. The native lint wrapper uses shared
+# lint recipes and clang-tidy without invoking Docker.
+native_build=$(make -n -C "$root" build-native 2>&1)
+vendor_line=$(grep -nF 'make vendor-obi-native' <<<"$native_build" | head -1 | cut -d: -f1)
+java_line=$(grep -nF 'make java-build' <<<"$native_build" | head -1 | cut -d: -f1)
+compile_line=$(grep -nF 'make compile' <<<"$native_build" | head -1 | cut -d: -f1)
+[[ -n $vendor_line && -n $java_line && -n $compile_line && $vendor_line -lt $java_line && $java_line -lt $compile_line ]]
+native_lint=$(make -n -C "$root" lint-native 2>&1)
+grep -qF 'make NATIVE_LINT=1 lint' <<<"$native_lint"
+grep -qF 'shellcheck ' <<<"$native_lint"
+grep -qF 'clang-tidy' <<<"$native_lint"
+if grep -qE '(^|[[:space:]])docker([[:space:]]|$)' <<<"$native_lint"; then
+  echo 'make lint-native invokes Docker' >&2
+  exit 1
+fi
+override_lint=$(make -n -C "$root" lint-native SHELLCHECK=/approved/bin/shellcheck 2>&1)
+grep -qF '/approved/bin/shellcheck' <<<"$override_lint"
+
 # Make uses the Dockerfile's digest-pinned generator image.
 gen_img=$(sed -n 's/^ARG GEN_IMG=//p' "$root/Dockerfile")
 [[ $gen_img == *@sha256:* ]]
 grep -qF -- "--entrypoint /bin/sh $gen_img " <<<"$(make -n -C "$root" docker-generate)"
+grep -qF "GEN_IMG=\"$gen_img\"" <<<"$(make -n -C "$root" docker-generate)"
+
+# The standalone Renovate dependency policy target feeds tracked paths to Flint
+# and excludes generated/vendor trees without becoming part of native lint.
+mkdir -p "$tmp/bin"
+cat >"$tmp/bin/flint" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >"$FLINT_ARGS"
+cat >"$FLINT_FILES"
+SH
+chmod +x "$tmp/bin/flint"
+FLINT_ARGS="$tmp/flint-args" FLINT_FILES="$tmp/flint-files" PATH="$tmp/bin:$PATH" \
+  run_make -C "$root" check-renovate-deps
+grep -qF 'checker renovate-deps --files-from -' "$tmp/flint-args"
+if grep -qE '^(\.obi-src|vendor|internal/testgenerated)/' "$tmp/flint-files"; then
+  echo 'check-renovate-deps includes an excluded generated/vendor path' >&2
+  exit 1
+fi
 
 # Shell linting also selects extensionless scripts by their shebang.
 grep -qE -- '--apply-ignore .*hooks/pre-commit( |$)' <<<"$(make -n -C "$root" lint-shell)"

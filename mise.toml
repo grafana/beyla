@@ -1,12 +1,31 @@
 [settings]
 idiomatic_version_file_enable_tools = ["go"]
+locked = true
 
 [tools]
+# Optional native provisioning pins. CI and Make defaults remain container-based.
+# Go-built tools stay managed by internal/tools and are intentionally not duplicated here.
+shellcheck = "0.11.0"
+actionlint = "1.7.12"
+hadolint = "2.15.1"
+rumdl = "v0.3.7"
+taplo = "0.10.0"
 clang = "22.1.8"
 "conda:llvm-tools" = "23.1.6"
 clang-format = "23.1.6"
 java = "temurin-21.0.8+9.0.LTS"
 gradle = "9.9.3"
+# Provides the existing Renovate dependency policy checker.
+"aqua:grafana/flint" = "0.22.15"
+# Runtime for npm-backed tools (Renovate needs ^24.11.0 || ^26.13.0).
+node = "26.14.0"
+
+# @yarnpkg/libzip@3.2.2 has an npm signature and matches Yarn's release commit,
+# but was published without provenance; exclude only that audited exception.
+[tools."npm:renovate"]
+version = "45.1.0"
+allow_builds = ["re2"]
+trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
 
 [tools."github:cpp-linter/clang-tools-static-binaries"]
 version = "2026.09.01-5fb8802d"

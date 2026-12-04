@@ -4,7 +4,8 @@ on:
   push:
     branches: ["main", "release-*"]
   pull_request:
-    branches: ["main", "release-*"]
+    # Include the upstream RFC base so these follow-up CI checks run on the stacked PR.
+    branches: ["main", "release-*", "build/optional-mise"]
 
 concurrency:
   group: pull-request-${{ github.head_ref || github.run_id }}
@@ -29,12 +30,16 @@ jobs:
         with:
           go-version-file: "go.mod"
           cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
-      - name: Set up LLVM
-        run: |
-          brew install llvm@22
-          echo "$(brew --prefix llvm@22)/bin" >> "$GITHUB_PATH"
+      - name: Set up pinned Mise tools
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.16
+          install: false
+          cache: false
+      - name: Install locked Mise tools
+        run: mise install --locked
       - name: Generate and vendor OBI
-        run: make vendor-obi-native
+        run: MISE_ACTIVATE_AGGRESSIVE=1 mise exec --locked -- make vendor-obi-native
       - name: Verify generated and Linux-only vendored OBI outputs
         run: |
           test -s vendor/go.opentelemetry.io/obi/pkg/internal/ebpf/logenricher/bpf_x86_bpfel.go
@@ -80,6 +85,15 @@ jobs:
           go-version-file: "go.mod"
           cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
 
+      - name: Set up pinned Mise tools
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.16
+          install: false
+          cache: false
+      - name: Install locked Mise tools
+        run: mise install --locked
+
       - name: Go build cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning] go build cache is content-addressable and self-verifying
         with:
@@ -91,6 +105,16 @@ jobs:
       - name: Test Make contracts
         run: bash scripts/tests/make-contracts.sh
 
+      - name: Check Renovate tool pins
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: MISE_ACTIVATE_AGGRESSIVE=1 mise exec --locked -- make check-renovate-deps
+
+      - name: Test tool version pins
+        run: |
+          python3 scripts/ci/check_version_drift.py --self-test
+          python3 scripts/ci/check_version_drift.py
+
       - name: Verify cross-target Go tool installation
         run: bash scripts/tests/bpf2go-cross-target.sh
 
@@ -98,7 +122,7 @@ jobs:
         run: make check-bpf2go-version
 
       - name: Generate and vendor OBI
-        run: make vendor-obi
+        run: MISE_ACTIVATE_AGGRESSIVE=1 mise exec --locked -- make vendor-obi-native
 
       - name: Check config schema is up to date
         run: make check-config-schema
@@ -140,6 +164,15 @@ jobs:
           go-version-file: "go.mod"
           cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
 
+      - name: Set up pinned Mise tools
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.16
+          install: false
+          cache: false
+      - name: Install locked Mise tools
+        run: mise install --locked
+
       - name: Go build cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning] go build cache is content-addressable and self-verifying
         with:
@@ -154,10 +187,59 @@ jobs:
           name: bpf-generated-${{ github.sha }}
 
       - name: Lint
-        run: make lint
+        run: MISE_ACTIVATE_AGGRESSIVE=1 mise exec --locked -- make lint-native
 
-      - name: Lint BPF sources
-        run: make docker-clang-tidy
+  native-toolchain-smoke:
+    name: Native build without Mise or OCI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21.0.8"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: "9.9.3"
+          cache-disabled: true
+
+      - name: Install LLVM from Ubuntu signed packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y clang-19 llvm-19 llvm-19-dev llvm-19-tools
+          test -x /usr/lib/llvm-19/bin/clang
+          test -x /usr/lib/llvm-19/bin/llvm-strip
+
+      - name: Build with supplied tools and fail on Mise/OCI fallback
+        run: |
+          sentinels="$RUNNER_TEMP/native-build-sentinels"
+          mkdir -p "$sentinels"
+          for tool in mise docker podman nerdctl; do
+            cat > "$sentinels/$tool" <<'EOF'
+          #!/usr/bin/env bash
+          echo "Unexpected $0 invocation in the no-Mise/no-OCI native smoke" >&2
+          exit 97
+          EOF
+            chmod +x "$sentinels/$tool"
+          done
+          PATH="$sentinels:/usr/lib/llvm-19/bin:$PATH" \
+            OCI_BIN=docker \
+            make build-native CLANG=/usr/lib/llvm-19/bin/clang
+          test -x bin/beyla
 
   lint-dashboard:
     name: Lint dashboards
@@ -238,6 +320,7 @@ jobs:
     needs:
       - generate
       - lint
+      - native-toolchain-smoke
       - lint-dashboard
       - obi-adoption-tests
       - unit-test
@@ -249,6 +332,7 @@ jobs:
         env:
           GENERATE_RESULT: ${{ needs.generate.result }}
           LINT_RESULT: ${{ needs.lint.result }}
+          NATIVE_TOOLCHAIN_SMOKE_RESULT: ${{ needs.native-toolchain-smoke.result }}
           LINT_DASHBOARD_RESULT: ${{ needs.lint-dashboard.result }}
           OBI_ADOPTION_TESTS_RESULT: ${{ needs.obi-adoption-tests.result }}
           UNIT_TEST_RESULT: ${{ needs.unit-test.result }}
@@ -257,6 +341,7 @@ jobs:
           for entry in \
             "generate:$GENERATE_RESULT" \
             "lint:$LINT_RESULT" \
+            "native-toolchain-smoke:$NATIVE_TOOLCHAIN_SMOKE_RESULT" \
             "lint-dashboard:$LINT_DASHBOARD_RESULT" \
             "obi-adoption-tests:$OBI_ADOPTION_TESTS_RESULT" \
             "unit-test:$UNIT_TEST_RESULT"; do

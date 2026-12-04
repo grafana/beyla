@@ -47,11 +47,22 @@ RUMDL_IMG ?= ghcr.io/rvben/rumdl:0.3.7@sha256:5a671c4a5398116b83c83b3ed85a4b62d5
 TAPLO_IMG ?= tamasfe/taplo:0.10.0@sha256:e0e247250609d2c0f3a77bc8003dc21eaa16ffd1b07ef4bad16c35f6845eec2b
 ACTIONLINT_IMG ?= rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 
+# Direct Make lint/fmt defaults to native PATH tools. The pinned container
+# fallback is explicit via `make lint-docker` for callers without those tools.
+NATIVE_LINT ?= 1
+ifeq ($(NATIVE_LINT),0)
 SHELLCHECK ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(SHELLCHECK_IMG)
 HADOLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(HADOLINT_IMG) hadolint
 RUMDL ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(RUMDL_IMG)
 TAPLO ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(TAPLO_IMG)
 ACTIONLINT ?= $(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" -v "$(PROJECT_DIR):/src:z" -w /src $(ACTIONLINT_IMG)
+else
+SHELLCHECK ?= shellcheck
+HADOLINT ?= hadolint
+RUMDL ?= rumdl
+TAPLO ?= taplo
+ACTIONLINT ?= actionlint
+endif
 
 SHELL_SCRIPTS = $(sort $(shell git ls-files -- '*.sh' '*.bash' ':!vendor') $(shell git grep -nI -E '^.!.*[/ ](ba)?sh( |$$)' -- ':!vendor' | awk -F: '$$2 == 1 { print $$1 }'))
 DOCKERFILES = $(shell git ls-files -- ':(glob)**/Dockerfile*' ':!vendor')
@@ -177,6 +188,20 @@ fmt: $(GOLANGCI_LINT) $(SHFMT)
 	$(RUMDL) check --no-cache --fix .
 	$(TAPLO) format $(TOML_FILES)
 
+# Native equivalent of formatting, including the C sources that the existing
+# `fmt` target intentionally does not touch. Preserve every caller override.
+.PHONY: fmt-native
+fmt-native:
+	@$(MAKE) NATIVE_LINT=1 fmt
+	@$(MAKE) CLANG_FORMAT="$(CLANG_FORMAT)" clang-format-native
+
+.PHONY: clang-format-native
+clang-format-native: SHELL := bash
+clang-format-native: .SHELLFLAGS := -e -o pipefail -c
+clang-format-native:
+	@git ls-files -z -- '*.c' '*.h' '*.cpp' ':!vendor/**' ':!.obi-src/**' | \
+		while IFS= read -r -d '' file; do "$(CLANG_FORMAT)" -i "$$file"; done
+
 .PHONY: checkfmt
 checkfmt: $(GOLANGCI_LINT)
 	@echo '### check correct formatting and imports'
@@ -188,6 +213,25 @@ checkfmt: $(GOLANGCI_LINT)
 .PHONY: clang-tidy
 clang-tidy:
 	cd bpf && find . -type f \( -name '*.c' -o -name '*.h' \) ! -path "./bpfcore/*" | xargs $(CLANG_TIDY)
+
+# Native toolchain checks share the exact same lint recipes as `lint`; callers
+# can provision the executable tools on PATH (or override them individually).
+# Keep this sequential so clang-tidy never races lint's prerequisite installs.
+.PHONY: lint-native
+lint-native:
+	@$(MAKE) NATIVE_LINT=1 lint
+	@$(MAKE) clang-tidy
+
+.PHONY: lint-docker
+lint-docker:
+	@$(MAKE) NATIVE_LINT=0 lint
+	@$(MAKE) docker-clang-tidy
+
+# Keep the Renovate dependency policy check available without making it part of
+# ordinary/native lint (Flint is provisioned only in the CI job that runs it).
+.PHONY: check-renovate-deps
+check-renovate-deps:
+	@git ls-files -- . ':!.obi-src/**' ':!vendor/**' ':!internal/testgenerated/**' | flint checker renovate-deps --files-from -
 
 .PHONY: docker-clang-tidy
 docker-clang-tidy: obi-submodule
@@ -256,7 +300,7 @@ generate-beyla: $(BPF2GO)
 docker-generate: obi-submodule
 	@echo "### Generating files (submodule:  $(OBI_MODULE))"
 	$(if $(OBI_GENERATE_ALL),find $(OBI_MODULE)/pkg -name '*_bpfel*' -delete)
-	@cd $(OBI_MODULE) && make docker-generate
+	@$(MAKE) -C "$(OBI_MODULE)" docker-generate GEN_IMG="$(GEN_IMG)"
 	$(OCI_BIN) run --rm -u "$$(id -u):$$(id -g)" \
 		-v "$(PROJECT_DIR):/src:z" -w /src \
 		-e GOCACHE=/tmp/go-build -e GOPATH=/tmp/go -e GOTOOLCHAIN=auto \
@@ -319,10 +363,39 @@ vendor-obi-native: obi-submodule generate generate-obi-tests
 
 .PHONY: verify
 verify: prereqs vendor-obi
-	@$(MAKE) check-bpf2go-version lint test
+	@$(MAKE) check-bpf2go-version lint-docker test
 
 .PHONY: build
 build: verify
+	@$(MAKE) compile
+
+.PHONY: build-native
+# Keep generation, Java embedding, and compilation ordered: vendor refreshes
+# the embedded package, and compile requires the Java agent to be present.
+build-native:
+	@$(MAKE) vendor-obi-native
+	@$(MAKE) java-build
+	@$(MAKE) compile
+
+# Verified native flow mirrors the historical `mise run build` contract:
+# validate generator compatibility, run native lint and unit tests, then
+# generate/vendor OBI and Java inputs before compiling. Recursive makes make
+# these barriers explicit even when the caller uses `-j`.
+.PHONY: verify-native build-verified-native
+# Mise supplies this override for changed-file hk lint. Keep the Make default
+# as the complete native lint path for direct Make callers and CI.
+verify-native:
+	@$(MAKE) check-bpf2go-version
+	@$(MAKE) vendor-obi-native
+ifneq ($(strip $(VERIFY_NATIVE_LINT)),)
+	@$(VERIFY_NATIVE_LINT)
+else
+	@$(MAKE) lint-native
+endif
+	@$(MAKE) test
+
+build-verified-native: verify-native
+	@$(MAKE) java-build
 	@$(MAKE) compile
 
 .PHONY: all
@@ -363,7 +436,7 @@ JAVA_AGENT_PATCH_DIR := internal/java
 JAVA_AGENT_EMBED_DIR := vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded
 
 .PHONY: java-build
-java-build:
+java-build: obi-submodule
 	@echo "### Building Java agent"
 	mkdir -p $(JAVA_AGENT_EMBED_DIR)
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
@@ -378,19 +451,19 @@ java-docker-build:
 	$(OCI_BIN) build --output type=local,dest=$(JAVA_AGENT_EMBED_DIR) --target=export -f javaagent.Dockerfile .
 
 .PHONY: java-test
-java-test:
+java-test: obi-submodule
 	@echo "### Testing Java agent"
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
 	cd $(JAVA_AGENT_DIR) && gradle test
 
 .PHONY: java-spotless-check
-java-spotless-check:
+java-spotless-check: obi-submodule
 	@echo "### Checking Java code formatting"
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
 	cd $(JAVA_AGENT_DIR) && gradle spotlessCheck
 
 .PHONY: java-spotless-apply
-java-spotless-apply:
+java-spotless-apply: obi-submodule
 	@echo "### Formatting Java code"
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
 	cd $(JAVA_AGENT_DIR) && gradle spotlessApply
@@ -404,12 +477,12 @@ java-clean:
 java-verify: java-spotless-check java-test java-build
 
 .PHONY: test
-test: $(ENVTEST)
+test: $(ENVTEST) | test-output-dir
 	@echo "### Testing code"
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" go test -race -mod vendor -a ./... -coverpkg=./... -coverprofile $(TEST_OUTPUT)/cover.all.txt
 
 .PHONY: test-privileged
-test-privileged: $(ENVTEST)
+test-privileged: $(ENVTEST) | test-output-dir
 	@echo "### Testing code with privileged tests enabled"
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" PRIVILEGED_TESTS=true go test -race -mod vendor -a ./... -coverpkg=./... -coverprofile $(TEST_OUTPUT)/cover.all.txt
 
@@ -449,7 +522,7 @@ unit-test-matrix-json: $(GOTESTSUM)
 	@go list -mod vendor ./... | grep -v /internal/testgenerated/ | $(GOTESTSUM) tool ci-matrix --partitions $${PARTITIONS:-3} --timing-files=$(TEST_OUTPUT)/unit-test-shard-*.log
 
 .PHONY: run-unit-test-shard
-run-unit-test-shard: $(ENVTEST) $(GOTESTSUM)
+run-unit-test-shard: $(ENVTEST) $(GOTESTSUM) | test-output-dir
 	@echo "### Running unit test shard $(SHARD_ID)"
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" \
 	$(GOTESTSUM) \
@@ -457,6 +530,10 @@ run-unit-test-shard: $(ENVTEST) $(GOTESTSUM)
 		-- -race -mod vendor -a -coverpkg=./... \
 		-coverprofile $(TEST_OUTPUT)/cover-shard-$(SHARD_ID).all.txt \
 		$(strip $(UNIT_TEST_PACKAGES))
+
+.PHONY: test-output-dir
+test-output-dir:
+	mkdir -p "$(TEST_OUTPUT)/run"
 
 .PHONY: coverage-report
 coverage-report: cov-exclude-generated
@@ -609,14 +686,40 @@ itest-coverage-data:
 OATS_DIR := internal/testgenerated/oats
 OATS_SUITES := sql mongo redis kafka http memcached ai nats amqp
 OATS_TOOLS_DIR := $(PROJECT_DIR)/.tools/oats
-OATS_BIN := $(OATS_TOOLS_DIR)/oats
-GCX_BIN := $(OATS_TOOLS_DIR)/gcx
+OATS_BIN_EXPLICIT := $(if $(filter command line environment,$(origin OATS_BIN)),yes,)
+GCX_BIN_EXPLICIT := $(if $(filter command line environment,$(origin GCX_BIN)),yes,)
+OATS_PATH := $(shell command -v oats 2>/dev/null)
+GCX_PATH := $(shell command -v gcx 2>/dev/null)
+OATS_SUPPLIED := $(if $(OATS_BIN_EXPLICIT),yes,$(if $(OATS_PATH),yes,))
+GCX_SUPPLIED := $(if $(GCX_BIN_EXPLICIT),yes,$(if $(GCX_PATH),yes,))
+ifeq ($(OATS_SUPPLIED)$(GCX_SUPPLIED),yesyes)
+OATS_BIN ?= $(OATS_PATH)
+GCX_BIN ?= $(GCX_PATH)
+else
+OATS_BIN ?= $(OATS_TOOLS_DIR)/oats
+GCX_BIN ?= $(OATS_TOOLS_DIR)/gcx
+endif
 OATS_FINALIZER := $(OATS_TOOLS_DIR)/weaver-finalizer
 OATS_RUNNER = $(abspath $(OBI_MODULE))/scripts/run-oats-with-log.sh
 
 .PHONY: oats-install-tools
 oats-install-tools: obi-submodule
-	$(OBI_MODULE)/scripts/install-oats-tools.sh $(OATS_TOOLS_DIR)
+	@if [ "$(OATS_BIN_EXPLICIT)" = yes ] && ! command -v "$(OATS_BIN)" >/dev/null 2>&1; then \
+		echo "OATS_BIN is not executable or available on PATH: $(OATS_BIN)" >&2; exit 1; \
+	fi
+	@if [ "$(GCX_BIN_EXPLICIT)" = yes ] && ! command -v "$(GCX_BIN)" >/dev/null 2>&1; then \
+		echo "GCX_BIN is not executable or available on PATH: $(GCX_BIN)" >&2; exit 1; \
+	fi
+	@if [ "$(OATS_SUPPLIED)$(GCX_SUPPLIED)" = yesyes ] && command -v "$(OATS_BIN)" >/dev/null 2>&1 && command -v "$(GCX_BIN)" >/dev/null 2>&1; then \
+		echo '### Using supplied OATS and gcx executables'; \
+	else \
+		$(OBI_MODULE)/scripts/install-oats-tools.sh $(OATS_TOOLS_DIR); \
+	fi
+
+# Stable machine-readable source for generated task aliases.
+.PHONY: oats-suite-names
+oats-suite-names:
+	@printf '%s\n' $(OATS_SUITES)
 
 .PHONY: oats-build-finalizer
 oats-build-finalizer: vendor-obi

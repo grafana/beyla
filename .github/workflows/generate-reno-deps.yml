@@ -1,0 +1,46 @@
+name: Generate tracked Renovate dependency inventory
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  generate:
+    if: github.repository == 'grafana/beyla' && github.event.issue.pull_request != null && github.event.comment.body == '/generate-reno-deps'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Check out trusted default-branch workflow code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          submodules: false
+      - name: Validate trusted command and select exact-head PR artifact
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: set -o pipefail; python3 scripts/renovate-deps/generate.py check 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Get GitHub App token from Grafana's existing default permission set
+        id: app-token
+        if: steps.check.outcome == 'success'
+        uses: grafana/shared-workflows/actions/create-github-app-token@46f48da11e78ebdba7a8747ae456b11062fac83e # create-github-app-token/v0.3.1
+        with:
+          github_app: grafana-beyla-bot
+          permission_set: default
+      - name: Publish inventory with expected-head compare-and-swap
+        if: steps.check.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        shell: bash
+        run: set -o pipefail; python3 scripts/renovate-deps/generate.py publish 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

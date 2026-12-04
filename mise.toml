@@ -1,14 +1,63 @@
 [settings]
 idiomatic_version_file_enable_tools = ["go"]
+locked = true
 
 [tools]
+# Native provisioning pins for local Mise users; CI and Make defaults remain unchanged.
+# Go-built tools stay managed by internal/tools and are intentionally not duplicated here.
+shellcheck = "0.11.0"
+actionlint = "1.7.12"
+hadolint = "2.15.1"
+rumdl = "v0.3.7"
+taplo = "0.10.0"
 clang = "22.1.8"
 "conda:llvm-tools" = "23.1.6"
 clang-format = "23.1.6"
 java = "temurin-21.0.8+9.0.LTS"
 gradle = "9.9.3"
+# Provides the existing Renovate dependency policy checker.
+"aqua:grafana/flint" = "0.22.15"
+# Runtime for npm-backed tools (Renovate needs ^24.11.0 || ^26.13.0).
+node = "26.14.0"
+# hk 2.14.0 has no native Intel macOS artifact; use make lint there.
+hk = { version = "2.14.0", os = ["linux", "macos/arm64", "windows"] }
+
+# @yarnpkg/libzip@3.2.2 has an npm signature and matches Yarn's release commit,
+# but was published without provenance; exclude only that audited exception.
+[tools."npm:renovate"]
+version = "45.1.0"
+allow_builds = ["re2"]
+trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
 
 [tools."github:cpp-linter/clang-tools-static-binaries"]
 version = "2026.09.01-5fb8802d"
 matching = "clang-tidy-22_"
 bin = "clang-tidy"
+
+# Local lint uses hk for changed files; CI still runs full-repository Make checks.
+[tasks.lint]
+shell = "bash -euo pipefail -c"
+description = "Lint changed files with hk."
+run = "hk check -q --check --no-fail-fast"
+
+[tasks.lint.tools]
+golangci-lint = "2.15.0"
+shfmt = "3.14.1"
+# Pkl 0.33.1 has no Intel macOS artifact; keep the existing platform guard.
+pkl = { version = "0.33.1", os = ["linux", "macos/arm64", "windows"] }
+
+[tasks."lint:fix"]
+alias = "fmt"
+shell = "bash -euo pipefail -c"
+description = "Fix changed files with hk without staging changes."
+run = "hk fix -q --no-stage --no-fail-fast"
+
+[tasks."lint:fix".tools]
+golangci-lint = "2.15.0"
+shfmt = "3.14.1"
+# Pkl 0.33.1 has no Intel macOS artifact; keep the existing platform guard.
+pkl = { version = "0.33.1", os = ["linux", "macos/arm64", "windows"] }
+
+[tasks."clang:tidy"]
+description = "Run clang-tidy for changed BPF C files with hk."
+run = "hk check --step clang-tidy -q --check --no-fail-fast"

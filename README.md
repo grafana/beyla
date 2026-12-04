@@ -148,14 +148,15 @@ You should be able to query traces and metrics in your Grafana board.
 
 #### Minimum requirements
 
-- go 1.27
-- docker
+- Go 1.27
 - GNU make
+
+Docker is used by the legacy/default containerized targets such as `make docker-generate`, `make vendor-obi`, and `make build`. Native targets use locally available tools instead.
 
 #### Optional requirements
 
-- llvm >= 19
-- clang >= 19
+- clang, LLVM utilities including `llvm-strip`, and clang-tidy (see the native tool profile below)
+- For the full native build: a C compiler, JDK, and Gradle
 
 #### Common `Makefile` targets
 
@@ -165,7 +166,13 @@ Beyla's `Makefile` provides several specific-purpose build targets. The most com
 - `docker-generate` - regenerates the eBPF binaries (_preferred method_)
 - `generate` - regenerates the eBPF binaries [^1]
 - `compile` - compiles the `beyla` binary (but does not automatically regenerates the eBPF binaries)
-- `dev` - equivalent to `make generate && make compile-for-coverage`
+- `dev` - native generation followed by coverage-enabled compilation (`generate` + `compile-for-coverage`); does not build/embed the Java agent
+- `build-native` - native OBI generation/vendor, Java-agent build, and Beyla compilation (without the full verification flow)
+- `build-verified-native` - verified native build, including the repository's verification checks
+- `lint` - lint using native tools on `PATH`
+- `fmt` - format using native tools on `PATH`
+- `lint-native` - lint using native tools on `PATH`
+- `lint-docker` - use the Docker-backed lint toolchain
 - `test` - runs unit tests
 - `integration-test` - runs integration tests - may require `sudo`
 - `clang-format` - formats C (eBPF) source code[^1]
@@ -183,28 +190,44 @@ Tools are looked up in `PATH` and can be overridden through `make` variables, fo
 ```bash
 git clone https://github.com/grafana/beyla.git
 cd beyla/
-make dev
+mise trust
+mise install --locked
+mise run build
 ```
 
-As described in the previous section, `make dev` installs the tools it needs, regenerates the eBPF binaries and compiles a coverage-enabled `beyla`. Run `make install-hooks` to install the `clang-format` pre-commit hook.
-
-After a successful compilation, binaries can be found in the `bin/` subdirectory.
+`mise run build` runs the full verified native flow. `make build-native` is a faster native build that generates and vendors OBI, builds the Java agent, and compiles Beyla without the full verification flow. The same tools can be installed independently and placed on `PATH` if you do not use Mise. `make dev` remains a coverage-enabled development target (native generation plus Go compilation); it does not build/embed the Java agent and is not the full fresh-checkout build. Run `make install-hooks` only if you want to install the optional `clang-format` pre-commit hook; it does not replace an existing hook. After a successful compilation, binaries can be found in the `bin/` subdirectory.
 
 #### Using Mise (optional)
 
-[Mise](https://mise.jdx.dev) can install the tools that `make` looks up in `PATH`. `mise.toml` pins
-the exact versions of clang, llvm-tools, clang-format, clang-tidy, a JDK and Gradle, and reads the Go
-version from `go.mod`. There is no `mise.lock`, so the downloaded artifacts aren't pinned by checksum.
-Neither `make` nor CI uses Mise.
+[Mise](https://mise.jdx.dev) provides optional pinned tools and task wrappers. The profile pins native build/lint tools, JDK, Gradle, and related utilities; `mise.lock` records resolved versions and checksums. From a fresh checkout, review and trust the project configuration, then install its locked tools and inspect the available tasks (`mise run` task names replace the former `//` namespaces):
 
 ```bash
 mise trust
-mise install
-mise exec -- make generate
+mise install --locked
+mise tasks
 ```
 
-Overrides work as usual, for example `mise exec -- make clang-format CLANG_FORMAT=clang-format-22`.
-With [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise) in your shell, plain `make` uses the same tools.
+Available task wrappers provide concise entry points for the verified native build and lint, plus grouped Make tasks:
+
+```bash
+mise run build
+mise run lint
+mise run lint:fix
+mise run generate:force
+mise run java:build
+mise run java:spotless-check
+mise run oats:test:kafka
+```
+
+`mise tasks` lists the available tasks. Task wrappers are optional convenience aliases; direct Make targets remain independently usable. The Mise `build`, `verify`, and `test:shard` wrappers invoke host `python3`, so those tasks require Python 3; plain Make targets do not. `mise run build` and `mise run verify` keep the existing verified native sequence, using `hk` to lint changed files. On Intel Macs without a compatible `hk` release, those Mise tasks automatically fall back to the full native Make lint checks. `mise run lint` also checks changed files with `hk`; `mise run fmt` aliases `mise run lint:fix`, which applies available fixes without staging changes. `mise run clang:tidy` runs the `hk` lint step only on changed BPF files. These local Mise checks do not change the full-repository Make checks or CI. For standalone full-repository lint and BPF analysis, use `make lint` and `make clang-tidy`. Direct Make checks use native tools from `PATH`; `make lint-docker` is the explicit Docker-backed lint fallback. Native generation needs clang and LLVM utilities including `llvm-strip`; the full native build additionally needs a suitable C compiler, JDK, and Gradle for Java-agent native components. The Docker-backed `make build`, `make vendor-obi`, and explicit `make docker-generate` paths remain available independently of Mise. Normal CI uses locked Mise provisioning for its native build and full-repository lint path, with a separate smoke check for native building without Mise or Docker.
+
+If you already have a compatible system Clang and want Mise builds to use it instead of downloading Mise's managed `clang`, set `MISE_DISABLE_TOOLS=clang` before `mise install --locked` and subsequent Mise task runs, and set `CLANG=/path/to/clang` for build/generation commands. This disables only Mise's managed `clang`; other configured LLVM tools are unaffected, and native generation still needs compatible LLVM utilities such as `llvm-strip` on `PATH`.
+
+Locked provisioning pins tool versions and verifies downloaded artifacts, but installation may still need network access to source dependencies and approved download mirrors; it is not an offline build guarantee. Native builds on different distributions are not promised to produce byte-for-byte identical output.
+
+#### Updating Renovate's dependency inventory
+
+If the Renovate inventory check is stale, download the `renovate-deps-<CI attempt>` artifact from that check and apply its `renovate-deps.patch` with `git apply renovate-deps.patch`. This avoids installing Mise or Flint locally. After the trusted `/generate-reno-deps` handler has landed in `main`, contributors with write access can instead add the exact top-level PR comment `/generate-reno-deps` on an open PR in this repository; the bot commits only the inventory generated from that PR's current CI run and artifact. Fork PRs must use the patch workflow. Any new push needs a fresh matching CI run and artifact.
 
 #### Managing code dependencies to opentelemetry-ebpf-instrumentation
 
@@ -265,8 +288,7 @@ Go, shell, configuration, workflow, Dockerfile, and Markdown checks, along with 
 - `make clang-tidy` invokes `clang-tidy` on the C/eBPF code
 - `make docker-clang-tidy` invokes `clang-tidy` inside the generator image
 
-`shellcheck`, `actionlint`, `hadolint`, `rumdl` and `taplo` run in containers by default. To use locally installed
-binaries, override the corresponding `make` variable, for example `make lint-shell SHELLCHECK=shellcheck`.
+`make lint` and its individual Make lint targets use native tools from `PATH` by default. Use `make lint-docker` for the Docker-backed lint toolchain. Tool variables can also select explicit binaries, for example `make lint-shell SHELLCHECK=shellcheck`.
 
 The `pre-commit` git hook installed by `make install-hooks` invokes `clang-format`. You can also run it directly by using the `Makefile` `clang-format` target.
 

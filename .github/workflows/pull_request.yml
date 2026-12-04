@@ -252,6 +252,11 @@ jobs:
           go-version-file: go.mod
           cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
 
+      - name: Save Go path for the native smoke build
+        run: |
+          go_path=$(command -v go)
+          printf 'BEYLA_SMOKE_GO_BIN=%s\n' "${go_path%/*}" >> "$GITHUB_ENV"
+
       - name: Set up Java
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
@@ -283,9 +288,9 @@ jobs:
           EOF
             chmod +x "$sentinels/$tool"
           done
-          PATH="$sentinels:/usr/lib/llvm-19/bin:$PATH" \
-            OCI_BIN=docker \
-            make build-native CLANG=/usr/lib/llvm-19/bin/clang
+          export PATH="$sentinels:$BEYLA_SMOKE_GO_BIN:/usr/lib/llvm-19/bin:$PATH"
+          go version
+          OCI_BIN=docker make build-native CLANG=/usr/lib/llvm-19/bin/clang
           test -x bin/beyla
 
   lint-dashboard:

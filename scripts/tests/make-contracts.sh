@@ -36,6 +36,11 @@ for goal in all build verify lint fmt generate docker-generate vendor-obi vendor
   fi
 done
 
+# Make uses the Dockerfile's digest-pinned generator image.
+gen_img=$(sed -n 's/^ARG GEN_IMG=//p' "$root/Dockerfile")
+[[ $gen_img == *@sha256:* ]]
+grep -qF -- "--entrypoint /bin/sh $gen_img " <<<"$(make -n -C "$root" docker-generate)"
+
 # The integration matrix keeps multiple test paths as separate arguments,
 # including when a filename contains spaces.
 matrix_dir="$tmp/matrix inputs"

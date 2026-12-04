@@ -41,6 +41,9 @@ gen_img=$(sed -n 's/^ARG GEN_IMG=//p' "$root/Dockerfile")
 [[ $gen_img == *@sha256:* ]]
 grep -qF -- "--entrypoint /bin/sh $gen_img " <<<"$(make -n -C "$root" docker-generate)"
 
+# Shell linting also selects extensionless scripts by their shebang.
+grep -qE -- '--apply-ignore .*hooks/pre-commit( |$)' <<<"$(make -n -C "$root" lint-shell)"
+
 # The integration matrix keeps multiple test paths as separate arguments,
 # including when a filename contains spaces.
 matrix_dir="$tmp/matrix inputs"

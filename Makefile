@@ -27,12 +27,9 @@ IMG_NAME ?= beyla
 VERSION ?= dev
 IMG = $(IMG_REGISTRY)/$(IMG_ORG)/$(IMG_NAME):$(VERSION)
 
-# Override the value in `release-*` branches to a compatible version
-GEN_IMG_VERSION=latest
-
 # The generator is a container image that provides a reproducible environment for
 # building eBPF binaries
-GEN_IMG ?= ghcr.io/open-telemetry/obi-generator:$(GEN_IMG_VERSION)
+GEN_IMG ?= $(if $(GEN_IMG_VERSION),ghcr.io/open-telemetry/obi-generator:$(GEN_IMG_VERSION),$(shell sed -n 's/^ARG GEN_IMG=//p' $(PROJECT_DIR)/Dockerfile))
 
 COMPOSE_ARGS ?= -f internal/testgenerated/integration/docker-compose.yml
 

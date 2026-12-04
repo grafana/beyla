@@ -4,17 +4,17 @@
 files=$(git diff --cached --name-only --diff-filter=ACM | grep -v '^vendor' | grep -E '\.(c|cpp|h)$')
 
 if [ -n "$files" ]; then
-    echo "Running clang-format on:"
-    echo "$files"
+  echo "Running clang-format on:"
+  echo "$files"
 
-    # Run clang-format on the staged files
-    for file in $files; do
-        if git diff --quiet -- "$file"; then
-            clang-format -i "$file"
-            git add "$file"  # Re-add formatted files to staging
-        elif ! git show ":$file" | clang-format --dry-run -Werror --assume-filename="$file" >/dev/null 2>&1; then
-            echo "$file has unstaged changes, and its staged version is not formatted"
-            exit 1
-        fi
-    done
+  # Run clang-format on the staged files
+  for file in $files; do
+    if git diff --quiet -- "$file"; then
+      clang-format -i "$file"
+      git add "$file" # Re-add formatted files to staging
+    elif ! git show ":$file" | clang-format --dry-run -Werror --assume-filename="$file" >/dev/null 2>&1; then
+      echo "$file has unstaged changes, and its staged version is not formatted"
+      exit 1
+    fi
+  done
 fi

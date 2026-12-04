@@ -63,6 +63,24 @@ The package does not restart application services. Mode changes after
 installation are unsupported.
 In `sdk` mode, traces come from enrolled services; native Beyla span export is
 disabled, while Beyla metrics and host profiling remain enabled.
+New SDK-mode installations also opt enrolled Python services into the OpenTelemetry `process` resource detector.
+The bundled Python SDK refreshes process-dependent resource attributes after `fork()`, so prefork children report their own `process.pid`.
+Package upgrades add `BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true` to an existing SDK-mode `/etc/beyla/sdk.env` only when the setting is absent. An explicit value (including an empty value), comments, and unrelated settings are preserved. The upgrade does not restart application services; restart only the enrolled services you intend to instrument for the change to take effect.
+If the file is a symlink, contains invalid UTF-8, or includes multiline/continued values that make a safe edit ambiguous, the upgrade leaves it unchanged and prints a note; add the setting manually if desired.
+
+Applications using `OTEL_CONFIG_FILE` are not modified by the environment-mode opt-in.
+For declarative configuration, add the process detector only when the application's OpenTelemetry Python SDK supports it.
+
+```yaml
+resource:
+  detection/development:
+    detectors:
+      - process: {}
+```
+
+The bundled OpenTelemetry Python SDK version 1.45.2 detects `process.pid` at startup in declarative mode, but a prefork child can still report the parent PID when the SDK was initialized before the fork.
+A Python SDK release with declarative-configuration process-resource refresh after fork is required for correct child PIDs in that mode.
+The package does not modify application-owned configuration.
 
 The package stores Cloud credentials in root-owned, mode-0600 files; do not
 place tokens in command arguments or shell history. For unattended

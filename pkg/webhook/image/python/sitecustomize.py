@@ -175,6 +175,7 @@ def safe_remove_from_path(p):
 
 def initialize_auto_instrumentation(auto_instrumentation):
     """Initialize OpenTelemetry with optional Beyla service metadata detection."""
+    enable_process_resource_detector()
     try:
         from _beyla_otel.resource import initialize_with_resource_detection
     except Exception as e:
@@ -182,6 +183,27 @@ def initialize_auto_instrumentation(auto_instrumentation):
         auto_instrumentation.initialize()
         return
     initialize_with_resource_detection(auto_instrumentation.initialize)
+
+
+def enable_process_resource_detector():
+    """Append the process detector for opted-in env-mode SDK configuration."""
+    if os.environ.get('OTEL_CONFIG_FILE'):
+        return
+    if os.environ.get('BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR', '').lower() != 'true':
+        return
+
+    variable = 'OTEL_EXPERIMENTAL_RESOURCE_DETECTORS'
+    configured = os.environ.get(variable, '')
+    detectors = [item.strip() for item in configured.split(',') if item.strip()]
+    # The pinned SDK expands '*' to every registered detector, including process.
+    if 'process' in detectors or '*' in detectors:
+        return
+    if configured.strip():
+        separator = '' if configured.rstrip().endswith(',') else ','
+        configured += separator + 'process'
+    else:
+        configured = 'process'
+    os.environ[variable] = configured
 
 def verify_and_load():
     """Function to check dependency conflicts."""

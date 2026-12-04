@@ -4,6 +4,7 @@
 import os
 from pathlib import Path
 import re
+import sys
 import tempfile
 
 
@@ -46,6 +47,67 @@ def atomic_secret(path: Path, contents: str) -> None:
     finally:
         if os.path.exists(temp_name):
             os.unlink(temp_name)
+
+
+def migrate_sdk_process_detector() -> None:
+    """Add the default detector opt-in to an existing SDK environment safely."""
+    if not STATE.exists() or STATE.joinpath("mode").read_text(encoding="utf-8").strip() != "sdk":
+        return
+    path = ETC / "sdk.env"
+    def manual_note(reason: str) -> None:
+        print(
+            f"beyla: skipping process detector migration for {path} ({reason}); "
+            "add BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true manually if desired",
+            file=sys.stderr,
+        )
+
+    if path.is_symlink():
+        manual_note("it is a symlink")
+        return
+    if not path.is_file():
+        manual_note("it is missing or not a regular file")
+        return
+    raw = path.read_bytes()
+    try:
+        contents = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        manual_note("it is not valid UTF-8")
+        return
+    key = re.compile(r"^\s*BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR\s*=")
+    for physical_line in contents.split("\n"):
+        line = physical_line[:-1] if physical_line.endswith("\r") else physical_line
+        stripped = line.lstrip()
+        if not stripped or stripped.startswith(("#", ";")):
+            continue
+        if key.match(line):
+            return
+        # A leading quote starts a systemd quoted value; if it is not safely
+        # closed on this physical line, later lines may be part of its value.
+        equals = line.find("=")
+        value = line[equals + 1:].lstrip() if equals >= 0 else ""
+        if value.startswith(("'", '"')):
+            quote = value[0]
+            escaped = False
+            closed = False
+            for char in value[1:]:
+                if quote == '"' and escaped:
+                    escaped = False
+                elif quote == '"' and char == "\\":
+                    escaped = True
+                elif char == quote:
+                    closed = True
+                    break
+            if not closed:
+                manual_note("it contains a multiline quoted value")
+                return
+        # An odd run of trailing backslashes continues an unquoted value.
+        slashes = len(line) - len(line.rstrip("\\"))
+        if slashes % 2:
+            manual_note("it contains a continued value")
+            return
+    addition = b"BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true\n"
+    separator = b"" if not raw or raw.endswith(b"\n") else b"\n"
+    atomic_secret(path, (raw + separator + addition).decode("utf-8"))
 
 
 FLEET_BEGIN = "// beyla fleet-managed begin"
@@ -182,6 +244,7 @@ def main() -> None:
             "OTEL_INJECTOR_CONFIG_FILE=" + systemd_value(
                 "/opt/beyla/sdk/dist/injector/otelinject.conf"
             ),
+            "BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true",
             "LD_PRELOAD=" + systemd_value("/opt/beyla/sdk/dist/injector/libotelinject.so"),
         ]
     ) + "\n"
@@ -218,4 +281,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--migrate-sdk-env"]:
+        migrate_sdk_process_detector()
+    elif not sys.argv[1:]:
+        main()
+    else:
+        raise SystemExit("usage: configure.py [--migrate-sdk-env]")

@@ -46,6 +46,10 @@ run = "make vendor-obi-native"
 description = "Vendor OBI, then check bpf2go, lint and run the unit tests"
 run = "make verify"
 
+[tasks.lint]
+description = "Run make lint with the linters provisioned by mise"
+run = "make lint SHELLCHECK=shellcheck HADOLINT=hadolint RUMDL=rumdl TAPLO=taplo ACTIONLINT=actionlint"
+
 [tasks.test]
 description = "Run the unit tests"
 run = "make test"

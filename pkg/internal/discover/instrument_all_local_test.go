@@ -3,7 +3,6 @@ package discover
 import (
 	"context"
 	"os"
-	"runtime"
 	"testing"
 	"testing/synctest"
 
@@ -51,9 +50,6 @@ func TestLocalPIDSelectorLifecycle(t *testing.T) {
 
 // TestLocalSelectionSharesSocketSnapshots verifies independent consumers and delayed socket admission.
 func TestLocalSelectionSharesSocketSnapshots(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("requires Linux procfs")
-	}
 	selector := obiDiscover.NewDynamicSelector()
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())

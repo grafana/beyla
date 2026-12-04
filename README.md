@@ -144,22 +144,11 @@ You should be able to query traces and metrics in your Grafana board.
 
 ## Building Beyla from scratch
 
-### Build hosts and runtime
-
-Linux and macOS arm64 (Apple Silicon) are supported build hosts for the full
-quickstart below. On both, Mise builds a Linux binary without Docker. Beyla's
-eBPF runtime runs on Linux, not on macOS.
-
-Native Windows is not a supported build host: the pinned `bpf2go` tool fails to
-install because its Go build constraints exclude Windows. WSL has not been
-verified.
-
 ### Development environment requirements
 
 #### Required tools
 
-- [mise](https://mise.jdx.dev/) (required by the documented build workflow;
-  installs Beyla's pinned Go and native eBPF toolchains)
+- [mise](https://mise.jdx.dev/) (installs Beyla's pinned Go and native eBPF toolchains)
 - GNU make, for invoking the pinned OBI submodule's BPF-generation interface
 
 After cloning the repository, install the complete pinned toolchain across the
@@ -168,12 +157,6 @@ repository's Mise roots with:
 ```shell
 mise install --monorepo
 ```
-
-To reclaim disk space, see Mise's docs on [clearing cached data][mise cache]
-and [removing unused tool versions][mise prune].
-
-[mise cache]: https://mise.jdx.dev/cli/cache/clear.html
-[mise prune]: https://mise.jdx.dev/cli/prune.html
 
 When a task needs a pinned tool that is not installed yet, Mise installs it
 automatically. In CI, jobs select exact tool sets through named profiles in the
@@ -185,8 +168,9 @@ do not use `KEY=value` task arguments to set environment variables. Normal
 `[env]` defaults treat an empty value as omitted, while build-only
 `GOOS`/`GOARCH` overrides preserve an explicitly empty value.
 
-Beyla's default build uses Mise's pinned native Clang/LLVM tools; Docker remains
-available for image builds and container-backed integration tests.
+Docker is optional for local development. It is used by image-building and
+container-backed integration tasks, but Beyla's default development workflow
+generates BPF bindings with the pinned native Clang/LLVM tools managed by Mise.
 
 #### Common Mise tasks
 

@@ -3,7 +3,6 @@ package discover
 import (
 	"log/slog"
 	"os"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -268,9 +267,6 @@ func TestSurveySocketFilterNonRoot(t *testing.T) {
 }
 
 func TestSurveyProcessStartTime(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("requires Linux procfs")
-	}
 	start, err := processStartTime(app.PID(os.Getpid()))
 	require.NoError(t, err)
 	assert.Positive(t, start)
@@ -341,9 +337,6 @@ func TestSurveySocketFilterAliasPIDReuse(t *testing.T) {
 }
 
 func TestSurveySocketFilterUsesOBIPIDRegistry(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("requires Linux procfs")
-	}
 	pid := app.PID(os.Getpid())
 	start, err := processStartTime(pid)
 	require.NoError(t, err)

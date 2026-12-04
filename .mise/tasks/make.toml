@@ -3,15 +3,11 @@
 
 ["build"]
 description = "Build with local native tools."
-run = "make build-verified-native"
+run = "python3 scripts/mise_make_tasks.py --dispatch build"
 
 ["build:verified-native"]
 description = "Build with locally provisioned native tools."
-run = "make build-verified-native"
-
-["clang:tidy"]
-description = "Run clang-tidy."
-run = "make clang-tidy"
+run = "python3 scripts/mise_make_tasks.py --dispatch build:verified-native"
 
 ["compile"]
 description = "Compile Beyla."
@@ -24,10 +20,6 @@ run = "make compile-for-coverage"
 ["dev"]
 description = "Build the development coverage binary."
 run = "make dev"
-
-["fmt"]
-description = "Format using local native tools."
-run = "make fmt-native"
 
 ["generate"]
 description = "Generate source files."
@@ -56,18 +48,6 @@ run = "make java-spotless-check"
 ["java:test"]
 description = "Run Java-agent tests."
 run = "make java-test"
-
-["lint"]
-description = "Run lint with local native tools."
-run = "make lint-native"
-
-["lint:fix"]
-description = "Format using local native tools."
-run = "make fmt-native"
-
-["lint:native"]
-description = "Run lint with local native tools."
-run = "make lint-native"
 
 ["oats:test"]
 description = "Run all OATS suites."
@@ -245,8 +225,8 @@ run = "make vendor-obi-native"
 
 ["verify"]
 description = "Run verification with local native tools."
-run = "make verify-native"
+run = "python3 scripts/mise_make_tasks.py --dispatch verify"
 
 ["verify:native"]
 description = "Run verification with local native tools."
-run = "make verify-native"
+run = "python3 scripts/mise_make_tasks.py --dispatch verify:native"

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -22,21 +24,16 @@ OUTPUT = ROOT / ".mise/tasks/make.toml"
 TASKS = {
     "build": ("build-verified-native", "Build with local native tools."),
     "build:verified-native": ("build-verified-native", "Build with locally provisioned native tools."),
-    "clang:tidy": ("clang-tidy", "Run clang-tidy."),
     "compile": ("compile", "Compile Beyla."),
     "compile:coverage": ("compile-for-coverage", "Compile Beyla with coverage instrumentation."),
     "dev": ("dev", "Build the development coverage binary."),
-    "fmt": ("fmt-native", "Format using local native tools."),
     "generate": ("generate", "Generate source files."),
     "generate:force": ("generate", "Force source generation."),
     "image:dev-build": ("dev-image-build", "Build the development container image."),
     "java:build": ("java-build", "Build the Java agent."),
     "java:spotless-check": ("java-spotless-check", "Check Java formatting."),
     "java:spotless-apply": ("java-spotless-apply", "Apply Java formatting."),
-    "lint:fix": ("fmt-native", "Format using local native tools."),
     "java:test": ("java-test", "Run Java-agent tests."),
-    "lint": ("lint-native", "Run lint with local native tools."),
-    "lint:native": ("lint-native", "Run lint with local native tools."),
     "test": ("test", "Run unit tests."),
     "test:privileged": ("test-privileged", "Run privileged tests."),
     "test:shard": ("run-unit-test-shard", "Run a unit-test shard; accepts --shard-id and --packages."),
@@ -45,6 +42,15 @@ TASKS = {
     "vendor:obi": ("vendor-obi-native", "Refresh the OBI vendored sources with native tools."),
     "oats:test": ("oats-test", "Run all OATS suites."),
 }
+
+
+def native_lint_override() -> str:
+    # hk has no Intel macOS artifact. Do not retry native lint for failures from
+    # hk on supported hosts: only select the fallback when the tool is absent.
+    intel_macos = platform.system() == "Darwin" and platform.machine() == "x86_64"
+    if intel_macos and shutil.which("hk") is None:
+        return "VERIFY_NATIVE_LINT="
+    return "VERIFY_NATIVE_LINT=mise run lint"
 
 
 def makefile_suites() -> list[str]:
@@ -85,7 +91,7 @@ def render() -> str:
                 "",
                 f"[{toml_quote(name)}]",
                 f"description = {toml_quote(description)}",
-                f"run = {toml_quote(f'python3 scripts/mise_make_tasks.py --dispatch {name}') if name == 'test:shard' else toml_quote(f'make {tasks_target}')}",
+                f"run = {toml_quote(f'python3 scripts/mise_make_tasks.py --dispatch {name}') if name in ('test:shard', 'build', 'build:verified-native', 'verify', 'verify:native') else toml_quote(f'make {tasks_target}')}",
             ]
         )
         if name == "test:shard":
@@ -122,6 +128,8 @@ def dispatch(name: str, args: list[str]) -> int:
         target = "oats-test-debug" if suite == "debug" else f"oats-test-{suite}"
     else:
         raise RuntimeError(f"unknown public task: {name}")
+    if name in ("build", "build:verified-native", "verify", "verify:native"):
+        args = [native_lint_override(), *args]
     if name == "generate:force":
         args = ["FORCE=1", *args]
     if name == "test:shard":

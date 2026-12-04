@@ -266,6 +266,8 @@ docker-generate: obi-submodule
 	@$(MAKE) vendor-obi-generated
 
 .PHONY: vendor-obi-generated
+vendor-obi-generated: SHELL := bash
+vendor-obi-generated: .SHELLFLAGS := -o pipefail -c
 vendor-obi-generated:
 	@echo "### Copying generated eBPF files into vendor..."
 	cd $(OBI_MODULE) && find pkg \( -name '*_bpfel.go' -o -name '*_bpfel.o' -o -name '*_bpfeb.go' -o -name '*_bpfeb.o' \) | \

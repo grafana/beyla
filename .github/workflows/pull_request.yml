@@ -31,8 +31,8 @@ jobs:
           cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
       - name: Set up LLVM
         run: |
-          brew install llvm
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          brew install llvm@22
+          echo "$(brew --prefix llvm@22)/bin" >> "$GITHUB_PATH"
       - name: Generate and vendor OBI
         run: make vendor-obi-native
       - name: Verify generated and Linux-only vendored OBI outputs

@@ -193,7 +193,8 @@ After a successful compilation, binaries can be found in the `bin/` subdirectory
 #### Using Mise (optional)
 
 [Mise](https://mise.jdx.dev) can install the tools that `make` looks up in `PATH`. `mise.toml` pins
-clang, llvm-tools, clang-format, clang-tidy, a JDK and Gradle, and reads the Go version from `go.mod`.
+the exact versions of clang, llvm-tools, clang-format, clang-tidy, a JDK and Gradle, and reads the Go
+version from `go.mod`. There is no `mise.lock`, so the downloaded artifacts aren't pinned by checksum.
 Neither `make` nor CI uses Mise.
 
 ```bash

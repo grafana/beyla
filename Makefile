@@ -382,10 +382,16 @@ build-native:
 # generate/vendor OBI and Java inputs before compiling. Recursive makes make
 # these barriers explicit even when the caller uses `-j`.
 .PHONY: verify-native build-verified-native
+# Mise supplies this override for changed-file hk lint. Keep the Make default
+# as the complete native lint path for direct Make callers and CI.
 verify-native:
 	@$(MAKE) check-bpf2go-version
 	@$(MAKE) vendor-obi-native
+ifneq ($(strip $(VERIFY_NATIVE_LINT)),)
+	@$(VERIFY_NATIVE_LINT)
+else
 	@$(MAKE) lint-native
+endif
 	@$(MAKE) test
 
 build-verified-native: verify-native
@@ -430,7 +436,7 @@ JAVA_AGENT_PATCH_DIR := internal/java
 JAVA_AGENT_EMBED_DIR := vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded
 
 .PHONY: java-build
-java-build:
+java-build: obi-submodule
 	@echo "### Building Java agent"
 	mkdir -p $(JAVA_AGENT_EMBED_DIR)
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
@@ -445,19 +451,19 @@ java-docker-build:
 	$(OCI_BIN) build --output type=local,dest=$(JAVA_AGENT_EMBED_DIR) --target=export -f javaagent.Dockerfile .
 
 .PHONY: java-test
-java-test:
+java-test: obi-submodule
 	@echo "### Testing Java agent"
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
 	cd $(JAVA_AGENT_DIR) && gradle test
 
 .PHONY: java-spotless-check
-java-spotless-check:
+java-spotless-check: obi-submodule
 	@echo "### Checking Java code formatting"
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
 	cd $(JAVA_AGENT_DIR) && gradle spotlessCheck
 
 .PHONY: java-spotless-apply
-java-spotless-apply:
+java-spotless-apply: obi-submodule
 	@echo "### Formatting Java code"
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
 	cd $(JAVA_AGENT_DIR) && gradle spotlessApply
@@ -682,10 +688,13 @@ OATS_SUITES := sql mongo redis kafka http memcached ai nats amqp
 OATS_TOOLS_DIR := $(PROJECT_DIR)/.tools/oats
 OATS_BIN_EXPLICIT := $(if $(filter command line environment,$(origin OATS_BIN)),yes,)
 GCX_BIN_EXPLICIT := $(if $(filter command line environment,$(origin GCX_BIN)),yes,)
-OATS_PATH_PAIR := $(shell command -v oats >/dev/null 2>&1 && command -v gcx >/dev/null 2>&1 && echo yes)
-ifeq ($(OATS_PATH_PAIR),yes)
-OATS_BIN ?= $(shell command -v oats)
-GCX_BIN ?= $(shell command -v gcx)
+OATS_PATH := $(shell command -v oats 2>/dev/null)
+GCX_PATH := $(shell command -v gcx 2>/dev/null)
+OATS_SUPPLIED := $(if $(OATS_BIN_EXPLICIT),yes,$(if $(OATS_PATH),yes,))
+GCX_SUPPLIED := $(if $(GCX_BIN_EXPLICIT),yes,$(if $(GCX_PATH),yes,))
+ifeq ($(OATS_SUPPLIED)$(GCX_SUPPLIED),yesyes)
+OATS_BIN ?= $(OATS_PATH)
+GCX_BIN ?= $(GCX_PATH)
 else
 OATS_BIN ?= $(OATS_TOOLS_DIR)/oats
 GCX_BIN ?= $(OATS_TOOLS_DIR)/gcx
@@ -701,7 +710,7 @@ oats-install-tools: obi-submodule
 	@if [ "$(GCX_BIN_EXPLICIT)" = yes ] && ! command -v "$(GCX_BIN)" >/dev/null 2>&1; then \
 		echo "GCX_BIN is not executable or available on PATH: $(GCX_BIN)" >&2; exit 1; \
 	fi
-	@if command -v "$(OATS_BIN)" >/dev/null 2>&1 && command -v "$(GCX_BIN)" >/dev/null 2>&1; then \
+	@if [ "$(OATS_SUPPLIED)$(GCX_SUPPLIED)" = yesyes ] && command -v "$(OATS_BIN)" >/dev/null 2>&1 && command -v "$(GCX_BIN)" >/dev/null 2>&1; then \
 		echo '### Using supplied OATS and gcx executables'; \
 	else \
 		$(OBI_MODULE)/scripts/install-oats-tools.sh $(OATS_TOOLS_DIR); \

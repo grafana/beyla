@@ -58,6 +58,31 @@ java_line=$(grep -nF 'make java-build' <<<"$verified" | head -1 | cut -d: -f1)
 compile_line=$(grep -nF 'make compile' <<<"$verified" | head -1 | cut -d: -f1)
 [[ $check_line -lt $vendor_line && $vendor_line -lt $lint_line && $lint_line -lt $test_line && $test_line -lt $java_line && $java_line -lt $compile_line ]]
 
+# Standalone Java targets initialize OBI before touching its Java source tree.
+java_fixture="$tmp/java-repo"
+mkdir -p "$java_fixture/internal/java" "$java_fixture/bin"
+touch "$java_fixture/internal/java/Fixture.java"
+cp "$root/Makefile" "$root/go.mod" "$java_fixture/"
+cat >"$java_fixture/bin/git" <<'SH'
+#!/usr/bin/env bash
+if [[ $* == submodule* ]]; then echo "git $*" >>"$JAVA_SEQUENCE"; fi
+if [[ $* == *'submodule update'* ]]; then mkdir -p .obi-src/pkg/internal/java; fi
+SH
+cat >"$java_fixture/bin/gradle" <<'SH'
+#!/usr/bin/env bash
+echo "gradle $*" >>"$JAVA_SEQUENCE"
+if [[ $* == build* ]]; then mkdir -p build; touch build/obi-java-agent.jar; fi
+SH
+chmod +x "$java_fixture/bin/git" "$java_fixture/bin/gradle"
+for target in java-build java-test java-spotless-check java-spotless-apply; do
+  rm -f "$tmp/java-sequence"
+  rm -rf "$java_fixture/.obi-src"
+  JAVA_SEQUENCE="$tmp/java-sequence" PATH="$java_fixture/bin:$PATH" run_make -C "$java_fixture" "$target"
+  [[ $(sed -n '1p' "$tmp/java-sequence") == 'git submodule sync --recursive' ]]
+  [[ $(sed -n '2p' "$tmp/java-sequence") == 'git submodule update --init --recursive' ]]
+  [[ $(sed -n '3p' "$tmp/java-sequence") == gradle\ * ]]
+done
+
 native_lint=$(make -n -C "$root" lint-native 2>&1)
 grep -qF 'make NATIVE_LINT=1 lint' <<<"$native_lint"
 grep -qF 'shellcheck ' <<<"$native_lint"
@@ -269,19 +294,50 @@ cat >"$fixture/.tools/oats/oats" <<'SH'
 printf '%s|%s|%s\n' "$PWD" "$*" "${OATS_ARTIFACT_DIR:-}" >>"$OATS_CALL_LOG"
 SH
 chmod +x "$fixture/.obi-src/scripts/run-oats-with-log.sh" "$fixture/.tools/oats/oats"
-cat >"$fixture/.obi-src/scripts/install-oats-tools.sh" <<'SH'
-#!/usr/bin/env bash
-echo 'unexpected OATS download' >&2
-exit 99
-SH
-chmod +x "$fixture/.obi-src/scripts/install-oats-tools.sh"
-# Existing selected executables are used as a pair and suppress downloading.
+# Project-managed cache files are never trusted as the authoritative OBI install.
 cat >"$fixture/.tools/oats/gcx" <<'SH'
 #!/usr/bin/env bash
 exit 0
 SH
-chmod +x "$fixture/.tools/oats/gcx"
-run_make -C "$fixture" -o obi-submodule oats-install-tools
+chmod +x "$fixture/.tools/oats/oats" "$fixture/.tools/oats/gcx"
+cat >"$fixture/.obi-src/scripts/install-oats-tools.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+echo install >>"$OATS_INSTALL_LOG"
+SH
+chmod +x "$fixture/.obi-src/scripts/install-oats-tools.sh"
+# Even a complete stale project cache is refreshed by OBI's pinned installer.
+OATS_INSTALL_LOG="$tmp/oats-install" run_make -C "$fixture" -o obi-submodule oats-install-tools
+[[ $(cat "$tmp/oats-install") == install ]]
+# Restore the argument recorder after proving the cache refresh path.
+cat >"$fixture/.tools/oats/oats" <<'SH'
+#!/usr/bin/env bash
+printf '%s|%s|%s\n' "$PWD" "$*" "${OATS_ARTIFACT_DIR:-}" >>"$OATS_CALL_LOG"
+SH
+chmod +x "$fixture/.tools/oats/oats"
+# A complete PATH pair bypasses installation.
+mkdir -p "$tmp/oats-path"
+cat >"$tmp/oats-path/oats" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$OATS_CALL_LOG"
+SH
+printf '#!/bin/sh\nexit 0\n' >"$tmp/oats-path/gcx"
+chmod +x "$tmp/oats-path/oats" "$tmp/oats-path/gcx"
+OATS_INSTALL_LOG="$tmp/oats-path-install" PATH="$tmp/oats-path:$PATH" run_make -C "$fixture" -o obi-submodule oats-install-tools
+[[ ! -e "$tmp/oats-path-install" ]]
+OATS_CALL_LOG="$tmp/oats-path-call" PATH="$tmp/oats-path:$PATH" run_make -C "$fixture" -o oats-prereq oats-test-sql
+grep -qF -- "--gcx $tmp/oats-path/gcx" "$tmp/oats-path-call"
+# A complete explicit pair bypasses installation; a partial override does not
+# silently combine with the other project-cache executable.
+OATS_INSTALL_LOG="$tmp/oats-explicit-install" run_make -C "$fixture" -o obi-submodule oats-install-tools \
+  OATS_BIN="$tmp/oats-path/oats" GCX_BIN="$tmp/oats-path/gcx"
+[[ ! -e "$tmp/oats-explicit-install" ]]
+mkdir -p "$tmp/gcx-only"
+cp "$tmp/oats-path/gcx" "$tmp/gcx-only/gcx"
+OATS_INSTALL_LOG="$tmp/oats-mixed-install" PATH="$tmp/gcx-only:/usr/bin:/bin" run_make -C "$fixture" -o obi-submodule oats-install-tools OATS_BIN="$tmp/oats-path/oats"
+[[ ! -e "$tmp/oats-mixed-install" ]]
+OATS_INSTALL_LOG="$tmp/oats-partial-install" PATH="/usr/bin:/bin" run_make -C "$fixture" -o obi-submodule oats-install-tools OATS_BIN="$tmp/oats-path/oats"
+[[ $(cat "$tmp/oats-partial-install") == install ]]
 if make -s -C "$fixture" -o obi-submodule oats-install-tools OATS_BIN="$fixture/missing-oats" >"$tmp/oats-invalid.log" 2>&1; then
   echo 'oats-install-tools accepted a missing explicit OATS_BIN' >&2
   exit 1
@@ -298,14 +354,14 @@ oats_args() {
 }
 for suite in "${suites[@]}"; do
   suite_dir="$fixture/internal/testgenerated/oats/$suite"
-  OATS_CALL_LOG="$tmp/oats-$suite" run_make -C "$fixture" -o oats-prereq "oats-test-$suite"
+  OATS_CALL_LOG="$tmp/oats-$suite" run_make -C "$fixture" -o oats-prereq "oats-test-$suite" OATS_BIN="$fixture/.tools/oats/oats" GCX_BIN="$fixture/.tools/oats/gcx"
   [[ $(cat "$tmp/oats-$suite") == "$suite_dir|$(oats_args 5m '')|$suite_dir/build" ]]
   [[ -f "$suite_dir/build/oats.log" ]]
 done
-OATS_CALL_LOG="$tmp/oats-timeout" TESTCASE_TIMEOUT=7m run_make -C "$fixture" -o oats-prereq oats-test-sql
+OATS_CALL_LOG="$tmp/oats-timeout" TESTCASE_TIMEOUT=7m run_make -C "$fixture" -o oats-prereq oats-test-sql OATS_BIN="$fixture/.tools/oats/oats" GCX_BIN="$fixture/.tools/oats/gcx"
 grep -qF -- "--timeout 7m " "$tmp/oats-timeout"
 kafka_dir="$fixture/internal/testgenerated/oats/kafka"
-OATS_CALL_LOG="$tmp/oats-debug" run_make -C "$fixture" -o oats-prereq oats-test-debug
+OATS_CALL_LOG="$tmp/oats-debug" run_make -C "$fixture" -o oats-prereq oats-test-debug OATS_BIN="$fixture/.tools/oats/oats" GCX_BIN="$fixture/.tools/oats/gcx"
 [[ $(cat "$tmp/oats-debug") == "$kafka_dir|$(oats_args 1h ' --pause-on-failure')|$kafka_dir/build" ]]
 
 # The OATS matrix lists every generated suite directory.

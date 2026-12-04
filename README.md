@@ -193,8 +193,8 @@ After a successful compilation, binaries can be found in the `bin/` subdirectory
 #### Using Mise (optional)
 
 [Mise](https://mise.jdx.dev) can install the tools that `make` looks up in `PATH`. `mise.toml` pins
-the exact versions of clang, llvm-tools, clang-format, clang-tidy, a JDK and Gradle, and reads the Go
-version from `go.mod`. There is no `mise.lock`, so the downloaded artifacts aren't pinned by checksum.
+the exact versions of clang, llvm-tools, clang-format, clang-tidy, a JDK, Gradle and the linters that
+`make lint` runs as container images, and reads the Go version from `go.mod`. There is no `mise.lock`, so the downloaded artifacts aren't pinned by checksum.
 Neither `make` nor CI uses Mise.
 
 ```bash
@@ -205,6 +205,9 @@ mise exec -- make generate
 
 Overrides work as usual, for example `mise exec -- make clang-format CLANG_FORMAT=clang-format-22`.
 With [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise) in your shell, plain `make` uses the same tools.
+
+`mise tasks` lists the tasks that run common `make` targets, for example `mise run generate -- FORCE=1`.
+`mise run lint` runs `make lint` with the linters installed by Mise instead of their container images.
 
 #### Managing code dependencies to opentelemetry-ebpf-instrumentation
 

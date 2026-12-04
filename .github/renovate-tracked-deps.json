@@ -122,6 +122,13 @@
         "ubuntu"
       ]
     },
+    ".github/workflows/generate-reno-deps.yml": {
+      "github-actions": [
+        "actions/checkout",
+        "grafana/shared-workflows",
+        "ubuntu"
+      ]
+    },
     ".github/workflows/grot-handoff-approval-test.yml": {
       "github-actions": [
         "ubuntu"
@@ -404,6 +411,11 @@
         "go",
         "grafana/shared-workflows",
         "ubuntu"
+      ]
+    },
+    ".mise/locks/npm-renovate/45.1.0~026f02c4/package.json": {
+      "npm": [
+        "renovate"
       ]
     },
     "Dockerfile": {
@@ -1136,13 +1148,17 @@
         "clang-format",
         "conda:llvm-tools",
         "github:cpp-linter/clang-tools-static-binaries",
+        "golangci-lint",
         "gradle",
         "hadolint",
+        "hk",
         "java",
         "node",
         "npm:renovate",
+        "pkl",
         "rumdl",
         "shellcheck",
+        "shfmt",
         "taplo"
       ]
     },

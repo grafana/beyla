@@ -28,16 +28,37 @@ SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_ATTEMPTS = 2
 MAX_FILES = 8
-MAX_FILE_BYTES = 32_000
+MAX_FILE_BYTES = 48 * 1024
 MAX_TOTAL_BYTES = 96_000
 MAX_UPDATE_FILE_BYTES = 2_000_000
 MAX_UPDATE_TOTAL_BYTES = 20_000_000
 MAX_UPDATE_FILES = 500
 MAX_CONTEXT_BYTES = 96_000
+MAX_CONTEXT_FILE_BYTES = 64 * 1024
+MAX_CONTEXT_REFERENCE_BYTES = 4 * 1024
+MAX_CONTEXT_LOG_BYTES = 12 * 1024
 MAX_LOG_BYTES = 2_000_000
 MAX_LOG_JOBS = 4
+MAX_OMITTED_JOB_SAMPLES = 8
+MAX_JOB_NAME_CHARS = 128
+MAX_STEP_NAME_CHARS = 120
 MAX_LOG_LINES = 50
 MAX_LOG_LINE_CHARS = 500
+AGGREGATE_JOB_NAMES = frozenset(
+    {
+        "Beyla core CI",
+        "Beyla integration CI",
+        "Beyla ARM integration CI",
+        "Beyla Kubernetes integration CI",
+        "Beyla OATS CI",
+        "Beyla VM integration CI",
+        "Beyla x86 integration CI",
+    }
+)
+OBI_REFERENCE_PATHS = {
+    "Rust": "vendor/go.opentelemetry.io/obi/pkg/obi/config.go",
+    "Discovery": "vendor/go.opentelemetry.io/obi/pkg/appolly/services/criteria.go",
+}
 UPDATER_EXECUTABLE_ALLOWLIST = frozenset(
     {
         "scripts/generate-obi-tests.sh",
@@ -222,7 +243,7 @@ def validate_manifest(
         except UnicodeError as exc:
             raise RepairError("Repair change is not valid UTF-8.") from exc
         if len(encoded) > MAX_FILE_BYTES:
-            raise RepairError("A repair file exceeds the 32 KB limit.")
+            raise RepairError("A repair file exceeds the 48 KB limit.")
         total += len(encoded)
     if total > MAX_TOTAL_BYTES:
         raise RepairError("Repair manifest exceeds the 96 KB total limit.")
@@ -495,32 +516,290 @@ def excerpts_from_log(data: bytes) -> list[str]:
     lines = [line for line in lines if line]
     if not lines:
         return []
-    pattern = re.compile(
-        r"(?i)(\berror\b|\bpanic:|\bfatal\b|\bexception\b|\btimed out\b|exit code|--- FAIL:|^FAIL\b|##\[error\])"
+    actionable = re.compile(
+        r"(?i)(panic:\s+dst field|cannot find field|^#\s+\S+|"
+        r"\.go:\d+(?::\d+)?:\s*(?:undefined:|cannot use|syntax error|"
+        r"not enough arguments|too many arguments|cannot convert)|"
+        r"undefined:\s)"
     )
-    hits = [i for i, line in enumerate(lines) if pattern.search(line)]
-    if not hits:
-        return lines[-min(20, MAX_LOG_LINES) :]
-    anchor = hits[-1]
-    start = max(0, anchor - 12)
-    return lines[start : anchor + 1][-MAX_LOG_LINES:]
+    anchors = [index for index, line in enumerate(lines) if actionable.search(line)]
+    selected: set[int] = set()
+    if anchors:
+        # Process only as many concrete diagnostics as can fit the output
+        # limit. The input scan is linear, but per-anchor stack/context work
+        # must remain bounded even for a log containing thousands of errors.
+        actionable_anchors = anchors[:MAX_LOG_LINES]
+        for anchor_position, anchor in enumerate(actionable_anchors):
+            selected.add(anchor)
+            # Keep the associated test label and a couple of configuration
+            # conversion frames; long Go stack traces must not push the panic
+            # field diagnostic out of the model context.
+            prior_failures = [
+                index
+                for index in range(max(0, anchor - 30), anchor)
+                if "=== FAIL:" in lines[index]
+            ]
+            if prior_failures:
+                selected.add(prior_failures[-1])
+            next_anchor = (
+                actionable_anchors[anchor_position + 1]
+                if anchor_position + 1 < len(actionable_anchors)
+                else len(lines)
+            )
+            frames = [
+                index
+                for index in range(anchor + 1, min(next_anchor, anchor + 80))
+                if "pkg/helpers/config/convert.go:" in lines[index]
+                or "pkg/beyla/config_obi.go:" in lines[index]
+            ]
+            selected.update(frames[:2])
+        selected.update(
+            index
+            for index, line in enumerate(lines)
+            if re.search(r"(?i)DONE\s+\d+\s+tests?,\s+\d+\s+failures?", line)
+        )
+    else:
+        pattern = re.compile(
+            r"(?i)(\berror\b|\bpanic:|\bfatal\b|\bexception\b|\btimed out\b|"
+            r"exit code|--- FAIL:|^FAIL\b|##\[error\])"
+        )
+        hits = [index for index, line in enumerate(lines) if pattern.search(line)]
+        if not hits:
+            return lines[-min(20, MAX_LOG_LINES) :]
+        anchor = hits[-1]
+        selected.update(range(max(0, anchor - 12), anchor + 1))
+    if len(selected) > MAX_LOG_LINES:
+        # Preserve every concrete diagnostic line first, then the earliest
+        # associated test/stack context that fits the documented line cap.
+        selected = set(anchors[:MAX_LOG_LINES]) | set(
+            sorted(selected - set(anchors))[
+                : MAX_LOG_LINES - min(len(anchors), MAX_LOG_LINES)
+            ]
+        )
+    return [lines[index] for index in sorted(selected)]
+
+
+def _safe_job_name(value: object, limit: int = MAX_JOB_NAME_CHARS) -> str:
+    if not isinstance(value, str):
+        return "(unnamed job)"
+    return " ".join(value.replace("\x00", "").split())[:limit]
+
+
+def select_failed_jobs(jobs: list[dict]) -> tuple[list[dict], dict[str, object]]:
+    """Select a small deterministic log sample; retain explicit omission facts."""
+    failures = [
+        job for job in jobs if job.get("conclusion") in {"failure", "timed_out"}
+    ]
+    aggregates = [
+        job
+        for job in failures
+        if _safe_job_name(job.get("name")) in AGGREGATE_JOB_NAMES
+    ]
+    concrete = [job for job in failures if job not in aggregates]
+
+    def priority(job: dict) -> tuple[int, str, int]:
+        name = _safe_job_name(job.get("name"))
+        lowered = name.lower()
+        if lowered.startswith("unit test"):
+            rank = 0
+        elif "build" in lowered or "lint" in lowered or "compile" in lowered:
+            rank = 1
+        else:
+            rank = 2
+        job_id = job.get("id")
+        return rank, name.casefold(), job_id if isinstance(job_id, int) else 0
+
+    concrete.sort(key=priority)
+    selected = concrete[:MAX_LOG_JOBS]
+    omitted = [
+        {"name": _safe_job_name(job.get("name")), "reason": "aggregate_summary"}
+        for job in sorted(aggregates, key=priority)
+    ] + [
+        {"name": _safe_job_name(job.get("name")), "reason": "log_job_limit"}
+        for job in concrete[MAX_LOG_JOBS:]
+    ]
+    sample = omitted[:MAX_OMITTED_JOB_SAMPLES]
+    return selected, {
+        "total_failed_job_count": len(failures),
+        "selected_log_job_count": len(selected),
+        "omitted_job_count": len(omitted),
+        "omitted_aggregate_job_count": len(aggregates),
+        "omitted_job_samples": sample,
+        "omitted_job_samples_truncated": max(0, len(omitted) - len(sample)),
+    }
+
+
+def _limit_log_context(jobs: list[dict]) -> list[dict]:
+    """Bound serialized selected-job context while keeping final error lines."""
+    if not jobs:
+        return jobs
+    bounded = []
+    for job in jobs:
+        item = dict(job)
+        original = list(item.get("excerpt", []))
+        item["excerpt"] = original
+        item["excerpt_truncated_for_context"] = False
+        bounded.append(item)
+    primary = re.compile(
+        r"(?i)(panic:\s+dst field|cannot find field|\.go:\d+(?::\d+)?:\s*"
+        r"(?:undefined:|cannot use|syntax error))"
+    )
+    while len(canonical_json(bounded)) > MAX_CONTEXT_LOG_BYTES:
+        candidates = [
+            job
+            for job in bounded
+            if any(not primary.search(line) for line in job.get("excerpt", []))
+        ]
+        if candidates:
+            longest = max(
+                candidates,
+                key=lambda job: len(canonical_json(job.get("excerpt", []))),
+            )
+            # Drop non-diagnostic context first. Preserve every observed field
+            # panic or compile error for model input.
+            for index, line in enumerate(longest["excerpt"]):
+                if not primary.search(line):
+                    longest["excerpt"].pop(index)
+                    break
+            longest["excerpt_truncated_for_context"] = True
+            continue
+        step_candidates = [job for job in bounded if job.get("failed_steps")]
+        if step_candidates:
+            step_candidates[-1]["failed_steps"].pop()
+            step_candidates[-1]["failed_steps_truncated"] = True
+            continue
+        # Names are bounded at ingestion, but can still contain heavy JSON
+        # escaping. Reduce them last; counts and omission reasons remain intact.
+        named = [job for job in bounded if len(job.get("name", "")) > 32]
+        if named:
+            named[-1]["name"] = named[-1]["name"][:32]
+            named[-1]["name_truncated"] = True
+            continue
+        if any(job.get("excerpt") for job in bounded):
+            raise RepairError(
+                "Primary CI diagnostics exceed the serialized log budget."
+            )
+        raise RepairError("Failed-job metadata exceeds its serialized context budget.")
+    return bounded
+
+
+def _source_excerpt(lines: list[str], identifiers: list[str]) -> str:
+    """Extract field and referenced-type declaration windows from source."""
+    selected: set[int] = set()
+    for identifier in identifiers:
+        field_pattern = re.compile(
+            rf"^\s*{re.escape(identifier)}\s+([A-Za-z_][A-Za-z0-9_.]*)\b"
+        )
+        for index, line in enumerate(lines):
+            match = field_pattern.search(line)
+            if not match:
+                continue
+            selected.update(range(max(0, index - 2), min(len(lines), index + 3)))
+            for header in range(index - 1, -1, -1):
+                if re.match(
+                    r"^\s*type\s+[A-Za-z_][A-Za-z0-9_]*\s+struct\s*\{", lines[header]
+                ):
+                    selected.add(header)
+                    break
+            referenced_type = match.group(1).split(".")[-1]
+            if referenced_type and referenced_type[0].isupper():
+                type_header = re.compile(
+                    rf"^\s*type\s+{re.escape(referenced_type)}\s+struct\s*\{{"
+                )
+                for type_index, type_line in enumerate(lines):
+                    if type_header.search(type_line):
+                        selected.update(
+                            range(type_index, min(len(lines), type_index + 6))
+                        )
+                        break
+    return "\n".join(f"{index + 1}: {lines[index]}" for index in sorted(selected))
+
+
+def readonly_obi_reference_context(
+    github: GitHub, *, head_sha: str, failure_text: str
+) -> list[dict[str, object]]:
+    """Attach bounded candidate-vendor type evidence as non-editable context."""
+    errors = re.findall(
+        r"dst field \.([A-Za-z_][A-Za-z0-9_.]*)\s*:\s*cannot find field\s+([A-Za-z_][A-Za-z0-9_]*)\s+in source",
+        failure_text,
+    )
+    if not errors:
+        return []
+    requested: dict[str, set[str]] = {}
+    for path, field in errors:
+        root = path.split(".", 1)[0]
+        ref_path = OBI_REFERENCE_PATHS.get(root)
+        if ref_path:
+            requested.setdefault(ref_path, set()).add(field)
+
+    references: list[dict[str, object]] = []
+    budget = MAX_CONTEXT_REFERENCE_BYTES
+    for path in sorted(requested):
+        item = github.contents(path, head_sha)
+        entry = github.file_entry(path, head_sha)
+        if (
+            item.get("type") != "file"
+            or item.get("encoding") != "base64"
+            or not entry
+            or entry.get("type") != "blob"
+            or entry.get("mode") != "100644"
+            or entry.get("sha") != item.get("sha")
+        ):
+            raise RepairError(
+                "Read-only OBI type reference is not a regular pinned file."
+            )
+        try:
+            raw = base64.b64decode(item.get("content", ""), validate=False)
+            text = raw.decode("utf-8", errors="strict")
+        except (ValueError, UnicodeError) as exc:
+            raise RepairError(
+                "Read-only OBI type reference is not valid UTF-8."
+            ) from exc
+        if len(raw) > MAX_LOG_BYTES:
+            raise RepairError("Read-only OBI type reference exceeds the file limit.")
+        lines = text.splitlines()
+        identifiers = requested[path]
+        excerpt = _source_excerpt(lines, sorted(identifiers))
+        if not excerpt:
+            raise RepairError(
+                "Requested OBI type declaration is absent from candidate vendor."
+            )
+        record = {
+            "path": path,
+            "source_head_sha": head_sha,
+            "blob_sha": item["sha"],
+            "editable": False,
+            "excerpt_truncated": True,
+            "declarations": excerpt,
+        }
+        size = len(canonical_json(record))
+        if size > budget:
+            raise RepairError("Read-only OBI references exceed the context budget.")
+        budget -= size
+        references.append(record)
+    return references
 
 
 def context_files(github: GitHub, *, head_sha: str, failure_text: str) -> list[dict]:
-    fixed = {
+    # Keep config declarations first so the nested Beyla mirror remains
+    # available even when lower-priority source files would fill the budget.
+    candidates = [
         "pkg/beyla/config.go",
         "pkg/beyla/config_obi.go",
-        "cmd/k8s-cache/cfg/config.go",
+        "pkg/services/criteria.go",
         "pkg/helpers/config/convert.go",
-    }
+        "cmd/k8s-cache/cfg/config.go",
+    ]
+    seen = set(candidates)
     for match in re.finditer(
         r"(?:^|\s)((?:pkg|cmd|internal)/[A-Za-z0-9_.\-/]+\.go)(?::\d+)?", failure_text
     ):
         candidate = match.group(1).strip("`'\".,:;()")
-        if allowed_path(candidate):
-            fixed.add(candidate)
+        if allowed_path(candidate) and candidate not in seen:
+            candidates.append(candidate)
+            seen.add(candidate)
     output, total = [], 0
-    for path in sorted(fixed):
+    for path in candidates:
         if not allowed_path(path) or len(output) >= 12:
             continue
         try:
@@ -541,18 +820,20 @@ def context_files(github: GitHub, *, head_sha: str, failure_text: str) -> list[d
             text = raw.decode("utf-8", errors="strict")
         except (ValueError, UnicodeError):
             continue
-        if len(raw) > MAX_FILE_BYTES or total + len(raw) > MAX_CONTEXT_BYTES:
+        if len(raw) > MAX_FILE_BYTES:
             continue
-        output.append(
-            {
-                "path": path,
-                "base_blob_sha": item["sha"],
-                "base_mode": "100644",
-                "mode": "100644",
-                "content": text,
-            }
-        )
-        total += len(raw)
+        record = {
+            "path": path,
+            "base_blob_sha": item["sha"],
+            "base_mode": "100644",
+            "mode": "100644",
+            "content": text,
+        }
+        record_size = len(canonical_json(record))
+        if total + record_size > MAX_CONTEXT_FILE_BYTES:
+            continue
+        output.append(record)
+        total += record_size
     return output
 
 
@@ -850,12 +1131,13 @@ def collect_context(
     ]
     if not jobs:
         raise RepairError("Trigger run has no failed jobs to repair.")
-    if len(jobs) > MAX_LOG_JOBS:
+    selected_jobs, omission = select_failed_jobs(jobs)
+    if not selected_jobs:
         raise RepairError(
-            "Trigger run has more than four failed jobs; failure evidence is too broad for bounded repair."
+            "Trigger run has only aggregate failures and no concrete job logs."
         )
     failed = []
-    for job in jobs:
+    for job in selected_jobs:
         excerpt = []
         if isinstance(job.get("id"), int):
             try:
@@ -868,16 +1150,17 @@ def collect_context(
                 ]
         failed.append(
             {
-                "name": job.get("name"),
+                "name": _safe_job_name(job.get("name")),
                 "conclusion": job.get("conclusion"),
                 "failed_steps": [
-                    s.get("name")
+                    _safe_job_name(s.get("name"), MAX_STEP_NAME_CHARS)
                     for s in job.get("steps", [])
                     if s.get("conclusion") in {"failure", "timed_out"}
-                ],
+                ][:20],
                 "excerpt": excerpt,
             }
         )
+    failed = _limit_log_context(failed)
     if not any(
         job["excerpt"]
         and not job["excerpt"][0].startswith("(failed job log unavailable")
@@ -887,6 +1170,9 @@ def collect_context(
             "No bounded failed-job log excerpt is available; repair must not guess from names alone."
         )
     failure_text = "\n".join(line for job in failed for line in job["excerpt"])
+    read_only_obi_context = readonly_obi_reference_context(
+        github, head_sha=head_sha, failure_text=failure_text
+    )
     old_pointer = github.contents(".obi-src", base_sha)
     if old_pointer.get("type") != "submodule":
         raise RepairError("Base .obi-src entry is not a submodule.")
@@ -932,8 +1218,10 @@ def collect_context(
             "url": run.get("html_url"),
             "conclusion": run.get("conclusion"),
             "jobs": failed,
+            "omission": omission,
         },
         "obi": {"base_sha": old_pointer.get("sha"), "target_sha": target_sha},
+        "read_only_obi_references": read_only_obi_context,
         "editable_files": files,
     }
 
@@ -1294,6 +1582,30 @@ def write_step_output(value: dict) -> None:
             f.write(f"{key}={item}\n")
 
 
+def summarize_worker_outcome(
+    *, collect: str, analyze: str, proposal: str, test: str, publish: str
+) -> dict[str, str]:
+    """Return a small trusted stage enum; never expose raw model/log content."""
+    if publish == "success":
+        return {"repair_outcome": "patch", "failure_stage": "published"}
+    if collect != "success":
+        stage = "collect_failed"
+    elif analyze != "success":
+        stage = "proposal_failed"
+    elif proposal == "no-change":
+        stage = "model_no_change"
+    elif proposal != "patch":
+        stage = "proposal_failed"
+    elif test != "success":
+        stage = "targeted_test_failed"
+    elif publish != "success":
+        stage = "publish_failed"
+    else:
+        stage = "unknown"
+    outcome = "no-change" if stage == "model_no_change" else "blocked"
+    return {"repair_outcome": outcome, "failure_stage": stage}
+
+
 def require_repair_enabled() -> None:
     if (
         os.environ.get("OBI_ADOPTION_WRITER_ENABLED") != "true"
@@ -1341,7 +1653,19 @@ def main(argv=None):
     pub.add_argument("--reservation-digest", required=True)
     pub.add_argument("--trigger-run-id", type=int, required=True)
     pub.add_argument("--manifest-sha256", required=True)
+    sub.add_parser("summarize-worker")
     args = parser.parse_args(argv)
+    if args.command == "summarize-worker":
+        result = summarize_worker_outcome(
+            collect=os.environ.get("COLLECT", ""),
+            analyze=os.environ.get("ANALYZE", ""),
+            proposal=os.environ.get("PROPOSAL", ""),
+            test=os.environ.get("TEST", ""),
+            publish=os.environ.get("PUBLISH", ""),
+        )
+        write_step_output(result)
+        print(json.dumps(result, sort_keys=True))
+        return 0
     try:
         if args.command == "collect-context":
             require_repair_enabled()

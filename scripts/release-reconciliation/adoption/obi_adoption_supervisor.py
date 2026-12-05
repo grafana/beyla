@@ -36,6 +36,31 @@ REQUIRED_WORKFLOW_PATHS = (
     ".github/workflows/pull_request_test_docker_build.yml",
     ".github/workflows/workflow_integration_tests_vm.yml",
 )
+# Prefer checks that can expose source/configuration defects over broad runtime
+# suites whose aggregate failures often only report missing telemetry. This is
+# a deterministic evidence-selection order, not a change to readiness policy.
+REPAIR_WORKFLOW_PRIORITY = (
+    ".github/workflows/pull_request.yml",
+    ".github/workflows/pull_request_beyla_integration_tests.yml",
+    ".github/workflows/pull_request_integration_tests.yml",
+    ".github/workflows/pull_request_integration_tests_arm.yml",
+    ".github/workflows/pull_request_k8s_integration_tests.yml",
+    ".github/workflows/pull_request_oats_test.yml",
+    ".github/workflows/workflow_integration_tests_vm.yml",
+    ".github/workflows/pull_request_test_docker_build.yml",
+    ".github/workflows/pull_request_check_license.yml",
+)
+REPAIR_FAILURE_STAGES = frozenset(
+    {
+        "collect_failed",
+        "proposal_failed",
+        "model_no_change",
+        "targeted_test_failed",
+        "publish_failed",
+        "published",
+        "unknown",
+    }
+)
 WRITER_FLAG = "OBI_ADOPTION_WRITER_ENABLED"
 REPAIR_FLAG = "OBI_ADOPTION_REPAIR_ENABLED"
 
@@ -50,6 +75,33 @@ def repair_gate_enabled(
         and env.get(WRITER_FLAG) == "true"
         and env.get(REPAIR_FLAG) == "true"
     )
+
+
+def repair_gate_reason(
+    *, allow_repair: bool, environment: dict[str, str] | None = None
+) -> str | None:
+    """Return a safe, precise reason when an automatic-repair gate is closed."""
+    if not allow_repair:
+        return "automatic-repair-not-enabled-by-supervisor"
+    env = os.environ if environment is None else environment
+    disabled = [name for name in (WRITER_FLAG, REPAIR_FLAG) if env.get(name) != "true"]
+    if not disabled:
+        return None
+    return "automatic-repair-disabled:" + ",".join(disabled) + "-must-be-true"
+
+
+def _worker_failure_reason(stage: str | None) -> str:
+    """Map only trusted bounded worker stages to human-readable status codes."""
+    reasons = {
+        "collect_failed": "repair-context-collection-failed-before-model",
+        "proposal_failed": "repair-model-proposal-failed-or-invalid",
+        "model_no_change": "repair-model-returned-no-change",
+        "targeted_test_failed": "repair-targeted-tests-failed",
+        "publish_failed": "repair-publish-failed",
+        "published": "repair-reported-published-without-new-head",
+        "unknown": "repair-worker-finished-without-new-head-stage-unknown",
+    }
+    return reasons.get(stage or "", reasons["unknown"])
 
 
 def managed_target(branch: str) -> str | None:
@@ -209,6 +261,14 @@ def evaluate_required_checks(
         if run.get("conclusion") in {"failure", "timed_out"}
     ]
     if failures:
+        priority = {path: index for index, path in enumerate(REPAIR_WORKFLOW_PRIORITY)}
+        failures.sort(
+            key=lambda item: (
+                priority.get(item[0], len(priority)),
+                item[0],
+                -int(item[1].get("run_id", 0)),
+            )
+        )
         return {
             "stage": "repairable",
             "reason": "verified-required-check-failure",
@@ -604,10 +664,30 @@ def _format_status_summary(
         "blocked": "Blocked; human action required",
         "superseded": "Superseded; owner hold",
     }
+    reason = decision.get("reason", "")
+    if stage == "blocked" and (
+        reason.startswith("automatic-repair-disabled:")
+        or reason
+        in {
+            "automatic-repair-disabled-by-finalizer",
+            "automatic-repair-not-enabled-by-supervisor",
+        }
+    ):
+        stage_label = "Automatic repair disabled"
+    elif (
+        stage == "blocked" and reason == "repair-context-collection-failed-before-model"
+    ):
+        stage_label = "Repair stopped before model"
+    elif stage == "blocked" and reason == "repair-model-returned-no-change":
+        stage_label = "Model proposed no patch"
+    elif stage == "blocked" and reason.startswith("repair-"):
+        stage_label = "Repair stopped; human review required"
+    else:
+        stage_label = labels.get(stage, "Unknown")
     budget = state.get("repair_budget", {})
     lines = [
         "## OBI adoption status",
-        f"- Stage: **{labels.get(stage, 'Unknown')}**",
+        f"- Stage: **{stage_label}**",
         f"- PR: #{pr_number}; target OBI SHA: `{target_sha}`",
         f"- Current PR head: `{state.get('head_sha', '')}`; base SHA: `{state.get('base_sha', '')}`",
         f"- Repair budget: {budget.get('used', 0)}/{budget.get('max', 2)}",
@@ -625,11 +705,15 @@ def _format_status_summary(
         links.append(
             f"[{path} ({conclusion})](https://github.com/grafana/beyla/actions/runs/{run_id})"
         )
+    repair_run_id = state.get("last_repair_supervisor_run_id")
+    if isinstance(repair_run_id, int) and repair_run_id > 0:
+        lines.append(
+            f"- Trusted repair workflow run: [#{repair_run_id}](https://github.com/grafana/beyla/actions/runs/{repair_run_id})"
+        )
     if links:
         lines.append("- Required check evidence: " + ", ".join(links[:12]))
     else:
         lines.append("- Required check evidence: incomplete or unavailable")
-    reason = decision.get("reason", "")
     if reason:
         lines.append(f"- Decision reason: `{reason}`")
     if stage == "ready-for-human-review":
@@ -643,6 +727,22 @@ def _format_status_summary(
     elif stage == "waiting":
         lines.append(
             "- Next action: wait for all required current-head checks or the recorded deadline."
+        )
+    elif stage == "blocked" and stage_label == "Automatic repair disabled":
+        lines.append(
+            "- Next action: an owner may enable both repository repair gates if an automated attempt is intended; no repair reservation or model call was made while disabled."
+        )
+    elif stage == "blocked" and stage_label == "Repair stopped before model":
+        lines.append(
+            "- Next action: inspect the linked trusted Actions run; bounded context collection failed before the model was called, and no candidate patch was published."
+        )
+    elif stage == "blocked" and stage_label == "Model proposed no patch":
+        lines.append(
+            "- Next action: the model returned no patch; review the CI evidence and decide whether a human investigation is needed."
+        )
+    elif stage == "blocked" and stage_label == "Repair stopped; human review required":
+        lines.append(
+            "- Next action: inspect the trusted repair workflow result; no raw model text or job log is copied into this status."
         )
     elif stage == "superseded":
         lines.append(
@@ -753,6 +853,9 @@ def reconcile_status(
     no_repair: bool = False,
     worker_finished: bool = False,
     allow_repair: bool = False,
+    repair_failure_stage: str | None = None,
+    repair_disabled_reason: str | None = None,
+    repair_supervisor_run_id: int | None = None,
 ) -> dict[str, Any]:
     from obi_adoption_repair import state_digest
 
@@ -890,7 +993,15 @@ def reconcile_status(
             failed_heads = prior.setdefault("repair_failed_heads", [])
             if head_sha not in failed_heads:
                 failed_heads.append(head_sha)
-            decision["reason"] = "repair-finished-without-new-head"
+            if repair_failure_stage not in REPAIR_FAILURE_STAGES:
+                repair_failure_stage = "unknown"
+            prior["last_repair_failure_stage"] = repair_failure_stage
+            if (
+                isinstance(repair_supervisor_run_id, int)
+                and repair_supervisor_run_id > 0
+            ):
+                prior["last_repair_supervisor_run_id"] = repair_supervisor_run_id
+            decision["reason"] = _worker_failure_reason(repair_failure_stage)
         elif decision["stage"] == "ready-for-human-review":
             # A completed reservation no longer authenticates any future work.
             prior["reservation"] = {"attempt": 0, "digest": None}
@@ -904,7 +1015,12 @@ def reconcile_status(
             elif not allow_repair or no_repair:
                 prior["stage"] = "blocked"
                 prior["reservation"] = {"attempt": 0, "digest": None}
-                decision["reason"] = "automatic-repair-disabled-by-repository-gates"
+                decision["reason"] = (
+                    "automatic-repair-disabled-by-finalizer"
+                    if no_repair
+                    else repair_disabled_reason
+                    or "automatic-repair-disabled-by-repository-gates"
+                )
             elif head_sha in prior.get("repair_failed_heads", []):
                 prior["stage"] = "blocked"
                 prior["reservation"] = {"attempt": 0, "digest": None}
@@ -995,6 +1111,7 @@ def reconcile_workflow_event(
     token: str,
     output_path: str | None,
     allow_repair: bool,
+    repair_disabled_reason: str | None = None,
 ) -> dict[str, Any]:
     """Resolve the completed workflow_run to current PR metadata, then reconcile."""
     github = _trusted_api(token)
@@ -1030,6 +1147,7 @@ def reconcile_workflow_event(
         workflow_run_id=workflow_run_id,
         output_path=output_path,
         allow_repair=allow_repair,
+        repair_disabled_reason=repair_disabled_reason,
     )
 
 
@@ -1168,6 +1286,10 @@ def main(argv: list[str] | None = None) -> int:
     reconcile.add_argument("--no-repair", action="store_true")
     reconcile.add_argument("--worker-finished", action="store_true")
     reconcile.add_argument("--allow-repair", action="store_true")
+    reconcile.add_argument(
+        "--repair-failure-stage", choices=sorted(REPAIR_FAILURE_STAGES)
+    )
+    reconcile.add_argument("--repair-supervisor-run-id", type=int)
 
     event = subparsers.add_parser("reconcile-event")
     event.add_argument("--workflow-run-id", type=int, required=True)
@@ -1196,6 +1318,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, sort_keys=True))
             return 0
         if args.command == "reconcile":
+            repair_allowed = repair_gate_enabled(allow_repair=args.allow_repair)
             result = reconcile_status(
                 pr_number=args.pr_number,
                 target_sha=args.target_sha,
@@ -1205,15 +1328,24 @@ def main(argv: list[str] | None = None) -> int:
                 output_path=args.output,
                 no_repair=args.no_repair,
                 worker_finished=args.worker_finished,
-                allow_repair=repair_gate_enabled(allow_repair=args.allow_repair),
+                allow_repair=repair_allowed,
+                repair_failure_stage=args.repair_failure_stage,
+                repair_supervisor_run_id=args.repair_supervisor_run_id,
+                repair_disabled_reason=repair_gate_reason(
+                    allow_repair=args.allow_repair
+                ),
             )
             return 0 if result["stage"] != "blocked" else 1
         if args.command == "reconcile-event":
+            repair_allowed = repair_gate_enabled(allow_repair=args.allow_repair)
             result = reconcile_workflow_event(
                 workflow_run_id=args.workflow_run_id,
                 token=token,
                 output_path=args.output,
-                allow_repair=repair_gate_enabled(allow_repair=args.allow_repair),
+                allow_repair=repair_allowed,
+                repair_disabled_reason=repair_gate_reason(
+                    allow_repair=args.allow_repair
+                ),
             )
             return 0 if result["stage"] != "blocked" else 1
         if args.command == "reconcile-superseded":

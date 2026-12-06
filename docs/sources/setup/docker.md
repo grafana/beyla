@@ -51,6 +51,9 @@ The examples on this page configure Beyla with these environment variables:
 Beyla needs at least one exporter to start.
 The trace printer counts as an exporter, so these examples run without a backend.
 
+The examples use `BEYLA_OPEN_PORT` for simplicity.
+To select services by Docker container name or use other discovery criteria, configure `discovery.instrument` as described in [Configure Beyla service discovery][service-discovery].
+
 ## Run Beyla
 
 The examples instrument `mariomac/goblog:dev`, a blog engine written in Go.

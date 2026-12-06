@@ -144,10 +144,30 @@ jobs:
           TEST_DIRECTORY: "source/${{ env.INTEGRARION_TESTS_DIR }}/${{ matrix.test }}"
           DELETE_CLUSTER: true
 
+  run-pod-label-upgrade-test:
+    name: Pod Label Upgrade Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: "false"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+
+      - name: Install Kind CLI
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+
+      - name: Run test
+        run: charts/beyla/tests/integration/pod-labels-upgrade/run.sh
+
   required-check:
     name: Beyla Helm CI
     if: always()
-    needs: [run-unit-tests, lint-helm-chart, list-integration-tests, run-integration-tests]
+    needs: [run-unit-tests, lint-helm-chart, list-integration-tests, run-integration-tests, run-pod-label-upgrade-test]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
@@ -159,9 +179,10 @@ jobs:
           LIST_RESULT: ${{ needs.list-integration-tests.result }}
           TESTS: ${{ needs.list-integration-tests.outputs.tests }}
           INTEGRATION_RESULT: ${{ needs.run-integration-tests.result }}
+          POD_LABEL_UPGRADE_RESULT: ${{ needs.run-pod-label-upgrade-test.result }}
         run: |
-          if [[ "${UNIT_RESULT}" == success && "${LINT_RESULT}" == success && "${LIST_RESULT}" == success && ( ( "${TESTS}" == '[]' && "${INTEGRATION_RESULT}" == skipped ) || ( "${TESTS}" != '[]' && "${INTEGRATION_RESULT}" == success ) ) ]]; then
+          if [[ "${UNIT_RESULT}" == success && "${LINT_RESULT}" == success && "${LIST_RESULT}" == success && "${POD_LABEL_UPGRADE_RESULT}" == success && ( ( "${TESTS}" == '[]' && "${INTEGRATION_RESULT}" == skipped ) || ( "${TESTS}" != '[]' && "${INTEGRATION_RESULT}" == success ) ) ]]; then
             exit 0
           fi
-          echo "Unexpected required-check results: unit=${UNIT_RESULT}, lint=${LINT_RESULT}, list=${LIST_RESULT}, tests=${TESTS}, integration=${INTEGRATION_RESULT}" >&2
+          echo "Unexpected required-check results: unit=${UNIT_RESULT}, lint=${LINT_RESULT}, list=${LIST_RESULT}, tests=${TESTS}, integration=${INTEGRATION_RESULT}, pod-label-upgrade=${POD_LABEL_UPGRADE_RESULT}" >&2
           exit 1

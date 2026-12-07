@@ -12,8 +12,10 @@ if [[ "$host_arch" == arm64 ]]; then target_arch=amd64; else target_arch=arm64; 
 
 check_host_binary() {
   "$1" -h >/dev/null 2>&1
-  go version -m "$1" | grep -q "GOOS=$host_os$"
-  go version -m "$1" | grep -q "GOARCH=$host_arch$"
+  local info
+  info=$(go version -m "$1")
+  grep -q "GOOS=$host_os$" <<<"$info"
+  grep -q "GOARCH=$host_arch$" <<<"$info"
 }
 
 echo "Installing bpf2go with a $target_os/$target_arch target in the environment"

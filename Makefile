@@ -41,9 +41,9 @@ OCI_BIN ?= docker
 HELM_DOCS_IMG ?= $(shell sed -n 's|.*docker://\(jnorwood/helm-docs[^[:space:]]*\).*|\1|p' .github/workflows/helm-test.yml | head -1)
 HELM_UNITTEST_IMG ?= helmunittest/helm-unittest:3.21.0-1.0.3
 
-SHELLCHECK_IMG ?= koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+SHELLCHECK_IMG ?= koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 HADOLINT_IMG ?= hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
-RUMDL_IMG ?= ghcr.io/rvben/rumdl:0.3.7@sha256:5a671c4a5398116b83c83b3ed85a4b62d5f9e8f860f207bfaa6ca1432fd4ec01
+RUMDL_IMG ?= ghcr.io/rvben/rumdl:0.3.10@sha256:3502913d46e1a2850039931a0452fb545c74c43a5ac243e85d806c9e2d27ae30
 TAPLO_IMG ?= tamasfe/taplo:0.10.0@sha256:e0e247250609d2c0f3a77bc8003dc21eaa16ffd1b07ef4bad16c35f6845eec2b
 ACTIONLINT_IMG ?= rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 

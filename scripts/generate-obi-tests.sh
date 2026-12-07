@@ -338,7 +338,9 @@ run_parallel() {
 
 clean() {
   echo "Cleaning generated OBI tests..."
-  rm -rf "internal/testgenerated"
+  if [[ -d internal/testgenerated ]]; then
+    find internal/testgenerated -mindepth 1 -maxdepth 1 ! -name dependencies_test.go -exec rm -rf {} +
+  fi
   rm -rf "$SCHEMAS_DEST"
   rm -f dependencies.Dockerfile
   echo "Done."

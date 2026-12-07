@@ -57,7 +57,12 @@ steps {
   ["pkl-format"] = Builtins.pkl_format
   ["destroyed-symlinks"] = Builtins.destroyed_symlinks
   ["actionlint"] = Builtins.actionlint
-  ["renovate-deps"] = Builtins.renovate_deps
+  ["renovate-deps"] = (Builtins.renovate_deps) {
+    // Hosted updates need the submodule, but Flint's local extraction cannot clone it.
+    env {
+      ["RENOVATE_FORCE"] = #"{"cloneSubmodules":false}"#
+    }
+  }
   ["hadolint"] = Builtins.hadolint
   ["go-format"] = new Config.Step {
     glob = "**/*.go"

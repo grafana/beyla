@@ -31,17 +31,6 @@
     managerFilePatterns: [
       '/^internal/test/integration/components/openai/requirements\\.txt$/',
     ],
-    // Recompiling requirements.txt can add or remove transitive dependencies.
-    // The Renovate runner needs Flint on PATH and this exact command in allowedCommands.
-    postUpgradeTasks: {
-      executionMode: 'branch',
-      commands: [
-        'flint checker renovate-deps --fix .github/renovate-tracked-deps.json',
-      ],
-      fileFilters: [
-        '.github/renovate-tracked-deps.json',
-      ],
-    },
   },
   pip_requirements: {
     // ignorePaths is non-mergeable in Renovate, so repeat the repo-wide ignores

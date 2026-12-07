@@ -1,0 +1,79 @@
+[settings]
+idiomatic_version_file_enable_tools = ["go"]
+
+[tools]
+shellcheck = "0.12.0"
+hadolint = "2.15.1"
+rumdl = "0.3.10"
+taplo = "0.10.0"
+actionlint = "1.7.12"
+clang = "22.1.8"
+"conda:llvm-tools" = "23.1.7"
+clang-format = "23.1.7"
+java = "temurin-21.0.8+9.0.LTS"
+gradle = "9.9.3"
+
+[tools."github:cpp-linter/clang-tools-static-binaries"]
+version = "2026.09.01-5fb8802d"
+matching = "clang-tidy-22_"
+bin = "clang-tidy"
+
+[tasks.build]
+description = "Run make verify, then compile Beyla"
+run = "make build"
+
+[tasks.compile]
+description = "Compile Beyla into bin/"
+run = "make compile"
+
+[tasks.dev]
+description = "Generate the eBPF bindings and compile Beyla with coverage"
+run = "make dev"
+
+[tasks.generate]
+description = "Generate the eBPF bindings with the local clang"
+run = "make generate"
+
+[tasks.vendor-obi]
+description = "Generate and vendor OBI with the generator image"
+run = "make vendor-obi"
+
+[tasks.vendor-obi-native]
+description = "Generate and vendor OBI with the local clang"
+run = "make vendor-obi-native"
+
+[tasks.verify]
+description = "Vendor OBI, then check bpf2go, lint and run the unit tests"
+run = "make verify"
+
+[tasks.lint]
+description = "Run make lint with the linters provisioned by mise"
+run = "make lint SHELLCHECK=shellcheck HADOLINT=hadolint RUMDL=rumdl TAPLO=taplo ACTIONLINT=actionlint"
+
+[tasks.test]
+description = "Run the unit tests"
+run = "make test"
+
+[tasks.clang-format]
+description = "Format the BPF sources with clang-format"
+run = "make clang-format"
+
+[tasks.clang-tidy]
+description = "Check the BPF sources with clang-tidy"
+run = "make clang-tidy"
+
+[tasks.java-build]
+description = "Build the Java agent"
+run = "make java-build"
+
+[tasks.java-test]
+description = "Test the Java agent"
+run = "make java-test"
+
+[tasks.integration-test]
+description = "Run the integration tests"
+run = "make integration-test"
+
+[tasks.oats-test]
+description = "Run the OATS tests"
+run = "make oats-test"

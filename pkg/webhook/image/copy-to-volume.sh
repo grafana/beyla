@@ -17,6 +17,6 @@ fi
 mkdir -p "${MOUNT_PATH}/dist"
 
 # Copy instrumentation files
-cp -r /dist/* "${MOUNT_PATH}/dist/"
+cp -R /dist/* "${MOUNT_PATH}/dist/"
 
 echo "Successfully populated instrumentation files to ${MOUNT_PATH}"

@@ -34,8 +34,9 @@ deb="$tmp/out/beyla_1.2.3~rc.1_amd64.deb"
 grep -Fxq 'version=1.2.3~rc.1' "$tmp/github-output"
 test "$(dpkg-deb --field "$deb" Package)" = beyla
 test "$(dpkg-deb --field "$deb" Version)" = 1.2.3~rc.1
-dpkg-deb --field "$deb" Description | grep -q '^Experimental Beyla instrumentation package for Ubuntu$'
-dpkg-deb --field "$deb" Description | grep -qi 'companion\|poc' && exit 1
+description=$(dpkg-deb --field "$deb" Description)
+grep -q '^Experimental Beyla instrumentation package for Ubuntu$' <<<"$description"
+grep -qi 'companion\|poc' <<<"$description" && exit 1
 dpkg --compare-versions "$(dpkg-deb --field "$deb" Version)" lt 1.2.3
 dpkg-deb --control "$deb" "$tmp/control"
 grep -Fxq "Template: beyla/mode" "$tmp/control/templates"
@@ -44,7 +45,8 @@ grep -Fxq "Default: false" "$tmp/control/templates"
 grep -Fxq "Template: beyla/fleet-url" "$tmp/control/templates"
 grep -Fxq "Template: beyla/fleet-instance-id" "$tmp/control/templates"
 grep -q "Template: grafana-beyla-sdk/" "$tmp/control/templates" && exit 1
-dpkg-deb --field "$deb" Depends | grep -q 'alloy'
+depends=$(dpkg-deb --field "$deb" Depends)
+grep -q 'alloy' <<<"$depends"
 contents=$(dpkg-deb --contents "$deb")
 for path in \
   opt/beyla/sdk/dist/injector/libotelinject.so \

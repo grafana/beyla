@@ -22,8 +22,6 @@
   ],
   ignorePaths: [
     '.obi-src/**',
-    // Generated from mise.lock; the mise manager updates these sidecars together.
-    '.mise/locks/**',
     'internal/test/beyla_extensions/k8s/manifests/**',
     'vendor/**',
   ],
@@ -31,17 +29,6 @@
     managerFilePatterns: [
       '/^internal/test/integration/components/openai/requirements\\.txt$/',
     ],
-    // Recompiling requirements.txt can add or remove transitive dependencies.
-    // The Renovate runner needs Flint on PATH and this exact command in allowedCommands.
-    postUpgradeTasks: {
-      executionMode: 'branch',
-      commands: [
-        'flint checker renovate-deps --fix .github/renovate-tracked-deps.json',
-      ],
-      fileFilters: [
-        '.github/renovate-tracked-deps.json',
-      ],
-    },
   },
   pip_requirements: {
     // ignorePaths is non-mergeable in Renovate, so repeat the repo-wide ignores
@@ -50,7 +37,6 @@
       '**/node_modules/**',
       '**/bower_components/**',
       '.obi-src/**',
-      '.mise/locks/**',
       'internal/test/beyla_extensions/k8s/manifests/**',
       'vendor/**',
       'internal/test/integration/components/openai/requirements.txt',
@@ -58,6 +44,17 @@
   },
   automerge: true,
   customManagers: [
+    {
+      customType: 'regex',
+      description: 'Update linter images run by the Makefile',
+      managerFilePatterns: [
+        '/^Makefile$/',
+      ],
+      matchStrings: [
+        '(?:SHELLCHECK|HADOLINT|RUMDL|TAPLO|ACTIONLINT)_IMG \\?= (?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)',
+      ],
+      datasourceTemplate: 'docker',
+    },
     {
       customType: 'regex',
       managerFilePatterns: [
@@ -128,36 +125,6 @@
   ],
   packageRules: [
     {
-      description: 'Look up the bpf2go Go backend through the containing cilium/ebpf module',
-      matchManagers: [
-        'mise',
-      ],
-      matchDepNames: [
-        'go:github.com/cilium/ebpf/cmd/bpf2go',
-      ],
-      overridePackageName: 'github.com/cilium/ebpf',
-    },
-    {
-      description: 'Look up llvm-tools in the conda-forge channel',
-      matchManagers: [
-        'mise',
-      ],
-      matchDepNames: [
-        'conda:llvm-tools',
-      ],
-      overridePackageName: 'conda-forge/llvm-tools',
-    },
-    {
-      description: 'Compare clang-tools calendar/hash release tags by their date components',
-      matchManagers: [
-        'mise',
-      ],
-      matchDepNames: [
-        'github:cpp-linter/clang-tools-static-binaries',
-      ],
-      versioning: 'regex:^(?<major>\\d{4})\\.(?<minor>\\d{2})\\.(?<patch>\\d{2})-[a-f0-9]+$',
-    },
-    {
       description: 'OBI submodule is updated by bot_sync-obi-submodule.yml, not Renovate',
       matchManagers: [
         'git-submodules',
@@ -175,23 +142,6 @@
       ],
       postUpdateOptions: [
         'gomodTidy',
-      ],
-    },
-    {
-      description: 'Bump the root go.mod directive to the selected Go version',
-      matchManagers: [
-        'gomod',
-      ],
-      matchDepNames: [
-        'go',
-      ],
-      matchDepTypes: [
-        'golang',
-      ],
-      rangeStrategy: 'bump',
-      groupName: 'Go',
-      schedule: [
-        'before 8am on Monday',
       ],
     },
     {
@@ -240,20 +190,6 @@
       ],
     },
     {
-      description: 'Group only the selected Mise Go toolchain and bpf2go with Go module and Docker updates',
-      matchManagers: [
-        'mise',
-      ],
-      matchDepNames: [
-        'go',
-        'go:github.com/cilium/ebpf/cmd/bpf2go',
-      ],
-      groupName: 'Go',
-      schedule: [
-        'before 8am on Monday',
-      ],
-    },
-    {
       groupName: 'Docker',
       matchManagers: [
         'dockerfile',
@@ -279,32 +215,6 @@
       allowedVersions: '!/^9\\.9\\.2-jdk21-noble$/',
     },
     {
-      description: 'Group Go base image tags with the selected Go toolchain and module directives',
-      matchManagers: [
-        'dockerfile',
-      ],
-      matchDepNames: [
-        'golang',
-      ],
-      groupName: 'Go',
-      schedule: [
-        'before 8am on Monday',
-      ],
-    },
-    {
-      description: 'Group pinned official mise Docker images with the mise-action runtime',
-      matchManagers: [
-        'dockerfile',
-      ],
-      matchPackageNames: [
-        'ghcr.io/jdx/mise',
-      ],
-      groupName: 'Mise runtime',
-      schedule: [
-        'before 8am on Tuesday',
-      ],
-    },
-    {
       groupName: 'Github Actions',
       matchManagers: [
         'github-actions',
@@ -317,24 +227,6 @@
       ],
       schedule: [
         'before 8am on Wednesday',
-      ],
-    },
-    {
-      // Look up the runtime in GHCR so the version inputs never get ahead of the image tags.
-      description: 'Update mise-action runtime inputs with the official mise Docker images',
-      matchManagers: [
-        'github-actions',
-      ],
-      matchDepNames: [
-        'jdx/mise',
-      ],
-      overrideDatasource: 'docker',
-      overridePackageName: 'ghcr.io/jdx/mise',
-      versioning: 'docker',
-      pinDigests: false,
-      groupName: 'Mise runtime',
-      schedule: [
-        'before 8am on Tuesday',
       ],
     },
     {
@@ -394,59 +286,16 @@
       commitMessageTopic: 'inject-sdk-image: OpenTelemetry Operator version',
     },
     {
-      description: 'Update the Renovate mise tool weekly and keep its sidecar lock aligned',
-      matchManagers: [
-        'mise',
-      ],
+      description: 'Group linter updates weekly',
       matchDepNames: [
-        'npm:renovate',
-      ],
-      updatePinnedDependencies: true,
-      schedule: [
-        '* 0-3 * * 1',
-      ],
-      timezone: 'UTC',
-      updateNotScheduled: false,
-    },
-    {
-      // Local copy of the relevant Flint v0.22.15 linter policy: keep actual
-      // lint tools together, but do not make lint cadence depend on runner.
-      description: 'Group mise-managed lint tool updates weekly (local Flint policy)',
-      matchManagers: [
-        'mise',
-      ],
-      matchDepNames: [
-        'actionlint',
-        'aqua:grafana/flint',
-        'clang-format',
-        'github:cpp-linter/clang-tools-static-binaries',
-        'golangci-lint',
-        'hadolint',
-        'hk',
-        'npm:renovate',
-        'pkl',
-        'rumdl',
-        'shellcheck',
-        'shfmt',
-        'taplo',
-      ],
-      groupName: 'linters',
-      commitMessageTopic: 'linter updates',
-      separateMajorMinor: false,
-      schedule: [
-        '* 0-3 * * 1',
-      ],
-      timezone: 'UTC',
-      updateNotScheduled: false,
-    },
-    {
-      // The dashboard-linter is a GitHub Action rather than a mise tool.
-      description: 'Schedule the dashboard linter with other linter updates',
-      matchManagers: [
-        'github-actions',
-      ],
-      matchDepNames: [
+        'github.com/golangci/golangci-lint/v2',
         'grafana/dashboard-linter',
+        'ghcr.io/rvben/rumdl',
+        'hadolint/hadolint',
+        'koalaman/shellcheck',
+        'mvdan.cc/sh/v3',
+        'rhysd/actionlint',
+        'tamasfe/taplo',
       ],
       groupName: 'linters',
       commitMessageTopic: 'linter updates',

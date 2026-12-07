@@ -50,19 +50,14 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - name: Set up mise
-        uses: ./.github/actions/setup-mise
-        with:
-          profile: go
-
       - name: Generate OBI tests
-        run: mise run generate:obi-tests
+        run: make generate-obi-tests
 
       - name: build matrix
         id: build-matrix
         run: |
           echo -n "matrix=" >> "$GITHUB_OUTPUT"
-          mise run integration:matrix:k8s >> "$GITHUB_OUTPUT"
+          make k8s-integration-test-matrix-json >> "$GITHUB_OUTPUT"
 
   test:
     needs: [scope, test-matrix]
@@ -132,15 +127,22 @@ jobs:
         if: github.repository == 'grafana/beyla' && (github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork)
         uses: grafana/shared-workflows/actions/dockerhub-login@3e6b757dee9d45b7c1b16d7f53b8cab2c9532ccb # dockerhub-login/v3.0.0
 
-      - name: Set up mise
-        uses: ./.github/actions/setup-mise
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          cache-build: "true"
-          cache-build-prefix: "go-build-k8s-integration-race"
-          profile: integration
-          cache-modules: "true"
+          go-version-file: "go.mod"
+          cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
+
+      - name: Go build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning] go build cache is content-addressable and self-verifying
+        with:
+          path: ~/.cache/go-build
+          key: go-build-k8s-integration-race-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.go', 'go.sum') }}
+          restore-keys: |
+            go-build-k8s-integration-race-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Generate files
-        run: "mise run test:prepare-output ::: vendor:obi"
+        run: make prereqs vendor-obi
 
       - name: Check disk usage before tests
         run: df -h
@@ -153,14 +155,30 @@ jobs:
           MATRIX_TEST_PATTERN: ${{ matrix.test_pattern }}
           RUN_NUMBER: ${{ github.run_number }}
           TEST_TAGS: integration
-        run: >-
-          mise run integration:run:shard -- "${MATRIX_TEST_PATTERN}" -race
+        run: |
+          echo Partition
+          echo "${MATRIX_JSON}"
+
+          if [ -z "${MATRIX_TEST_PATTERN}" ]; then
+            echo "Error: Test pattern is empty for shard $MATRIX_ID"
+            exit 1
+          fi
+
+          mkdir -p /home/runner/reports
+
+          ./bin/gotestsum \
+              --rerun-fails=2 --rerun-fails-max-failures=2 --rerun-fails-abort-on-data-race \
+              --packages="${MATRIX_TEST_PATTERN}" -ftestname \
+              --jsonfile=/home/runner/reports/test-run-"${RUN_NUMBER}"-"${MATRIX_ID}".log \
+              -- -race -count=1 -tags="${TEST_TAGS}" -timeout 30m \
+              -mod vendor \
+              "${MATRIX_TEST_PATTERN}"
 
       - name: Export kind logs after test failure
         if: failure()
         timeout-minutes: 5
         run: |
-          if ! clusters=$(kind get clusters 2>/dev/null); then
+          if ! clusters=$(./bin/kind get clusters 2>/dev/null); then
             echo "::warning::Could not list live kind clusters for log export"
             exit 0
           fi
@@ -174,13 +192,13 @@ jobs:
             [ -n "$cluster" ] || continue
 
             echo "Exporting logs for kind cluster $cluster"
-            if ! kind export logs "testoutput/kind/$cluster" --name "$cluster"; then
+            if ! ./bin/kind export logs "testoutput/kind/$cluster" --name "$cluster"; then
               echo "::warning::Could not export logs for kind cluster $cluster"
             fi
           done <<< "$clusters"
 
       - name: Process coverage data
-        run: mise run integration:coverage-data
+        run: make itest-coverage-data
 
       - name: Report coverage
         uses: ./.github/actions/report-codecov

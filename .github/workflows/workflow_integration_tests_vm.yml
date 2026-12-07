@@ -43,13 +43,8 @@ jobs:
           persist-credentials: false
           submodules: true
 
-      - name: Set up mise
-        uses: ./.github/actions/setup-mise
-        with:
-          profile: go
-
       - name: Generate OBI tests
-        run: mise run generate:obi-tests
+        run: make generate-obi-tests
 
       - name: Build test matrix
         id: build-matrix
@@ -63,7 +58,7 @@ jobs:
           TEST_TAGS: integration
         run: |
           echo -n "matrix=" >> "$GITHUB_OUTPUT"
-          mise run integration:matrix:multiprocess >> "$GITHUB_OUTPUT"
+          make vm-integration-test-matrix-json >> "$GITHUB_OUTPUT"
 
       - name: Build kernel matrix
         id: build-kernel-matrix
@@ -130,15 +125,22 @@ jobs:
         if: github.repository == 'grafana/beyla' && (github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork)
         uses: grafana/shared-workflows/actions/dockerhub-login@3e6b757dee9d45b7c1b16d7f53b8cab2c9532ccb # dockerhub-login/v3.0.0
 
-      - name: Set up mise
-        uses: ./.github/actions/setup-mise
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          cache-build: "true"
-          cache-build-prefix: "go-build-vm-integration"
-          profile: bpf
-          cache-modules: "true"
+          go-version-file: "go.mod"
+          cache: true # zizmor: ignore[cache-poisoning] go.sum verifies module integrity
+
+      - name: Go build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning] go build cache is content-addressable and self-verifying
+        with:
+          path: ~/.cache/go-build
+          key: go-build-vm-integration-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.go', 'go.sum') }}
+          restore-keys: |
+            go-build-vm-integration-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Generate files
-        run: "mise run test:prepare-output ::: vendor:obi"
+        run: make prereqs vendor-obi
 
       - name: Install qemu-utils and musl-tools
         run: |
@@ -167,7 +169,7 @@ jobs:
           # keys must include those copied source/module inputs as well as the
           # compose and Dockerfile definitions. Otherwise a PR code change can
           # reuse an image built before the change.
-          key: vm-docker-images-${{ hashFiles('internal/testgenerated/integration/docker-compose-multiexec*.yml', 'internal/testgenerated/integration/**/Dockerfile*', 'internal/test/beyla_extensions/**/Dockerfile*', 'go.mod', 'go.sum', 'vendor/**', 'cmd/**', 'pkg/**', 'bpf/**', 'internal/goabi/**', 'internal/goversion/**', 'internal/config/**', 'mise.toml', 'mise.lock', '.mise/**', 'internal/java/mise.toml', 'internal/java/mise.lock', 'internal/java/.mise/**', 'internal/test/oats/mise.toml', 'internal/test/beyla_extensions/components/beyla/beyla_wrapper.sh') }}-${{ steps.beyla-sha.outputs.sha }}-${{ steps.obi-sha.outputs.sha }}
+          key: vm-docker-images-${{ hashFiles('internal/testgenerated/integration/docker-compose-multiexec*.yml', 'internal/testgenerated/integration/**/Dockerfile*', 'internal/test/beyla_extensions/**/Dockerfile*', 'go.mod', 'go.sum', 'vendor/**', 'cmd/**', 'pkg/**', 'bpf/**', 'internal/goabi/**', 'internal/goversion/**', 'internal/config/**', 'Makefile', 'internal/test/beyla_extensions/components/beyla/beyla_wrapper.sh') }}-${{ steps.beyla-sha.outputs.sha }}-${{ steps.obi-sha.outputs.sha }}
 
       - name: Pre-build Docker images for VM tests
         if: steps.docker-images-cache.outputs.cache-hit != 'true'
@@ -379,13 +381,8 @@ jobs:
             PRECOMPILED_TESTS_DIR="$(pwd)/compiled-tests" \
             && [ -f testoutput/success ]
 
-      - name: Set up mise
-        uses: ./.github/actions/setup-mise
-        with:
-          profile: go
-
       - name: Process coverage data
-        run: mise run integration:coverage-data
+        run: make itest-coverage-data
 
       - name: Report coverage
         uses: ./.github/actions/report-codecov

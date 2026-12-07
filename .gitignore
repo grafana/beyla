@@ -16,7 +16,6 @@
 # Output of the go coverage tool, specifically when used with LiteIDE
 *.out
 testoutput
-!.mise/tasks/clean/testoutput
 
 **/node_modules
 

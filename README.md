@@ -144,101 +144,49 @@ You should be able to query traces and metrics in your Grafana board.
 
 ## Building Beyla from scratch
 
-### Build hosts and runtime
-
-Linux and macOS arm64 (Apple Silicon) are supported build hosts for the full
-quickstart below. On both, Mise builds a Linux binary without Docker. Beyla's
-eBPF runtime runs on Linux, not on macOS.
-
-Native Windows is not a supported build host: the pinned `bpf2go` tool fails to
-install because its Go build constraints exclude Windows. WSL has not been
-verified.
-
 ### Development environment requirements
 
-#### Required tools
+#### Minimum requirements
 
-- [mise](https://mise.jdx.dev/) (required by the documented build workflow;
-  installs Beyla's pinned Go and native eBPF toolchains)
-- GNU make, for invoking the pinned OBI submodule's BPF-generation interface
+- go 1.27
+- docker
+- GNU make
 
-After cloning the repository, install the complete pinned toolchain across the
-repository's Mise roots with:
+#### Optional requirements
 
-```shell
-mise install --monorepo
-```
+- llvm >= 19
+- clang >= 19
 
-To reclaim disk space, see Mise's docs on [clearing cached data][mise cache]
-and [removing unused tool versions][mise prune].
+#### Common `Makefile` targets
 
-[mise cache]: https://mise.jdx.dev/cli/cache/clear.html
-[mise prune]: https://mise.jdx.dev/cli/prune.html
+Beyla's `Makefile` provides several specific-purpose build targets. The most common ones are:
 
-When a task needs a pinned tool that is not installed yet, Mise installs it
-automatically. In CI, jobs select exact tool sets through named profiles in the
-[shared setup action](.github/actions/setup-mise/README.md). For environment
-overrides, set variables before the task, for example
-`GOOS=darwin GOARCH=arm64 mise run compile`. Task arguments go after the task
-name, for example `mise run test:shard --shard-id 1 --packages ./pkg`;
-do not use `KEY=value` task arguments to set environment variables. Normal
-`[env]` defaults treat an empty value as omitted, while build-only
-`GOOS`/`GOARCH` overrides preserve an explicitly empty value.
+- `prereqs` - install the build pre-requisites
+- `docker-generate` - regenerates the eBPF binaries (_preferred method_)
+- `generate` - regenerates the eBPF binaries [^1]
+- `compile` - compiles the `beyla` binary (but does not automatically regenerates the eBPF binaries)
+- `dev` - equivalent to `make generate && make compile-for-coverage`
+- `test` - runs unit tests
+- `integration-test` - runs integration tests - may require `sudo`
+- `clang-format` - formats C (eBPF) source code[^1]
+- `vendor-obi` - Downloads all the Opentelemetry-eBPF-Instrumentation (OBI) dependencies in a submodule, builds the BPF targets, and vendors it.
+- `vendor-obi-native` - same as `vendor-obi`, but builds the BPF targets with the local llvm/clang instead of Docker[^1]
 
-Beyla's default build uses Mise's pinned native Clang/LLVM tools; Docker remains
-available for image builds and container-backed integration tests.
+[^1]: Requires llvm/clang
 
-#### Common Mise tasks
-
-Beyla's `mise.toml` and `.mise/` tasks are the authoritative development interface.
-The default build flow is:
-
-- `mise run build` - generate and vendor OBI dependencies with pinned native tools, then verify and compile Beyla
-- `mise run dev` - prepare prerequisites, vendor OBI, and compile a coverage-enabled Beyla binary
-- `mise run generate` - regenerate OBI and Beyla eBPF bindings with pinned native tools; does not refresh vendored dependencies
-- `mise run vendor:obi` - generate OBI bindings and refresh the vendored OBI dependencies
-- `mise run compile` - compile the `beyla` binary
-- `mise run lint` and `mise run test` - lint and test the code
-- `mise run install:hooks` - install the hk pre-commit hook for C/C++ formatting
-- `mise run //java:build` - build the Java agent with the Java project's pinned tools
-- `mise run //oats:test:ai` - run the OATS AI suite from its project-owned task config
-
-The root `Makefile` remains available as a compatibility interface. GNU Make is
-also used at the OBI submodule boundary to invoke OBI's own BPF generation
-interface. New Beyla workflows and automation should use `mise run <task>`.
-
-Legacy `make <target>` commands forward each target to its corresponding Mise
-task. GNU Make exports command-line variable assignments to the task (for
-example, `make compile CMD=beyla`). Each explicit goal starts its own Mise
-invocation; repeated goals are deduplicated by GNU Make, but dependencies shared
-across different goals are not. `make -jN` only limits how many forwarded goal
-recipes run concurrently; it does not control parallelism inside a Mise task or
-preserve GNU Make's full dependency graph and jobserver semantics. Use
-`mise run --jobs N <task>` to control Mise task concurrency. Recursive OBI Make
-calls through the wrapper may warn that the Make jobserver is unavailable.
-`make -n` prints the forwarding command without running it. The exception is
-`make run-integration-test-vm`, which directly invokes its script so it can run
-in VM images without Mise.
-
-A fresh clone's normal build vendors OBI and its generated BPF bindings as
-ignored build artifacts before compiling. Prerequisite setup no longer installs
-a Git hook: install it explicitly with `mise run install:hooks`. The old
-`check-license` no-op is now a real third-party license check; use
-`mise run check:licenses` (or the Make compatibility target).
+Tools are looked up in `PATH` and can be overridden through `make` variables, for example
+`make generate CLANG=/opt/llvm/bin/clang` or `make clang-format CLANG_FORMAT=clang-format-22`.
+`make generate FORCE=1` and `make docker-generate FORCE=1` regenerate all the eBPF binaries.
 
 #### Quickstart
 
 ```bash
 git clone https://github.com/grafana/beyla.git
 cd beyla/
-mise install
-mise run build
+make dev
 ```
 
-`mise run build` vendors OBI using pinned native Clang/LLVM tools, runs the
-standard verification suite, and compiles Beyla. Install the hk pre-commit hook
-separately with `mise run install:hooks`. Use `mise run dev`
-when you specifically need a coverage-enabled binary.
+As described in the previous section, `make dev` installs the tools it needs, regenerates the eBPF binaries and compiles a coverage-enabled `beyla`. Run `make install-hooks` to install the `clang-format` pre-commit hook.
 
 After a successful compilation, binaries can be found in the `bin/` subdirectory.
 
@@ -251,7 +199,9 @@ The code is incorporated as a Git submodule, named `obi-src`, in the `.obi-src` 
 The contents of the `.obi-src` are used to build the BPF dependencies, and in a second step they are vendored
 in the `vendor/` directory.
 
-Run `mise run vendor:obi` to generate OBI bindings with Beyla’s pinned native Clang/LLVM tools and vendor them locally, including on macOS. The task invokes GNU Make only at the OBI submodule boundary, where Make is OBI’s own BPF-generation interface; local OBI generation does not need a generator image or Docker socket.
+Usually, you just need to run `make vendor-obi` to get the submodule data, compile BPF targets, and vendor them locally.
+`make vendor-obi` compiles the BPF targets in the `obi-generator` container image, so it requires Docker. To compile
+them with your local llvm/clang instead, for example on macOS or without Docker, run `make vendor-obi-native`.
 
 `.obi-src` folder is pinned to a concrete version of the OBI Git history. If you did changes in the upstream
 [opentelemetry-ebpf-instrumentation](https://github.com/open-telemetry/opentelemetry-ebpf-instrumentation)
@@ -274,35 +224,35 @@ Temporarily go to `go.mod` and change the first `replace` directive by your loca
 +replace go.opentelemetry.io/obi => ../opentelemetry-ebpf-instrumentation
 ```
 
-Build the docker image with `mise run image:dev-build`.
+Build the docker image with `make dev-image-build`.
 
 ⚠️ Before pushing your changes to our GitHub repo, don't forget to revert the `replace` directive in `go.mod`!
 
 #### Formatting and linting code
 
-Beyla uses hk to orchestrate linting and formatting checks:
+Beyla uses linters to enforce our coding style and best practices:
 
-- `golangci-lint` for Go linting and the repository's gofmt/gci import formatting rules
-- `rumdl` for structural Markdown checks; Vale remains the prose and style checker
-- `shellcheck` and `shfmt` for shell linting and formatting
-- `taplo-format` and `pkl-format` for TOML and Pkl formatting
+- `golangci-lint` for Go code
+- `clang-format` for formatting C code
+- `clang-tidy` for static analysis of the C code
+- `shellcheck` and `shfmt` for shell scripts
 - `actionlint` for GitHub Actions workflows
 - `hadolint` for Dockerfiles
-- `destroyed-symlinks` for accidental replacement of symbolic links
-- `clang-tidy` for static analysis of BPF C and header files
-- `clang-format` for C/C++ formatting
+- `rumdl` for Markdown
+- `taplo` for TOML
 
 Go, shell, configuration, workflow, Dockerfile, and Markdown checks, along with BPF clang-tidy, are run on pull requests. You can invoke the checks and formatters manually:
 
-- `mise run lint` runs the configured repository checks through hk; dashboard linting runs separately in CI with Grafana's pinned dashboard-linter action
-- `mise run lint:fix` applies configured lint and formatting fixes without staging changes
-- `mise run clang:tidy` checks BPF C and header files with clang-tidy
+- `make lint` invokes all the linters except `clang-tidy`
+- `make lint-shell`, `make lint-actions`, `make lint-dockerfiles`, `make lint-markdown` and `make lint-toml` invoke the individual non-Go linters
+- `make fmt` formats Go, shell, Markdown and TOML files
+- `make clang-tidy` invokes `clang-tidy` on the C/eBPF code
+- `make docker-clang-tidy` invokes `clang-tidy` inside the generator image
 
-The hk pre-commit hook checks the root Go module when Go files are staged,
-checks BPF C/header files with clang-tidy, and applies C/C++ formatting to
-staged files. Run `mise run lint:fix` to apply configured formatting fixes
-without staging changes; `mise run fmt` and `mise run clang:format` remain
-compatibility aliases for that command.
+`shellcheck`, `actionlint`, `hadolint`, `rumdl` and `taplo` run in containers by default. To use locally installed
+binaries, override the corresponding `make` variable, for example `make lint-shell SHELLCHECK=shellcheck`.
+
+The `pre-commit` git hook installed by `make install-hooks` invokes `clang-format`. You can also run it directly by using the `Makefile` `clang-format` target.
 
 #### Running VM tests
 

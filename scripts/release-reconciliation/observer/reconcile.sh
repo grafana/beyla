@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-#MISE description="Collect a read-only release reconciliation report"
 set -euo pipefail
 
 : "${GH_TOKEN:=$(gh auth token 2>/dev/null || true)}"

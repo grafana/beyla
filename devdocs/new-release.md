@@ -50,16 +50,15 @@ manually.
 Step outcome:
 
 This creates `release-3.0` in Beyla keeping `.obi-src` pinned to the exact
-upstream OBI SHA from Beyla `main`. Beyla runs `mise run vendor:obi` to update
+upstream OBI SHA from Beyla `main`. Beyla runs `make vendor-obi` to update
 vendored OBI and generate build inputs, while keeping generated `*_bpfel.*`
 files ignored: Alloy downloads published Beyla binaries and does not consume
 these source-tree artifacts. Beyla also does not commit a rebuilt Java agent.
 The Java agent is embedded in Beyla's Go binary and is built at binary-release
-time. The binary workflow checks out recursive submodules, installs Beyla's
-Mise-pinned tools (including Java 21 for the agent), and runs
-`mise run artifact`; that target orders `mise run vendor:obi`,
-`mise run //java:build`, and Go compilation so the fresh agent is present when
-the executable is built.
+time. The binary workflow checks out recursive submodules, sets up Java 17,
+and runs `make artifact`; that target orders `make vendor-obi`,
+`make java-build`, and Go compilation so the fresh agent is present when the
+executable is built.
 
 Create the Beyla release branch for `v3.0.0`, keep `.obi-src` pinned to the
 upstream OBI SHA from `main`, and generate the Beyla release artifacts:
@@ -155,7 +154,7 @@ Bump the Beyla Helm chart in this repository, as in
 - Update `charts/beyla/Chart.yaml`:
   - Set `appVersion` to the promoted Beyla version.
   - Bump the chart `version`.
-- Regenerate Helm chart docs with `mise run helm:docs`.
+- Regenerate Helm chart docs with `make helm-docs`.
 - Open and merge the Helm chart PR.
 - Run the Beyla
   [helm-release.yml](https://github.com/grafana/beyla/actions/workflows/helm-release.yml)
@@ -215,7 +214,7 @@ If the fix is in Beyla only (no OBI changes):
    [`release-train-prepare.yml`](https://github.com/grafana/beyla/actions/workflows/release-train-prepare.yml)
    with `beyla_version=v3.0.1`. The script detects that `PATCH != 0`, reuses
    the existing `release-3.0` branch, and keeps the OBI submodule pointer from
-   the Beyla release branch. Beyla's `mise run vendor:obi` updates vendored OBI
+   the Beyla release branch. Beyla's `make vendor-obi` updates vendored OBI
    and generates build inputs, while generated Beyla `*_bpfel.*` files remain
    ignored (including removing any already tracked files from the index). The
    generated Java agent jar is also kept out of the Beyla release-train commit.
@@ -272,12 +271,12 @@ If the fix originates in upstream OBI (`open-telemetry/opentelemetry-ebpf-instru
 
 2. **Prepare**: Run `release-train-prepare.yml` with `beyla_version=v3.0.1`.
    The script reuses the existing `release-3.0` branch and regenerates Beyla
-   artifacts with `mise run vendor:obi`. Beyla leaves generated `*_bpfel.*`
+   artifacts with `make vendor-obi`. Beyla leaves generated `*_bpfel.*`
    files untracked, removes older tracked files from its index, and excludes
    the generated Java-agent jar from the release-train commit. Java-agent build
    is deferred until the binary-release workflow, which initializes recursive
-   submodules and uses the Mise-pinned Java 21 toolchain to build the agent for
-   the executable.
+   submodules, installs Java 17, and embeds the freshly built agent in the
+   executable.
 
 3. **Tag**: Run `release-train-tag.yml` with `beyla_version=v3.0.1` after CI is
    green. The `v3.0.1` tag and prerelease are created on `release-3.0`.

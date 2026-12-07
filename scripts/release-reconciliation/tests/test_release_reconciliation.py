@@ -191,7 +191,7 @@ class ReportTests(unittest.TestCase):
     def test_local_task_uses_pinned_candidate_and_emits_markers_once(self):
         import os
 
-        task = Path(__file__).parents[3] / ".mise/tasks/release/reconcile"
+        task = Path(__file__).parents[3] / "scripts/release-reconciliation/observer/reconcile.sh"
         with tempfile.TemporaryDirectory() as directory:
             fake_bin = Path(directory) / "bin"
             fake_bin.mkdir()
@@ -243,7 +243,7 @@ else: print('{}')
     def test_collector_api_failures_are_unknown_and_temporary_files_are_cleaned(self):
         import os
 
-        task = Path(__file__).parents[3] / ".mise/tasks/release/reconcile"
+        task = Path(__file__).parents[3] / "scripts/release-reconciliation/observer/reconcile.sh"
         with tempfile.TemporaryDirectory() as directory:
             fake_bin = Path(directory) / "bin"
             fake_bin.mkdir()
@@ -279,7 +279,7 @@ else: print('{}')
         workflow = (
             Path(__file__).parents[3] / ".github/workflows/release-reconciliation.yml"
         ).read_text()
-        self.assertIn("run: mise run release:reconcile", workflow)
+        self.assertIn("run: scripts/release-reconciliation/observer/reconcile.sh", workflow)
         self.assertIn("contents: read", workflow)
         self.assertIn("actions: read", workflow)
         self.assertNotIn("GITHUB_OUTPUT", workflow)

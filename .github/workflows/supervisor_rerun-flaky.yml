@@ -64,7 +64,7 @@ jobs:
             exit 0
           fi
           # Validate PR number is a positive integer
-          if ! echo "$PR_NUMBER" | grep -qE '^[0-9]+$'; then
+          if ! grep -qE '^[0-9]+$' <<<"$PR_NUMBER"; then
             echo "Invalid PR number: ${PR_NUMBER}. Exiting."
             exit 1
           fi
@@ -90,7 +90,7 @@ jobs:
           while IFS= read -r job_name; do
             FOUND_FAILURE=1
             # Unrecoverable: lint failure in "Pull request checks" -- re-run won't help
-            if [ "$WORKFLOW_NAME" = "Pull request checks" ] && echo "$job_name" | grep -qi "lint"; then
+            if [ "$WORKFLOW_NAME" = "Pull request checks" ] && grep -qi "lint" <<<"$job_name"; then
               if [ "$VERDICT" != "skip" ]; then
                 VERDICT="skip"
                 REASON="Lint job failed in '${WORKFLOW_NAME}' -- compile-level problem, re-run will not help"

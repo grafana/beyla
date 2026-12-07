@@ -12,5 +12,5 @@ oci_bin="${OCI_BIN-docker}"
 cd "$project_dir"
 echo "### Building Java agent with Docker"
 mkdir -p "$java_agent_embed_dir"
-cp -r "$java_agent_patch_dir/agent" "$java_agent_dir/"
+cp -R "$java_agent_patch_dir/agent" "$java_agent_dir/"
 "$oci_bin" build --output "type=local,dest=$java_agent_embed_dir" --target=export -f javaagent.Dockerfile .

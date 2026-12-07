@@ -388,9 +388,9 @@ copy_upstream_files() {
   echo "  Copying files..."
   find "$OBI_SRC" -maxdepth 1 -name "*.go" -exec cp {} "$OBI_DEST/" \;
   find "$OBI_SRC" -maxdepth 1 -name "docker-compose*.yml" -exec cp {} "$OBI_DEST/" \;
-  cp -r "$OBI_SRC/configs" "$OBI_DEST/"
-  cp -r "$OBI_SRC/system" "$OBI_DEST/"
-  cp -r "$OBI_SRC/k8s" "$OBI_DEST/"
+  cp -R "$OBI_SRC/configs" "$OBI_DEST/"
+  cp -R "$OBI_SRC/system" "$OBI_DEST/"
+  cp -R "$OBI_SRC/k8s" "$OBI_DEST/"
 }
 
 copy_beyla_manifests() {
@@ -417,7 +417,7 @@ copy_discovered_go_subpackages() {
 copy_test_tools() {
   if [[ -d ".obi-src/internal/test/tools" ]]; then
     mkdir -p "internal/testgenerated/tools"
-    cp -r ".obi-src/internal/test/tools/"* "internal/testgenerated/tools/"
+    cp -R ".obi-src/internal/test/tools/"* "internal/testgenerated/tools/"
     find "internal/testgenerated/tools" -name "*.go" -type f | while read -r file; do
       sed_i -e "s|${OBI_MODULE}/internal/test/tools|${BEYLA_MODULE}/internal/testgenerated/tools|g" "$file"
     done
@@ -435,7 +435,7 @@ copy_geoip_fixtures() {
     echo "  Copying GeoIP test fixtures..."
     rm -rf "$dest"
     mkdir -p "$dest"
-    cp -r "$src/"* "$dest/"
+    cp -R "$src/"* "$dest/"
   fi
 }
 
@@ -744,7 +744,7 @@ ensure_otherinstance_has_service_version() {
   # (testserver already has it; we add to otherinstance which has to-be-ignored-in-favor-of-env-var)
   local file="$OBI_DEST/k8s/manifests/05-uninstrumented-service.yml"
   [[ -f "$file" ]] || return 0
-  if ! grep -A1 "to-be-ignored-in-favor-of-env-var" "$file" | grep -q "resource.opentelemetry.io/service.version"; then
+  if ! grep -A1 "to-be-ignored-in-favor-of-env-var" "$file" | grep "resource.opentelemetry.io/service.version" >/dev/null; then
     awk "/to-be-ignored-in-favor-of-env-var/ { print; print \"        resource.opentelemetry.io/service.version: '3.2.1'\"; next } 1" "$file" >"$file.tmp" && mv "$file.tmp" "$file"
   fi
 }
@@ -1084,9 +1084,9 @@ copy_oats() {
   if [[ -d "$OATS_SRC" ]]; then
     rm -rf "$OATS_DEST"
     mkdir -p "$OATS_DEST"
-    cp -r "$OATS_SRC"/* "$OATS_DEST/"
+    cp -R "$OATS_SRC"/* "$OATS_DEST/"
     if [[ -d "internal/test/beyla_extensions/oats" ]]; then
-      cp -r internal/test/beyla_extensions/oats/. "$OATS_DEST/"
+      cp -R internal/test/beyla_extensions/oats/. "$OATS_DEST/"
     fi
   fi
 }
@@ -1147,7 +1147,7 @@ copy_vm() {
   if [[ -d "$VM_SRC" ]]; then
     rm -rf "$VM_DEST"
     mkdir -p "$VM_DEST"
-    cp -r "$VM_SRC"/* "$VM_DEST/"
+    cp -R "$VM_SRC"/* "$VM_DEST/"
 
     # Depth matches upstream (internal/testgenerated/vm/ = 3 levels, same as
     # internal/test/vm/) so REPO_ROOT needs no adjustment.
@@ -1188,7 +1188,7 @@ copy_schemas() {
   if [[ -d "$SCHEMAS_SRC" ]]; then
     rm -rf "$SCHEMAS_DEST"
     mkdir -p "$SCHEMAS_DEST"
-    cp -r "$SCHEMAS_SRC"/* "$SCHEMAS_DEST/"
+    cp -R "$SCHEMAS_SRC"/* "$SCHEMAS_DEST/"
   fi
 }
 

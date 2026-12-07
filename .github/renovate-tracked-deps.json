@@ -775,6 +775,7 @@
         "fastapi",
         "h11",
         "idna",
+        "opentelemetry-api",
         "pydantic",
         "pydantic-core",
         "requests",

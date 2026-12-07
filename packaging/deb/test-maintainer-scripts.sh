@@ -147,8 +147,12 @@ grep -q 'remotecfg' "$root_debconf/etc/beyla/config.alloy" && exit 1
 # An upgrade preserves edits/credentials and restarts only the package-owned
 # collector. The mode remains install-time-only.
 printf '# retained customer change\n' >>"$root/etc/beyla/alloy.env"
+# Simulate an SDK-mode install from before this setting was shipped.
+sed -i '/^BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=/d' "$root/etc/beyla/sdk.env"
 env "${common_env[@]}" "$PACKAGE_DIR/postinst" configure 1.2.3
 grep -q '# retained customer change' "$root/etc/beyla/alloy.env"
+grep -q '^BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true$' "$root/etc/beyla/sdk.env"
+grep -q 'restart demo.service' "$tmp/commands" && exit 1
 grep -q 'restart alloy.service' "$tmp/commands"
 
 # A customized Alloy config fails before the package writes its active

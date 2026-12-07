@@ -81,6 +81,7 @@ class ConfigureTests(unittest.TestCase):
         self.assertNotIn("trace-secret", sdk_env.read_text())
         self.assertNotIn("/etc/ld.so.preload", dropin.read_text())
         self.assertIn("LD_PRELOAD", sdk_env.read_text())
+        self.assertIn("BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true", sdk_env.read_text())
         self.assertIn("traces = []", (etc / "config.alloy").read_text())
         self.assertTrue(dropin.exists())
         self.assertFalse((self.root / "etc/ld.so.preload").exists())
@@ -103,6 +104,87 @@ class ConfigureTests(unittest.TestCase):
         self.assertEqual((self.root / "var/lib/beyla/mode").read_text().strip(), "beyla-only")
         self.assertFalse((self.root / "etc/systemd/system/demo.service.d").exists())
         self.assertFalse((self.root / "etc/beyla/sdk.env").exists())
+
+    def test_existing_sdk_environment_is_preserved(self) -> None:
+        sdk_env = self.root / "etc/beyla/sdk.env"
+        sdk_env.parent.mkdir(parents=True, exist_ok=True)
+        sdk_env.write_text("BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=false\nCUSTOM=value\n")
+        with mock.patch.dict(os.environ, inputs(self.root), clear=True):
+            CONFIGURE.main()
+        self.assertEqual(
+            "BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=false\nCUSTOM=value\n",
+            sdk_env.read_text(),
+        )
+
+    def test_upgrade_migration_adds_missing_setting_once_and_preserves_no_newline(self) -> None:
+        sdk_env = CONFIGURE.ETC / "sdk.env"
+        sdk_env.write_text("# operator comment\nCUSTOM=value")
+        CONFIGURE.STATE.mkdir(parents=True)
+        (CONFIGURE.STATE / "mode").write_text("sdk\n")
+        CONFIGURE.migrate_sdk_process_detector()
+        expected = "# operator comment\nCUSTOM=value\nBEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true\n"
+        self.assertEqual(expected, sdk_env.read_text())
+        self.assertEqual(sdk_env.stat().st_mode & 0o777, 0o600)
+        CONFIGURE.migrate_sdk_process_detector()
+        self.assertEqual(expected, sdk_env.read_text())
+
+    def test_upgrade_migration_preserves_explicit_false_and_empty(self) -> None:
+        for value in ("false", ""):
+            sdk_env = CONFIGURE.ETC / "sdk.env"
+            original = f"# comment\nBEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR={value}\nCUSTOM=yes\n"
+            sdk_env.write_text(original)
+            CONFIGURE.STATE.mkdir(parents=True, exist_ok=True)
+            (CONFIGURE.STATE / "mode").write_text("sdk\n")
+            CONFIGURE.migrate_sdk_process_detector()
+            self.assertEqual(original, sdk_env.read_text())
+
+    def test_upgrade_migration_ignores_comment_and_similar_name(self) -> None:
+        sdk_env = CONFIGURE.ETC / "sdk.env"
+        sdk_env.write_text("# BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=false\nBEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR_EXTRA=x\n")
+        CONFIGURE.STATE.mkdir(parents=True)
+        (CONFIGURE.STATE / "mode").write_text("sdk\n")
+        CONFIGURE.migrate_sdk_process_detector()
+        self.assertTrue(sdk_env.read_text().endswith("BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true\n"))
+
+    def test_upgrade_migration_is_inert_outside_sdk_mode(self) -> None:
+        sdk_env = CONFIGURE.ETC / "sdk.env"
+        sdk_env.write_text("CUSTOM=value\n")
+        CONFIGURE.STATE.mkdir(parents=True)
+        (CONFIGURE.STATE / "mode").write_text("beyla-only\n")
+        CONFIGURE.migrate_sdk_process_detector()
+        self.assertEqual("CUSTOM=value\n", sdk_env.read_text())
+
+    def test_upgrade_migration_does_not_match_inside_multiline_single_quote(self) -> None:
+        sdk_env = CONFIGURE.ETC / "sdk.env"
+        original = "CUSTOM='first line\nBEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=false\nlast line'\r\n"
+        sdk_env.write_bytes(original.encode())
+        CONFIGURE.STATE.mkdir(parents=True)
+        (CONFIGURE.STATE / "mode").write_text("sdk\n")
+        with mock.patch("sys.stderr"):
+            CONFIGURE.migrate_sdk_process_detector()
+        self.assertEqual(original.encode(), sdk_env.read_bytes())
+
+    def test_upgrade_migration_preserves_crlf_and_ignores_literal_quote(self) -> None:
+        sdk_env = CONFIGURE.ETC / "sdk.env"
+        original = b'CUSTOM=an " interior quote\r\nOTHER=value\r\n'
+        sdk_env.write_bytes(original)
+        CONFIGURE.STATE.mkdir(parents=True)
+        (CONFIGURE.STATE / "mode").write_text("sdk\n")
+        CONFIGURE.migrate_sdk_process_detector()
+        self.assertEqual(
+            original + b"BEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=true\n",
+            sdk_env.read_bytes(),
+        )
+
+    def test_upgrade_migration_skips_unquoted_continuation_safely(self) -> None:
+        sdk_env = CONFIGURE.ETC / "sdk.env"
+        original = "CUSTOM=continued\\\nBEYLA_ENABLE_PROCESS_RESOURCE_DETECTOR=false\n"
+        sdk_env.write_text(original)
+        CONFIGURE.STATE.mkdir(parents=True)
+        (CONFIGURE.STATE / "mode").write_text("sdk\n")
+        with mock.patch("sys.stderr"):
+            CONFIGURE.migrate_sdk_process_detector()
+        self.assertEqual(original, sdk_env.read_text())
 
     def test_fleet_is_absent_by_default(self) -> None:
         with mock.patch.dict(os.environ, inputs(self.root), clear=True):

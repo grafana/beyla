@@ -376,8 +376,6 @@ go.mongodb.org/mongo-driver/v2 v2.9.1 h1:jewiFs2m1/VOQp8qhFshX6hWZ+EAXDhZHXExAUM
 go.mongodb.org/mongo-driver/v2 v2.9.1/go.mod h1:SHKN0IWkKmEVGHLjXnni6s4wPKX4v86FTgOeJJFuXcA=
 go.opentelemetry.io/auto/sdk v1.2.2 h1:ErNn7NW2t1F9CFBLb9iyPMyLRbcEd07l5m/StCe9AEE=
 go.opentelemetry.io/auto/sdk v1.2.2/go.mod h1:Ca3X8ec6gdTYjAirla//dnp05ECtQPfN4Ut74OJLVsQ=
-go.opentelemetry.io/collector v0.161.0 h1:6W66Jh4eduMtcmRo8aaMJdnM6FCngI02s9NUJ3aYjes=
-go.opentelemetry.io/collector v0.161.0/go.mod h1:mgavHnQvFpRWacnJ0wo7JTJK8xz1ubGVx6NEEToc8GE=
 go.opentelemetry.io/collector/client v1.72.0 h1:ianVYtVysrVmZw+BNl0w1H5RUCzAzifH7VyknImXDkM=
 go.opentelemetry.io/collector/client v1.72.0/go.mod h1:FjB0zJMTdzAExlyPQSrV4Us5jnSsizZi9tbl0fV/PrY=
 go.opentelemetry.io/collector/component v1.72.0 h1:bAD/qOQK0JVnk+RRJWznM3LPlD+WPSw0/YzFfCLtu8I=
@@ -450,6 +448,8 @@ go.opentelemetry.io/collector/featuregate v1.72.0 h1:4DzXzx56ygZWwRsThlFFB7DaGoH
 go.opentelemetry.io/collector/featuregate v1.72.0/go.mod h1:dRYifiJa2vQ6LWpPwHny4mL82mnGWsWEVeVWw+DhYJw=
 go.opentelemetry.io/collector/internal/componentalias v0.166.0 h1:9qkhb3JKhIXyIY3hgfO9RUbXcArdjJIUMoll+KTN5/k=
 go.opentelemetry.io/collector/internal/componentalias v0.166.0/go.mod h1:NQ5FeMP2T33VOWs9oGi+UnjUEqESGVP3mrLfniibRTc=
+go.opentelemetry.io/collector/internal/statusutil v0.166.0 h1:NIhKDtFhCnQg821YzFT0PZuHuLRk31nCKBtQRD1fLug=
+go.opentelemetry.io/collector/internal/statusutil v0.166.0/go.mod h1:XYE1fCaJAMWb3/bp5/JFYHGyPQwmzCE4YPKMOb2zheA=
 go.opentelemetry.io/collector/internal/telemetry v0.166.0 h1:BauJ44qGeYkR7khxjrFduPJ5TyJFDCQ9LRxwtteiAf0=
 go.opentelemetry.io/collector/internal/telemetry v0.166.0/go.mod h1:I+Fsyi78SC4Hp1ngQ8icG7rUIuwcvWHkKDjKNmYMB9E=
 go.opentelemetry.io/collector/internal/testutil v0.166.0 h1:mLGz8ZitS2fx52+Sk60+Jmb9F8DsMDg4I1UIdfEwtS0=

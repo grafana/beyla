@@ -15,8 +15,8 @@ module=$(go list -mod=readonly -m)
   echo '//go:build obi_test_dependencies'
   printf '\npackage testgenerated\n\nimport (\n'
   # Skip standard-library and main-module packages, retaining external imports.
-  printf '%s\n' "$imports" | LC_ALL=C sort -u | awk -v prefix="$module/" \
-    '/^[^/]*\./ && index($0, prefix) != 1 { printf "\t_ \"%s\"\n", $0 }'
+  printf '%s\n' "$imports" | LC_ALL=C sort -u | awk -F/ -v module="$module" \
+    'index($1, ".") != 0 && $0 != module && index($0, module "/") != 1 { printf "\t_ \"%s\"\n", $0 }'
   echo ')'
 } >internal/testgenerated/dependencies_test.go
 

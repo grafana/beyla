@@ -824,9 +824,6 @@ go.mongodb.org/mongo-driver/v2/x/bsonx/bsoncore
 ## explicit; go 1.25.0
 go.opentelemetry.io/auto/sdk
 go.opentelemetry.io/auto/sdk/internal/telemetry
-# go.opentelemetry.io/collector v0.161.0
-## explicit; go 1.26.0
-go.opentelemetry.io/collector/internal/statusutil
 # go.opentelemetry.io/collector/client v1.72.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/collector/client
@@ -939,6 +936,9 @@ go.opentelemetry.io/collector/featuregate
 # go.opentelemetry.io/collector/internal/componentalias v0.166.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/collector/internal/componentalias
+# go.opentelemetry.io/collector/internal/statusutil v0.166.0
+## explicit; go 1.26.0
+go.opentelemetry.io/collector/internal/statusutil
 # go.opentelemetry.io/collector/internal/telemetry v0.166.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/collector/internal/telemetry/queuebatch

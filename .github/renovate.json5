@@ -7,6 +7,10 @@
   postUpdateOptions: [
     'gomodMassage',
   ],
+  // Go resolves its local replace from the pinned OBI sources during artifact updates.
+  // Cloning the submodule does not opt it into version updates.
+  cloneSubmodules: true,
+  cloneSubmodulesFilter: ['.obi-src'],
   'git-submodules': {
     enabled: false,
   },

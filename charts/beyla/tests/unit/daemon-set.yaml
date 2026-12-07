@@ -89,6 +89,25 @@ tests:
       - notExists:
           path: metadata.labels.custom-label
 
+  - it: should not let pod labels override selector labels
+    template: daemon-set.yaml
+    set:
+      podLabels:
+        app.kubernetes.io/name: custom-name
+        app.kubernetes.io/instance: custom-instance
+    asserts:
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: beyla
+            app.kubernetes.io/instance: RELEASE-NAME
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: beyla
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/instance"]
+          value: RELEASE-NAME
+
   - it: should keep pod labels out of the Service metadata and selector
     template: service.yaml
     set:

@@ -76,12 +76,18 @@ assert_jsonpath legacy-clean service/legacy-clean-beyla \
 helm upgrade legacy-clean "${chart_dir}" \
   --namespace legacy-clean \
   --set service.enabled=true \
-  --set podLabels.custom-label=second
+  --set podLabels.custom-label=second \
+  --set 'podLabels.app\.kubernetes\.io/name=not-beyla' \
+  --set 'podLabels.app\.kubernetes\.io/instance=not-legacy-clean'
 clean_selector_after_change="$(kubectl --namespace legacy-clean get daemonset legacy-clean-beyla -o jsonpath='{.spec.selector.matchLabels}')"
 [[ "${clean_selector_after_change}" == "${clean_selector_before}" ]]
 assert_fixed_daemonset_selector legacy-clean legacy-clean-beyla legacy-clean
 assert_jsonpath legacy-clean daemonset/legacy-clean-beyla \
   '{.spec.template.metadata.labels.custom-label}' 'second'
+assert_jsonpath legacy-clean daemonset/legacy-clean-beyla \
+  '{.spec.template.metadata.labels.app\.kubernetes\.io/name}' 'beyla'
+assert_jsonpath legacy-clean daemonset/legacy-clean-beyla \
+  '{.spec.template.metadata.labels.app\.kubernetes\.io/instance}' 'legacy-clean'
 
 # A legacy installation that already used podLabels has an immutable selector
 # containing those labels. Removing them requires one final DaemonSet recreation.

@@ -20,7 +20,7 @@ module Beyla
 
       def loaded?(loaded_features, entrypoint)
         loaded_features.any? do |feature|
-          feature.downcase.include?('opentelemetry') && !same_feature?(feature, entrypoint)
+          feature.downcase.include?('opentelemetry') && !own_feature?(feature, entrypoint)
         end
       end
 
@@ -57,12 +57,18 @@ module Beyla
 
       def preloaded?(rubyopt, entrypoint)
         RequiredFeatures.parse(rubyopt).any? do |feature|
-          feature.downcase.include?('opentelemetry') && !same_feature?(feature, entrypoint)
+          feature.downcase.include?('opentelemetry') && !own_feature?(feature, entrypoint)
         end
       end
 
       def same_feature?(feature, entrypoint)
         normalize(feature) == normalize(entrypoint)
+      end
+
+      # Files of this distribution may live in a path containing "opentelemetry".
+      def own_feature?(feature, entrypoint)
+        same_feature?(feature, entrypoint) ||
+          File.expand_path(feature).start_with?("#{File.dirname(File.expand_path(entrypoint))}/")
       end
 
       def normalize(path)

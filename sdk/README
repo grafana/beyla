@@ -87,12 +87,12 @@ packaging/ has one directory per package, each with its own Makefile and a
 Packages are built with nFPM (https://nfpm.goreleaser.com) in a container,
 which needs no installation.
 
-  * The language packages (Java, Node.js, Python) contain only the SDK artifacts.
-    They follow the OpenTelemetry packaging architecture for vendor packages,
-    providing the upstream "...-autoinstrumentation1" interface and conflicting
-    with and replacing the upstream packages:
+  * The language packages (Java, Node.js, Python, Ruby) contain only the SDK
+    artifacts. They follow the OpenTelemetry packaging architecture for vendor
+    packages, providing the upstream "...-autoinstrumentation1" interface and
+    conflicting with and replacing the upstream packages:
     https://github.com/open-telemetry/opentelemetry-packaging/blob/main/docs/design/packages-meta-architecture.md
 
 A package's version is that of its component followed by "-" and REVISION.
-The Python package carries only the glibc build, so musl
+The Python and Ruby packages carry only the glibc build, so musl
 systems such as Alpine are not covered. Node.js needs 22.15.0 or newer.

@@ -61,9 +61,9 @@ if [[ -z "$ARTIFACTS_DIR" ]]; then
   # temporary Containerfile, leaving the canonical recipe untouched.
   containerfile="$tmp/Dockerfile"
   sed -E 's/^FROM (alpine|ruby|python|node):/FROM docker.io\/library\/\1:/' \
-    "$ROOT_DIR/pkg/webhook/image/Dockerfile" >"$containerfile"
+    "$ROOT_DIR/sdk/Dockerfile" >"$containerfile"
   "$CONTAINER_ENGINE" build --platform linux/amd64 --build-arg TARGETARCH=amd64 --tag "$image" \
-    -f "$containerfile" "$ROOT_DIR/pkg/webhook/image"
+    -f "$containerfile" "$ROOT_DIR/sdk"
   BUILT_IMAGE=1
   "$CONTAINER_ENGINE" create --name "$container" "$image" >/dev/null
   CREATED_CONTAINER=1

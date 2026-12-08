@@ -24,7 +24,7 @@ PY
 fixture="$tmp/dist"
 mkdir -p "$fixture/injector" "$fixture/agents/jvm" "$fixture/agents/dotnet/glibc" \
   "$fixture/agents/node.js" "$fixture/agents/python/glibc" "$fixture/agents/ruby/glibc"
-cp "$ROOT_DIR/pkg/webhook/image/opentelemetry-injector/otelinject.conf" "$fixture/injector/otelinject.conf"
+cp "$ROOT_DIR/sdk/opentelemetry-injector/otelinject.conf" "$fixture/injector/otelinject.conf"
 touch "$fixture/injector/libotelinject.so" "$fixture/agents/jvm/opentelemetry-javaagent.jar" \
   "$fixture/agents/dotnet/glibc/fixture" "$fixture/agents/node.js/register.js" \
   "$fixture/agents/python/glibc/fixture" "$fixture/agents/ruby/glibc/fixture"
@@ -111,7 +111,7 @@ ENGINE_LOG="$tmp/engine.log" \
   CONTAINER_ENGINE="$mock_engine" \
   "$PACKAGE_DIR/build-deb.sh"
 sed -E 's/^FROM (alpine|ruby|python|node):/FROM docker.io\/library\/\1:/' \
-  "$ROOT_DIR/pkg/webhook/image/Dockerfile" >"$tmp/expected.Dockerfile"
+  "$ROOT_DIR/sdk/Dockerfile" >"$tmp/expected.Dockerfile"
 cmp "$tmp/expected.Dockerfile" "$tmp/captured.Dockerfile"
 grep -q -- '--root\|--runroot' "$tmp/engine.log" && exit 1
 grep -q '^build --platform linux/amd64 --build-arg TARGETARCH=amd64 ' "$tmp/engine.log"

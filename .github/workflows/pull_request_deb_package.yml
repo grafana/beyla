@@ -5,7 +5,7 @@ on:
     branches: ["main", "release-*"]
     paths:
       - "packaging/deb/**"
-      - "pkg/webhook/image/**"
+      - "sdk/**"
       - ".github/workflows/pull_request_deb_package.yml"
   pull_request:
     branches: ["main", "release-*"]
@@ -25,7 +25,7 @@ jobs:
     with:
       paths: |
         packaging/deb/**
-        pkg/webhook/image/**
+        sdk/**
         .github/workflows/pull_request_deb_package.yml
 
   package-tests:

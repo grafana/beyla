@@ -47,7 +47,7 @@ written or referenced when enrollment is disabled.
 ## SDK payload and enrollment
 
 `build-deb.sh` obtains the payload by building the canonical multi-stage
-`pkg/webhook/image/Dockerfile` and staging its `/dist` output. Keep artifact
+`sdk/Dockerfile` and staging its `/dist` output. Keep artifact
 downloads/build steps in that existing image recipe rather than duplicating
 them in packaging code. The package checks for the injector library and the
 Java, .NET, Node.js, Python, and Ruby payload paths before building. It rewrites

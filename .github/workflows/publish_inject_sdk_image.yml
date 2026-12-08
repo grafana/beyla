@@ -5,11 +5,11 @@ on:
     branches:
       - main
     paths:
-      - 'pkg/webhook/image/**'
+      - 'sdk/**'
   workflow_dispatch:
     inputs:
       confirm:
-        description: "This workflow normally runs automatically on pushes to main that touch pkg/webhook/image/**. Only run manually for an out-of-band republish."
+        description: "This workflow normally runs automatically on pushes to main that touch sdk/**. Only run manually for an out-of-band republish."
         type: boolean
         required: true
         default: false
@@ -120,8 +120,8 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ./pkg/webhook/image
-          file: ./pkg/webhook/image/Dockerfile
+          context: ./sdk
+          file: ./sdk/Dockerfile
           platforms: ${{ matrix.platform }}
           outputs: type=image,"name=${{ env.IMAGE_NAME }}",push-by-digest=true,name-canonical=true,push=true
 

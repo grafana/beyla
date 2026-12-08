@@ -1,0 +1,34 @@
+// Receives OTLP from injected applications on localhost and discards it.
+// Alloy refuses telemetry that has no exporter, and has no generally available
+// sink for traces, so traces become metrics, which are dropped with the rest.
+// Replace the exporters to send telemetry somewhere.
+
+otelcol.receiver.otlp "default" {
+  http {
+    endpoint = "127.0.0.1:14318"
+  }
+
+  output {
+    metrics = [otelcol.exporter.prometheus.discard.input]
+    logs    = [otelcol.exporter.loki.discard.input]
+    traces  = [otelcol.connector.spanmetrics.discard.input]
+  }
+}
+
+otelcol.connector.spanmetrics "discard" {
+  histogram {
+    explicit {}
+  }
+
+  output {
+    metrics = [otelcol.exporter.prometheus.discard.input]
+  }
+}
+
+otelcol.exporter.prometheus "discard" {
+  forward_to = []
+}
+
+otelcol.exporter.loki "discard" {
+  forward_to = []
+}

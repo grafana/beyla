@@ -6,7 +6,10 @@ Node.js and Ruby instrumentation agents that Beyla distributes, and packages
 them, together with Grafana Alloy, as a way to deploy Grafana's
 OpenTelemetry-based observability solution easily:
 
-  * On hosts: DEB packages, one per component.
+  * On hosts: a set of DEB packages, one per component plus a product package
+    that configures them. Alloy receives the telemetry of the instrumented
+    applications; the injector instruments every application started on the
+    host, without changing it.
   * On Kubernetes: an instrumentation image holding the injector and the
     agents, which copies them into a volume shared with the application pods.
 
@@ -80,6 +83,35 @@ variant, such as "build-image", that builds the components first.
                    packaging/docker.
 
 
+CONFIGURATION
+-------------
+
+The packages are configured through three files, which are the only interface:
+
+  /etc/grafana-opentelemetry/config.alloy   Alloy configuration. Alloy runs
+                                            this file.
+  /etc/grafana-opentelemetry/alloy.env      Optional environment of Alloy
+                                            only, which may hold credentials:
+                                            root:root, mode 0600.
+  /etc/grafana-opentelemetry/env.conf       Environment of the instrumented
+                                            applications, read by the
+                                            injector.
+
+alloy.env is read by systemd for alloy.service, through EnvironmentFile=, and
+by nothing else; config.alloy reads it with sys.env(). It is never created
+or removed by a package, and Alloy starts without it.
+
+The packages make Alloy use these files with a drop-in of alloy.service, which
+also keeps CUSTOM_ARGS of /etc/default/alloy and ignores the other settings of
+/etc/alloy and /etc/default/alloy. config.alloy and env.conf are conffiles:
+dpkg keeps the administrator's edits on upgrade and deletes them on purge.
+alloy.env belongs to the administrator and outlives the packages. Installing,
+upgrading or removing the product package has systemd reload alloy.service, but
+does not enable or start Alloy, and a running Alloy keeps its configuration
+until restarted. The Alloy package itself restarts Alloy when it is upgraded,
+even if it was stopped.
+
+
 NATIVE PACKAGES
 ---------------
 
@@ -99,6 +131,10 @@ which needs no installation.
   * The Alloy package is the upstream release, downloaded and verified
     against its SHA256SUMS, so that everything can be installed from the
     packages built here alone.
+  * grafana-opentelemetry holds only configuration and depends on all of the
+    above. It points injected applications at http://127.0.0.1:14318, where
+    nothing listens until Alloy is started, and makes Alloy use the files of
+    CONFIGURATION.
 
 A package's version is that of its component followed by "-" and REVISION.
 The Python, Ruby and .NET packages carry only the glibc build, so musl

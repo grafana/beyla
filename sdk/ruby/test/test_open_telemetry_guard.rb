@@ -31,6 +31,20 @@ class OpenTelemetryGuardTest < Minitest::Test
     assert_nil rejection(nil, '', [ENTRYPOINT])
   end
 
+  def test_accepts_loaded_distribution_files_under_opentelemetry_path
+    entrypoint = '/usr/lib/opentelemetry/ruby/glibc/opentelemetry-auto-instrumentation.rb'
+    features = [entrypoint, '/usr/lib/opentelemetry/ruby/glibc/beyla/runtime_guard.rb']
+
+    assert_nil Beyla::OpenTelemetry::OpenTelemetryGuard.rejection(nil, '', entrypoint, features)
+  end
+
+  def test_rejects_loaded_sdk_outside_distribution
+    entrypoint = '/usr/lib/opentelemetry/ruby/glibc/opentelemetry-auto-instrumentation.rb'
+    features = ['/usr/lib/opentelemetry/ruby/glibc2/gems/opentelemetry/sdk.rb']
+
+    assert_match(/already loaded/, Beyla::OpenTelemetry::OpenTelemetryGuard.rejection(nil, '', entrypoint, features))
+  end
+
   def test_accepts_compatible_direct_api_dependency
     snapshot = Snapshot.new(['opentelemetry-api'], { 'opentelemetry-api' => ['1.9.0'] })
 

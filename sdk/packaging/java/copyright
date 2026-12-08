@@ -1,0 +1,15 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: grafana-opentelemetry-java
+Source: https://github.com/grafana/grafana-opentelemetry-java
+
+Files: *
+Copyright: The OpenTelemetry Authors
+           Grafana Labs
+License: Apache-2.0
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0. On Debian systems the full
+ text is in /usr/share/common-licenses/Apache-2.0.
+ .
+ The agent JAR bundles third-party components that are distributed under their
+ own licenses.

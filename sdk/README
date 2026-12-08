@@ -2,13 +2,18 @@ SDK DISTRIBUTION
 ================
 
 This directory builds the OpenTelemetry injector and the Java, .NET, Python,
-Node.js and Ruby instrumentation agents that Beyla distributes, and assembles
-them into the Kubernetes instrumentation image, which holds the injector and
-the agents and copies them into a volume shared with the application pods.
+Node.js and Ruby instrumentation agents that Beyla distributes, and packages
+them, as a way to deploy Grafana's OpenTelemetry-based observability solution
+easily:
+
+  * On hosts: DEB packages, one per component.
+  * On Kubernetes: an instrumentation image holding the injector and the
+    agents, which copies them into a volume shared with the application pods.
 
   components/   What is distributed: the pinned versions and the build recipes
                 of the injector and of each agent.
-  packaging/    How it is distributed: the Kubernetes image.
+  packaging/    How it is distributed: the Kubernetes image and the DEB
+                packages.
   Makefile      Builds the components and drives the packaging. The commands
                 below are run in this directory.
 
@@ -24,16 +29,18 @@ Make variables, set on the command line:
     choose a path outside this directory: Docker receives this directory as
     its build context, so output inside it would be sent with every build.
   * OCI_BIN  The container engine, "docker" by default.
+  * REVISION  Revision of the packages, 0 by default.
+    Increase it when a package changes without a change in the version of its
+    component.
   * SDK_DIST  The directory holding the built SDK components (the output of
-    "make" here, build/beyla-sdk/<SDK_ARCH>/dist by default) that the image is
-    made from. "make image" sets it for you. Set it yourself only when running
-    make inside packaging/docker to build the image from components that were
+    "make" here, build/beyla-sdk/<SDK_ARCH>/dist by default) that the image and
+    the packages are made from. "make image" sets it for you. Set it yourself
+    only when running make inside packaging/ to package components that were
     built earlier or elsewhere. It must hold components for SDK_ARCH.
   * IMAGE  Tag of the Kubernetes image.
 
-    make image SDK_ARCH=arm64
-    # build the image from components built earlier
-    make -C packaging/docker image SDK_DIST=$PWD/build/beyla-sdk/arm64/dist SDK_ARCH=arm64
+    # package components built earlier, running a packaging Makefile directly
+    make -C packaging/java deb SDK_DIST=$PWD/build/beyla-sdk/arm64/dist
 
 
 BUILDING THE COMPONENTS
@@ -70,3 +77,20 @@ variant, such as "build-image", that builds the components first.
 
   make image       The Kubernetes instrumentation image, from
                    packaging/docker.
+
+
+NATIVE PACKAGES
+---------------
+
+packaging/ has one directory per package, each with its own Makefile and a
+"deb" target that can be run on its own, given SDK_DIST and SDK_ARCH.
+Packages are built with nFPM (https://nfpm.goreleaser.com) in a container,
+which needs no installation.
+
+  * The language packages (Java) contain only the SDK artifacts. They follow the
+    OpenTelemetry packaging architecture for vendor packages, providing the
+    upstream "...-autoinstrumentation1" interface and conflicting with and
+    replacing the upstream packages:
+    https://github.com/open-telemetry/opentelemetry-packaging/blob/main/docs/design/packages-meta-architecture.md
+
+A package's version is that of its component followed by "-" and REVISION.

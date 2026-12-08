@@ -102,35 +102,25 @@ The distribution is pinned by Git commit rather than a manually maintained versi
 
 Do not edit the revision or dependency versions in `Gemfile.lock` manually. The package verifier checks that the revision, dependency graph, and installed gems agree.
 
-## Validate package builds
+## Validate distribution builds
 
-These commands validate packaging; they are not runtime or injector end-to-end tests. Run them from this directory:
+These commands validate the distribution build; they are not runtime or injector end-to-end tests. Run them from this directory:
 
 ```sh
-docker build \
-  --target build-ruby-glibc \
-  --output type=cacheonly \
-  --file ../Dockerfile \
-  ..
-
-docker build \
-  --target build-ruby-musl \
-  --output type=cacheonly \
-  --file ../Dockerfile \
-  ..
+make -C .. ruby-glibc ruby-musl
 ```
 
-The builds require network access to GitHub, RubyGems, and the configured container registries.
+The artifacts are written to `../build/beyla-sdk/<arch>/dist/agents/ruby`. The builds require network access to GitHub, RubyGems, and the configured container registries.
 
 ## Run the package verifier directly
 
-`verify_bundle.rb` requires an installed distribution tree, so first build and tag a packaging stage:
+`verify_bundle.rb` requires an installed distribution tree, so first build and tag a build stage:
 
 ```sh
 docker build \
   --target build-ruby-glibc \
   --tag beyla-ruby-verify \
-  --file ../Dockerfile \
+  --file Dockerfile \
   ..
 ```
 
@@ -146,7 +136,7 @@ docker run --rm \
     /work/upstream-revision.txt
 ```
 
-The Docker packaging stages already run this verifier automatically. A verification failure exits non-zero and stops the image build.
+The Docker build stages already run this verifier automatically. A verification failure exits non-zero and stops the build.
 
 ## Run the tests with Docker
 

@@ -92,6 +92,9 @@ which needs no installation.
     packages, providing the upstream "...-autoinstrumentation1" interface and
     conflicting with and replacing the upstream packages:
     https://github.com/open-telemetry/opentelemetry-packaging/blob/main/docs/design/packages-meta-architecture.md
+  * The injector package is upstream's own, built unchanged at a revision
+    pinned in packaging/upstream.mk, with version 0.0.4~grafana1. It needs
+    Go, git and network access.
 
 A package's version is that of its component followed by "-" and REVISION.
 The Python and Ruby packages carry only the glibc build, so musl

@@ -3,6 +3,7 @@ HOST_ARCH := $(shell uname -m | sed -e 's/^x86_64$$/amd64/' -e 's/^aarch64$$/arm
 SDK_ARCH ?= $(HOST_ARCH)
 OCI_BIN ?= docker
 BUILD_DIR ?= build
+IMAGE ?= ghcr.io/grafana/beyla/inject-sdk-image:dev
 
 ifeq ($(filter $(SDK_ARCH),amd64 arm64),)
 $(error unsupported SDK_ARCH '$(SDK_ARCH)' (want amd64 or arm64))
@@ -15,7 +16,7 @@ BUILD_ROOT := $(BUILD_DIR)/beyla-sdk
 DIST := $(BUILD_ROOT)/$(SDK_ARCH)/dist
 WORK := $(BUILD_ROOT)/$(SDK_ARCH)/.work
 
-.PHONY: all clean injector java dotnet python python-glibc python-musl nodejs ruby ruby-glibc ruby-musl
+.PHONY: all image build-image clean injector java dotnet python python-glibc python-musl nodejs ruby ruby-glibc ruby-musl
 
 all: injector java dotnet python nodejs ruby
 
@@ -89,6 +90,13 @@ nodejs:
 	$(OCI_BIN) build --platform linux/$(SDK_ARCH) --target dist \
 		--output type=local,dest=$(WORK)/nodejs -f node.js/Dockerfile .
 	$(call publish,nodejs,agents/node.js)
+
+image:
+	$(OCI_BIN) build --platform linux/$(SDK_ARCH) --load \
+		--build-context artifacts=$(DIST) -t $(IMAGE) -f Dockerfile .
+
+build-image: all
+	$(MAKE) image
 
 clean:
 	rm -rf -- "$(BUILD_ROOT)"

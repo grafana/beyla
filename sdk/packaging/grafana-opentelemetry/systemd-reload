@@ -1,0 +1,8 @@
+#!/bin/sh
+# Makes systemd read the drop-in of alloy.service this package adds or removes.
+# Alloy is neither restarted nor enabled: a running Alloy keeps its previous
+# configuration until it is restarted.
+set -e
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload
+fi

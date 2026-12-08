@@ -1,0 +1,55 @@
+name: grafana-opentelemetry
+arch: all
+platform: linux
+version: ${REVISION}
+version_schema: none
+section: utils
+priority: optional
+maintainer: Grafana Labs <noreply@grafana.com>
+vendor: Grafana Labs
+homepage: https://github.com/grafana/beyla
+license: Apache-2.0
+description: |-
+  Grafana OpenTelemetry
+  Installs Grafana Alloy, the OpenTelemetry injector and the Grafana
+  OpenTelemetry auto-instrumentation for Java, .NET, Node.js, Python and Ruby,
+  and points injected applications at a local OTLP endpoint. Alloy runs
+  /etc/grafana-opentelemetry/config.alloy, which discards telemetry until you
+  configure it. Nothing is enabled or started.
+
+depends:
+  - alloy
+  - opentelemetry-injector
+  - grafana-otel-dotnet-autoinstrumentation
+  - grafana-otel-java-autoinstrumentation
+  - grafana-otel-nodejs-autoinstrumentation
+  - grafana-otel-python-autoinstrumentation
+  - grafana-otel-ruby-autoinstrumentation
+
+scripts:
+  postinstall: systemd-reload
+  postremove: systemd-reload
+
+contents:
+  - src: grafana-opentelemetry.conf
+    dst: /etc/opentelemetry/injector/conf.d/grafana-opentelemetry.conf
+    file_info:
+      mode: 0644
+  - src: alloy-service.conf
+    dst: /usr/lib/systemd/system/alloy.service.d/grafana-opentelemetry.conf
+    file_info:
+      mode: 0644
+  - src: env.conf
+    dst: /etc/grafana-opentelemetry/env.conf
+    type: config
+    file_info:
+      mode: 0644
+  - src: config.alloy
+    dst: /etc/grafana-opentelemetry/config.alloy
+    type: config
+    file_info:
+      mode: 0644
+  - src: copyright
+    dst: /usr/share/doc/grafana-opentelemetry/copyright
+    file_info:
+      mode: 0644

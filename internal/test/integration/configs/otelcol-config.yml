@@ -13,8 +13,8 @@ receivers:
 exporters:
   prometheus:
     endpoint: "otelcol:9464"
-    resource_to_telemetry_conversion:
-      enabled: true
+    resource_constant_labels:
+      included: ["*"]
     enable_open_metrics: true
 service:
   pipelines:

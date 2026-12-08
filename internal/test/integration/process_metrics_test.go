@@ -75,27 +75,24 @@ func testAllInstances(t *testing.T, exported string) {
 func testProcesses(extraQuery string, attribMatcher map[string]string) func(t *testing.T) {
 	return func(t *testing.T) {
 		pq := promtest.Client{HostPort: prometheusHostPort}
-		utilizationLen := 0
 		// cpu load is so low in integration tests that we don't check if the
 		// value is > 0
 		assert.EventuallyWithT(t, func(t *assert.CollectT) {
-			results, err := pq.Query(`process_cpu_utilization_ratio` + extraQuery)
+			utilization, err := pq.Query(`process_cpu_utilization_ratio` + extraQuery)
 			require.NoError(t, err)
-			matchAttributes(t, results, attribMatcher)
-			utilizationLen = len(results)
-		}, testTimeout, time.Millisecond)
-		assert.EventuallyWithT(t, func(t *assert.CollectT) {
-			results, err := pq.Query(`process_cpu_time_seconds_total` + extraQuery)
+			matchAttributes(t, utilization, attribMatcher)
+
+			cpuTime, err := pq.Query(`process_cpu_time_seconds_total` + extraQuery)
 			require.NoError(t, err)
-			matchAttributes(t, results, attribMatcher)
-			assert.Len(t, results, utilizationLen)
+			matchAttributes(t, cpuTime, attribMatcher)
+			assert.Len(t, cpuTime, len(utilization))
 		}, testTimeout, time.Millisecond)
-		// checking that the memory is present and has a reasonable values
-		memory := map[string]int{}
+		// checking that the memory is present and has reasonable values
 		assert.EventuallyWithT(t, func(t *assert.CollectT) {
 			results, err := pq.Query(`process_memory_usage_bytes` + extraQuery)
 			require.NoError(t, err)
 			matchAttributes(t, results, attribMatcher)
+			memory := make(map[string]int, len(results))
 			// any of the processes used in the integration tests
 			// should take more than 1MB of memory
 			for _, result := range results {
@@ -104,10 +101,9 @@ func testProcesses(extraQuery string, attribMatcher map[string]string) func(t *t
 				require.Greater(t, physicalMem, 1_000_000)
 				memory[instanceID(result)] = physicalMem
 			}
-		}, testTimeout, time.Millisecond)
-		// checking that virtual memory has larger value than physical memory
-		assert.EventuallyWithT(t, func(t *assert.CollectT) {
-			results, err := pq.Query(`process_memory_virtual_bytes` + extraQuery)
+
+			// checking that virtual memory has larger value than physical memory
+			results, err = pq.Query(`process_memory_virtual_bytes` + extraQuery)
 			require.NoError(t, err)
 			matchAttributes(t, results, attribMatcher)
 			for _, result := range results {

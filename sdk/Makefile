@@ -23,44 +23,63 @@ python: python-glibc python-musl
 
 ruby: ruby-glibc ruby-musl
 
-# publish <name> <dest>: move the finished $(WORK)/<name> to $(DIST)/<dest>.
+# version <component> <command>: run <command>, which prints the version of the
+# component built in $(WORK), and stage it as $(WORK)/versions/<component>. It
+# fails, before anything is published, unless the version is a single word of
+# letters, digits and . + ~ _ - . <command> must not be a pipeline, because a
+# pipeline reports only the status of its last command.
+define version
+mkdir -p $(WORK)/versions
+umask 022; v=$$($(2)) || { echo "error: cannot determine the $(1) version" >&2; exit 1; }; \
+case "$$v" in ''|*[!0-9A-Za-z.+~_-]*) echo "error: invalid $(1) version '$$v'" >&2; exit 1;; esac; \
+printf '%s\n' "$$v" > $(WORK)/versions/$(1)
+endef
+
+# publish <name> <dest> [<component>]: move the finished $(WORK)/<name> to
+# $(DIST)/<dest>, and the version staged by `version` for <component> to
+# $(DIST)/versions/<component>.
 # Directories are set to 0755 because `build --output` creates them with the
 # caller's umask, and the resulting image and packages should not depend on it.
 define publish
 find $(WORK)/$(1) -type d -exec chmod 0755 {} +
 (umask 022 && mkdir -p $(dir $(DIST)/$(2)))
 mv $(WORK)/$(1) $(DIST)/$(2)
+$(if $(3),(umask 022 && mkdir -p $(DIST)/versions) && mv $(WORK)/versions/$(3) $(DIST)/versions/$(3))
 endef
 
 injector:
-	rm -rf $(DIST)/injector $(WORK)/injector
+	rm -rf $(DIST)/injector $(DIST)/versions/injector $(WORK)/injector
 	mkdir -p $(WORK)/injector
 	curl -sSfL -o $(WORK)/injector/libotelinject.so \
 		"https://github.com/open-telemetry/opentelemetry-injector/releases/download/v$$(cat components/opentelemetry-injector/version.txt)/libotelinject_$(SDK_ARCH).so"
 	chmod 0644 $(WORK)/injector/libotelinject.so
 	install -m 0644 components/opentelemetry-injector/otelinject.conf $(WORK)/injector/otelinject.conf
-	$(call publish,injector,injector)
+	$(call version,injector,cat components/opentelemetry-injector/version.txt)
+	$(call publish,injector,injector,injector)
 
 java:
-	rm -rf $(DIST)/agents/jvm $(WORK)/java
+	rm -rf $(DIST)/agents/jvm $(DIST)/versions/java $(WORK)/java
 	mkdir -p $(WORK)/java
 	curl -sSfL -o $(WORK)/java/opentelemetry-javaagent.jar \
 		"https://github.com/grafana/grafana-opentelemetry-java/releases/download/v$$(cat components/java/version.txt)/grafana-opentelemetry-java.jar"
 	chmod 0644 $(WORK)/java/opentelemetry-javaagent.jar
-	$(call publish,java,agents/jvm)
+	$(call version,java,cat components/java/version.txt)
+	$(call publish,java,agents/jvm,java)
 
 dotnet:
-	rm -rf $(DIST)/agents/dotnet $(WORK)/dotnet
+	rm -rf $(DIST)/agents/dotnet $(DIST)/versions/dotnet $(WORK)/dotnet
 	mkdir -p $(WORK)/dotnet
 	components/dotnet/fetch.sh $(SDK_ARCH) $(WORK)/dotnet
-	$(call publish,dotnet,agents/dotnet)
+	$(call version,dotnet,head -n 1 $(WORK)/dotnet/glibc/VERSION)
+	$(call publish,dotnet,agents/dotnet,dotnet)
 
 python-glibc:
-	rm -rf $(DIST)/agents/python/glibc $(WORK)/python-glibc
+	rm -rf $(DIST)/agents/python/glibc $(DIST)/versions/python $(WORK)/python-glibc
 	mkdir -p $(WORK)/python-glibc
 	$(OCI_BIN) build --platform linux/$(SDK_ARCH) --target glibc \
 		--output type=local,dest=$(WORK)/python-glibc -f components/python/Dockerfile .
-	$(call publish,python-glibc,agents/python/glibc)
+	$(call version,python,set -- $(WORK)/python-glibc/opentelemetry_distro-*.dist-info; test $$# -eq 1 -a -d "$$1" && v=$${1##*/opentelemetry_distro-} && echo "$${v%.dist-info}")
+	$(call publish,python-glibc,agents/python/glibc,python)
 
 python-musl:
 	rm -rf $(DIST)/agents/python/musl $(WORK)/python-musl
@@ -70,11 +89,12 @@ python-musl:
 	$(call publish,python-musl,agents/python/musl)
 
 ruby-glibc:
-	rm -rf $(DIST)/agents/ruby/glibc $(WORK)/ruby-glibc
+	rm -rf $(DIST)/agents/ruby/glibc $(DIST)/versions/ruby $(WORK)/ruby-glibc
 	mkdir -p $(WORK)/ruby-glibc
 	$(OCI_BIN) build --platform linux/$(SDK_ARCH) --target glibc \
 		--output type=local,dest=$(WORK)/ruby-glibc -f components/ruby/Dockerfile .
-	$(call publish,ruby-glibc,agents/ruby/glibc)
+	$(call version,ruby,set -- $(WORK)/ruby-glibc/gems/opentelemetry-instrumentation-all-*; test $$# -eq 1 -a -d "$$1" && echo "$${1##*/opentelemetry-instrumentation-all-}")
+	$(call publish,ruby-glibc,agents/ruby/glibc,ruby)
 
 ruby-musl:
 	rm -rf $(DIST)/agents/ruby/musl $(WORK)/ruby-musl
@@ -84,11 +104,12 @@ ruby-musl:
 	$(call publish,ruby-musl,agents/ruby/musl)
 
 nodejs:
-	rm -rf $(DIST)/agents/node.js $(WORK)/nodejs
+	rm -rf $(DIST)/agents/node.js $(DIST)/versions/nodejs $(WORK)/nodejs
 	mkdir -p $(WORK)/nodejs
 	$(OCI_BIN) build --platform linux/$(SDK_ARCH) --target dist \
 		--output type=local,dest=$(WORK)/nodejs -f components/nodejs/Dockerfile .
-	$(call publish,nodejs,agents/node.js)
+	$(call version,nodejs,sed -n '/^ *"version": *"/{s/^ *"version": *"\([^"]*\)".*/\1/p;q;}' $(WORK)/nodejs/node_modules/@opentelemetry/auto-instrumentations-node/package.json)
+	$(call publish,nodejs,agents/node.js,nodejs)
 
 image:
 	$(MAKE) -C packaging/docker image SDK_DIST=$(abspath $(DIST)) SDK_ARCH=$(SDK_ARCH) OCI_BIN=$(OCI_BIN)

@@ -52,6 +52,8 @@ tree of the instrumentation image.
 
   * Each component owns one subtree and replaces it wholesale when rebuilt. A
     failed rebuild leaves it missing, not stale or partial.
+  * Each component also records the version of what it built in
+    dist/versions/<component>.
   * Components do not depend on each other, so "make -j" is safe within one
     invocation. Concurrent invocations on the same build directory are not.
   * Nothing is tracked as up to date; every invocation rebuilds what it is

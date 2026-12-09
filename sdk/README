@@ -38,11 +38,12 @@ Make variables, set on the command line:
     component.
   * SDK_DIST  The directory holding the built SDK components (the output of
     "make" here, build/beyla-sdk/<SDK_ARCH>/dist by default) that the image and
-    the packages are made from. "make image" sets it for you. Set it yourself
-    only when running make inside packaging/ to package components that were
-    built earlier or elsewhere. It must hold components for SDK_ARCH.
+    the packages are made from. "make image" and "make deb" set it for you. Set
+    it yourself only when running make inside packaging/ to package components
+    that were built earlier or elsewhere. It must hold components for SDK_ARCH.
   * IMAGE  Tag of the Kubernetes image.
 
+    make deb SDK_ARCH=arm64 REVISION=2
     # package components built earlier, running a packaging Makefile directly
     make -C packaging/java deb SDK_DIST=$PWD/build/beyla-sdk/arm64/dist
 
@@ -81,6 +82,10 @@ variant, such as "build-image", that builds the components first.
 
   make image       The Kubernetes instrumentation image, from
                    packaging/docker.
+  make deb         The Debian packages.
+
+Packages, of all architectures, go to
+build/beyla-sdk/packages.
 
 
 CONFIGURATION

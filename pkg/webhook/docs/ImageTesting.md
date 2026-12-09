@@ -1,9 +1,9 @@
 # Image testing
 
-To build and test the injector image, first build it with:
+To build and test the injector image, first build the SDK artifacts and the image with:
 
 ```sh
-docker build -t injector -f Dockerfile .
+make -C sdk build-image IMAGE=injector
 ```
 
 Then you can see what it does by running the image on a local folder:

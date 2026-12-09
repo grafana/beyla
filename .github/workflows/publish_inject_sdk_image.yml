@@ -116,12 +116,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      - name: Build SDK artifacts
+        env:
+          SDK_ARCH: ${{ matrix.artifact_suffix }}
+        run: make -C sdk all SDK_ARCH="${SDK_ARCH}"
+
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./sdk
           file: ./sdk/Dockerfile
+          build-contexts: |
+            artifacts=./sdk/build/beyla-sdk/${{ matrix.artifact_suffix }}/dist
           platforms: ${{ matrix.platform }}
           outputs: type=image,"name=${{ env.IMAGE_NAME }}",push-by-digest=true,name-canonical=true,push=true
 

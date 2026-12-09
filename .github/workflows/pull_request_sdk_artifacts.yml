@@ -1,0 +1,46 @@
+name: SDK artifacts build
+
+on:
+  pull_request:
+    branches: ["main", "release-*"]
+    paths:
+      - "sdk/**"
+      - ".github/workflows/pull_request_sdk_artifacts.yml"
+      - ".github/workflows/publish_inject_sdk_image.yml"
+
+concurrency:
+  group: sdk-artifacts-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build SDK artifacts and image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build SDK artifacts
+        env:
+          SDK_ARCH: ${{ matrix.arch }}
+        run: make -C sdk all SDK_ARCH="${SDK_ARCH}"
+
+      - name: Build the instrumentation image
+        env:
+          SDK_ARCH: ${{ matrix.arch }}
+        run: make -C sdk image SDK_ARCH="${SDK_ARCH}"

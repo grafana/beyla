@@ -107,10 +107,10 @@ Do not edit the revision or dependency versions in `Gemfile.lock` manually. The 
 These commands validate the distribution build; they are not runtime or injector end-to-end tests. Run them from this directory:
 
 ```sh
-make -C .. ruby-glibc ruby-musl
+make -C ../.. ruby-glibc ruby-musl
 ```
 
-The artifacts are written to `../build/beyla-sdk/<arch>/dist/agents/ruby`. The builds require network access to GitHub, RubyGems, and the configured container registries.
+The artifacts are written to `../../build/beyla-sdk/<arch>/dist/agents/ruby`. The builds require network access to GitHub, RubyGems, and the configured container registries.
 
 ## Run the package verifier directly
 
@@ -121,7 +121,7 @@ docker build \
   --target build-ruby-glibc \
   --tag beyla-ruby-verify \
   --file Dockerfile \
-  ..
+  ../..
 ```
 
 Then run the verifier against that tree:

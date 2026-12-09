@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - 'sdk/**'
+      - '!sdk/packaging/**'
+      - 'sdk/packaging/docker/**'
   workflow_dispatch:
     inputs:
       confirm:
@@ -125,8 +127,8 @@ jobs:
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ./sdk
-          file: ./sdk/Dockerfile
+          context: ./sdk/packaging/docker
+          file: ./sdk/packaging/docker/Dockerfile
           build-contexts: |
             artifacts=./sdk/build/beyla-sdk/${{ matrix.artifact_suffix }}/dist
           platforms: ${{ matrix.platform }}

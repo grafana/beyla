@@ -4,7 +4,7 @@ Tests for deps_analyser.py
 
 Run it with:
 
-cd <path to>/beyla/sdk/python
+cd <path to>/beyla/sdk/components/python
 python3 -m pytest test_deps_analyser.py -v
 """
 

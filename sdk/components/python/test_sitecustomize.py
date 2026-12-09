@@ -4,7 +4,7 @@ Tests for sitecustomize.py
 
 Run it with:
 
-cd <path to>/beyla/sdk/python
+cd <path to>/beyla/sdk/components/python
 python3 -m pytest test_sitecustomize.py -v
 """
 

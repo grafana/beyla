@@ -1,0 +1,70 @@
+SDK DISTRIBUTION
+================
+
+This directory builds the OpenTelemetry injector and the Java, .NET, Python,
+Node.js and Ruby instrumentation agents that Beyla distributes, and assembles
+them into the Kubernetes instrumentation image, which holds the injector and
+the agents and copies them into a volume shared with the application pods.
+
+  components/   What is distributed: the pinned versions and the build recipes
+                of the injector and of each agent.
+  packaging/    How it is distributed: the Kubernetes image.
+  Makefile      Builds the components and drives the packaging. The commands
+                below are run in this directory.
+
+
+PARAMETERS
+----------
+
+Make variables, set on the command line:
+
+  * SDK_ARCH  amd64 or arm64; the host's by default. The architecture to
+    build for, and that of an SDK_DIST.
+  * BUILD_DIR  Where build output goes, "build" by default. If you change it,
+    choose a path outside this directory: Docker receives this directory as
+    its build context, so output inside it would be sent with every build.
+  * OCI_BIN  The container engine, "docker" by default.
+  * SDK_DIST  The directory holding the built SDK components (the output of
+    "make" here, build/beyla-sdk/<SDK_ARCH>/dist by default) that the image is
+    made from. "make image" sets it for you. Set it yourself only when running
+    make inside packaging/docker to build the image from components that were
+    built earlier or elsewhere. It must hold components for SDK_ARCH.
+  * IMAGE  Tag of the Kubernetes image.
+
+    make image SDK_ARCH=arm64
+    # build the image from components built earlier
+    make -C packaging/docker image SDK_DIST=$PWD/build/beyla-sdk/arm64/dist SDK_ARCH=arm64
+
+
+BUILDING THE COMPONENTS
+-----------------------
+
+Requires GNU Make, curl, unzip and Docker with BuildKit. Building Python,
+Node.js and Ruby for an architecture other than the host's needs emulation,
+for example QEMU with binfmt_misc.
+
+    make all                  # or a single component, such as "make java"
+    make clean
+
+Output goes to build/beyla-sdk/<arch>/dist. That tree is the artifact
+contract between the components and the packaging, and mirrors the /dist
+tree of the instrumentation image.
+
+  * Each component owns one subtree and replaces it wholesale when rebuilt. A
+    failed rebuild leaves it missing, not stale or partial.
+  * Components do not depend on each other, so "make -j" is safe within one
+    invocation. Concurrent invocations on the same build directory are not.
+  * Nothing is tracked as up to date; every invocation rebuilds what it is
+    asked for.
+
+Versions are pinned in version files below components/.
+
+
+DISTRIBUTION
+------------
+
+Everything below consumes the built artifacts. Each target has a "build-"
+variant, such as "build-image", that builds the components first.
+
+  make image       The Kubernetes instrumentation image, from
+                   packaging/docker.

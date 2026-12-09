@@ -358,6 +358,20 @@ k8sCache:
   podAnnotations: {}
   # -- Adds custom labels to the Beyla Kube Cache Pods.
   podLabels: {}
+  # -- Pod-level security context for the Beyla Kube Cache Pods.
+  podSecurityContext: {}
+    # runAsNonRoot: true
+    # runAsUser: 1000
+    # fsGroup: 2000
+    # seccompProfile:
+    #   type: RuntimeDefault
+  # -- Container-level security context for the Beyla Kube Cache container.
+  securityContext: {}
+    # allowPrivilegeEscalation: false
+    # readOnlyRootFilesystem: true
+    # capabilities:
+    #   drop:
+    #   - ALL
   # -- The nodeSelector field allows user to constrain which nodes cache pods are scheduled to based on labels on the node
   nodeSelector: {}
   # -- Tolerations allow cache pods to be scheduled on nodes with specific taints

@@ -29,7 +29,7 @@ jobs:
           cache: false # Disable caching to avoid extraction conflicts
           go-version-file: "go.mod"
       - name: Set up Java
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21.0.8"

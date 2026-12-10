@@ -160,6 +160,7 @@ on a systemd and glibc host:
 
     grafana-opentelemetry-installer install
     grafana-opentelemetry-installer status
+    grafana-opentelemetry-installer rollback
     grafana-opentelemetry-installer uninstall [--purge]
 
 It refuses to run when dpkg or rpm report the same software as installed.
@@ -171,10 +172,25 @@ the injector is added to /etc/ld.so.preload without touching other entries.
 Alloy gets a systemd unit that, like the packages, is not enabled or started.
 
   * Ownership. The installer owns only what the manifest records. It refuses
-    a prefix that holds other files, and "uninstall" removes nothing else.
-  * Configuration. A file in /etc/grafana-opentelemetry that was edited is kept
-    by "install" and "uninstall", which removes the unmodified ones, and all of
-    them and Alloy's data with --purge.
+    a prefix that holds other files, and neither an upgrade nor "uninstall"
+    removes anything else.
+  * Failure safety. An install, upgrade or rollback either completes or is
+    undone: the files, the symlink, the preload entry and the manifest are
+    restored, systemd is reloaded and Alloy is restarted if it was running.
+  * Upgrades. The previous release is kept for "rollback". A lower REVISION
+    needs --force. Alloy is restarted, but applications are not: a process
+    keeps using the release it started with and picks up the new one when it
+    restarts, because the configuration names each release's real directory,
+    not "current".
+  * Releases in use. A release no longer wanted is kept while any process
+    maps or names files in it, found by scanning /proc, and removed by a
+    later "install" or "uninstall" once unused. Processes in another mount
+    namespace are not seen, so this is best effort for containers that do not
+    share the host's /opt.
+  * Configuration. Files in /etc/grafana-opentelemetry are updated only if
+    unchanged since installed; an edited file is kept and the new default is
+    written next to it as <file>.new. "uninstall" removes the unmodified ones,
+    and all of them and Alloy's data with --purge.
   * AppArmor. The injector library is preloaded into every process, so a
     program confined by an AppArmor profile that does not allow reading below
     the prefix cannot load it: the dynamic linker prints an error on the

@@ -1,0 +1,17 @@
+[Unit]
+Description=Grafana Alloy with the Grafana OpenTelemetry configuration
+Documentation=https://grafana.com/docs/alloy
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Restart=always
+DynamicUser=yes
+StateDirectory=alloy
+Environment=HOSTNAME=%H
+ExecStart=@PREFIX@/current/alloy/alloy run --storage.path=/var/lib/alloy/data /etc/grafana-opentelemetry/config.alloy
+ExecReload=/usr/bin/env kill -HUP $MAINPID
+TimeoutStopSec=20s
+
+[Install]
+WantedBy=multi-user.target

@@ -125,3 +125,22 @@ tests:
             app.kubernetes.io/instance: RELEASE-NAME
       - notExists:
           path: metadata.labels.custom-label
+
+  - it: should set the pod security context when provided
+    template: daemon-set.yaml
+    set:
+      podSecurityContext:
+        fsGroup: 2000
+        runAsNonRoot: false
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            fsGroup: 2000
+            runAsNonRoot: false
+
+  - it: should not set the pod security context by default
+    template: daemon-set.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext

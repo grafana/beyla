@@ -160,6 +160,7 @@ on a systemd and glibc host:
 
     grafana-opentelemetry-installer install
     grafana-opentelemetry-installer status
+    grafana-opentelemetry-installer files        # every file it owns
     grafana-opentelemetry-installer rollback
     grafana-opentelemetry-installer uninstall [--purge]
 

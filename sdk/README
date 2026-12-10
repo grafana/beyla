@@ -163,6 +163,8 @@ on a systemd and glibc host:
     grafana-opentelemetry-installer files        # every file it owns
     grafana-opentelemetry-installer rollback
     grafana-opentelemetry-installer uninstall [--purge]
+    grafana-opentelemetry-installer personalize --from DIR --output FILE
+    grafana-opentelemetry-installer payload
 
 It refuses to run when dpkg or rpm report the same software as installed.
 
@@ -202,3 +204,42 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     compatibility with arbitrary AppArmor policies, which may need a rule of
     their own, and a profile may still deny what the injector reads from
     /proc, silently.
+
+
+PERSONALIZED INSTALLER
+----------------------
+
+A personalized installer is the generic executable with a configuration
+payload appended. The payload carries the files of CONFIGURATION and nothing
+applies it yet: "install" does not read it.
+
+"personalize" creates one from the running installer, which is not modified,
+and a directory holding any of the three files, with mode 0700 because it may
+hold credentials. Personalizing a personalized installer replaces its payload.
+"payload" prints whether there is one, its file names and the length of the
+original executable, never contents.
+
+The payload is a gzip-compressed tar of at most those three files, followed
+by a footer of 52 bytes at the end of the executable, all integers big-endian:
+
+  8 bytes   "GOTELCFG"
+  4 bytes   format version, 1
+  8 bytes   length of the compressed payload
+  32 bytes  SHA-256 of the compressed payload
+
+The original executable is the file minus the payload and the footer, so its
+length is the file size - length - 52, and it can be checked against its
+published checksum without running the file:
+
+    tail -c 52 FILE | xxd
+    head -c <original length> FILE | sha256sum
+
+Without the magic number a file is a generic installer. A footer that is
+present but invalid makes the installer fail before it changes anything, as
+does a payload that has other file names, duplicates or entries that are not
+regular files, or that exceeds a limit: 1 MiB compressed, 1 MiB per file and
+2 MiB of files in all, plus 4 KiB for the tar headers once decompressed.
+"personalize" enforces the same limits on the files it reads. "payload"
+reports the compressed size. Modes come from the installer, never from the
+archive. If damage removes the magic number itself, the file cannot be told
+from a generic installer and installs without the configuration.

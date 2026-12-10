@@ -4,12 +4,21 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
 
-func Install(host Host, release Release, archive []byte, force bool) error {
+type InstallOptions struct {
+	Force    bool
+	Start    bool
+	Payload  *Payload
+	Warnings io.Writer
+}
+
+func Install(host Host, release Release, archive []byte, options InstallOptions) error {
 	if err := verifyInstallable(host, release); err != nil {
 		return err
 	}
@@ -20,20 +29,25 @@ func Install(host Host, release Release, archive []byte, force bool) error {
 	if err := verifyPrefixOwnership(host); err != nil {
 		return err
 	}
-	if isDowngrade(manifest.Current, releaseRef(release)) && !force {
+	if isDowngrade(manifest.Current, releaseRef(release)) && !options.Force {
 		return fmt.Errorf("revision %s is installed, %s would be a downgrade; use --force", manifest.Current.Revision, release.Revision)
+	}
+	provisioning, err := planProvisioning(host, manifest, options.Payload)
+	if err != nil {
+		return err
 	}
 	created, err := ensureVersionDirectory(host, manifest, release, archive)
 	if err != nil {
 		return err
 	}
-	activated, err := activateAndRecord(host, manifest, releaseRef(release))
+	activated, err := activateAndRecord(host, manifest, releaseRef(release), activation{options: options, provisioning: provisioning})
 	if err != nil {
 		if created {
 			err = settleFailedRelease(host, release.ID, err)
 		}
 		return err
 	}
+	warnAboutAlloyEnvironmentPermissions(host, options.Warnings)
 	return pruneReleases(host, activated)
 }
 
@@ -71,7 +85,7 @@ func Rollback(host Host) error {
 	if manifest.Previous.ID == "" || !manifest.owns(manifest.Previous.ID) || !fileExists(host.VersionDirectory(manifest.Previous.ID)) {
 		return fmt.Errorf("no previous release to roll back to")
 	}
-	activated, err := activateAndRecord(host, manifest, manifest.Previous)
+	activated, err := activateAndRecord(host, manifest, manifest.Previous, activation{})
 	if err != nil {
 		return err
 	}
@@ -152,52 +166,143 @@ func extractIntoPlace(extraction, versionDirectory string, archive []byte) error
 	return os.Rename(extraction, versionDirectory)
 }
 
-func activateAndRecord(host Host, manifest Manifest, target ReleaseRef) (Manifest, error) {
+type activation struct {
+	options      InstallOptions
+	provisioning provisioningPlan
+}
+
+func activateAndRecord(host Host, manifest Manifest, target ReleaseRef, request activation) (Manifest, error) {
 	configuration, err := releaseConfiguration(host, target.ID)
 	if err != nil {
 		return manifest, err
 	}
+	configuration = withPayloadFiles(configuration, request.options.Payload)
 	activated := manifest.withHashesCopied().withRelease(target.ID).withCurrent(target)
-	alloyWasRunning := host.System.AlloyIsActive()
-	servicesChanged := false
-	transaction := &transaction{}
-	transaction.undo = append(transaction.undo, func() error {
-		if !servicesChanged {
-			return nil
-		}
-		return restoreServices(host, alloyWasRunning)
-	})
-	activate := func() error {
-		if err := preserveActivationState(transaction, host, configuration); err != nil {
-			return err
-		}
-		if err := writeConfiguration(host, configuration, activated.EditableFileHashes); err != nil {
-			return err
-		}
-		if err := replaceSymlinkAtomically(host.CurrentLink(), target.ID); err != nil {
-			return err
-		}
-		if err := addPreloadEntry(host); err != nil {
-			return err
-		}
-		servicesChanged = true
-		if err := host.System.ReloadServiceManager(); err != nil {
-			return fmt.Errorf("reloading the service manager: %w", err)
-		}
-		if alloyWasRunning {
-			if err := host.System.RestartAlloy(); err != nil {
-				return fmt.Errorf("restarting alloy: %w", err)
-			}
-		}
-		return saveManifest(host, activated)
-	}
-	if err := activate(); err != nil {
-		if recovery := transaction.rollback(); recovery != nil {
+	run := &activationRun{host: host, target: target, configuration: configuration, request: request, activated: &activated}
+	run.alloyWasRunning = host.System.AlloyIsActive()
+	run.alloyWasEnabled = host.System.AlloyIsEnabled()
+	if err := run.apply(); err != nil {
+		if recovery := run.transaction.rollback(); recovery != nil {
 			err = errors.Join(err, &recoveryFailure{recovery})
 		}
 		return manifest, err
 	}
 	return activated, nil
+}
+
+type activationRun struct {
+	host            Host
+	target          ReleaseRef
+	configuration   []configurationFile
+	request         activation
+	activated       *Manifest
+	transaction     transaction
+	alloyWasRunning bool
+	alloyWasEnabled bool
+	servicesChanged bool
+}
+
+func (r *activationRun) apply() error {
+	r.transaction.undo = append(r.transaction.undo, r.restoreServicesIfChanged)
+	steps := []func() error{
+		r.preserveState,
+		r.writeConfiguration,
+		r.validateProvisionedConfiguration,
+		r.switchRelease,
+		r.reloadServices,
+		r.restartRunningAlloy,
+		r.startAlloy,
+		r.saveManifest,
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *activationRun) restoreServicesIfChanged() error {
+	if !r.servicesChanged {
+		return nil
+	}
+	return restoreServices(r.host, r.alloyWasRunning)
+}
+
+func (r *activationRun) preserveState() error {
+	return preserveActivationState(&r.transaction, r.host, r.configuration)
+}
+
+func (r *activationRun) writeConfiguration() error {
+	return writeConfiguration(r.host, r.configuration, r.activated)
+}
+
+func (r *activationRun) validateProvisionedConfiguration() error {
+	plan := r.request.provisioning
+	if !plan.validate {
+		return nil
+	}
+	binary := filepath.Join(r.host.VersionDirectory(r.target.ID), "alloy", "alloy")
+	config := r.host.Path(payloadDestination("config.alloy"))
+	return r.host.System.ValidateAlloyConfig(binary, config, plan.environment, plan.credentials)
+}
+
+func (r *activationRun) switchRelease() error {
+	if err := replaceSymlinkAtomically(r.host.CurrentLink(), r.target.ID); err != nil {
+		return err
+	}
+	return addPreloadEntry(r.host)
+}
+
+func (r *activationRun) reloadServices() error {
+	r.servicesChanged = true
+	if err := r.host.System.ReloadServiceManager(); err != nil {
+		return fmt.Errorf("reloading the service manager: %w", err)
+	}
+	return nil
+}
+
+func (r *activationRun) restartRunningAlloy() error {
+	if !r.alloyWasRunning {
+		return nil
+	}
+	if err := r.host.System.RestartAlloy(); err != nil {
+		return fmt.Errorf("restarting alloy: %w", err)
+	}
+	return nil
+}
+
+func (r *activationRun) startAlloy() error {
+	if !r.request.options.Start {
+		return nil
+	}
+	if err := r.enableAlloy(); err != nil {
+		return err
+	}
+	if r.alloyWasRunning {
+		return nil
+	}
+	if err := r.host.System.StartAlloy(); err != nil {
+		return fmt.Errorf("starting alloy: %w", err)
+	}
+	r.transaction.undo = append(r.transaction.undo, r.host.System.StopAlloy)
+	return nil
+}
+
+func (r *activationRun) enableAlloy() error {
+	if r.alloyWasEnabled {
+		return nil
+	}
+	if err := r.host.System.EnableAlloy(); err != nil {
+		return fmt.Errorf("enabling alloy: %w", err)
+	}
+	r.transaction.undo = append(r.transaction.undo, r.host.System.DisableAlloy)
+	r.activated.EnabledByInstaller = true
+	return nil
+}
+
+func (r *activationRun) saveManifest() error {
+	return saveManifest(r.host, *r.activated)
 }
 
 func preserveActivationState(transaction *transaction, host Host, configuration []configurationFile) error {

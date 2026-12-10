@@ -22,7 +22,9 @@ const (
 	tarOverhead          = 4096
 )
 
-var payloadFileNames = []string{"config.alloy", "alloy.env", "env.conf"}
+const alloyEnvironmentName = "alloy.env"
+
+var payloadFileNames = []string{"config.alloy", alloyEnvironmentName, "env.conf"}
 
 type Payload struct {
 	Files map[string][]byte
@@ -96,6 +98,11 @@ func validatePayloadFile(name string, content []byte) error {
 	}
 	if bytes.IndexByte(content, 0) >= 0 {
 		return fmt.Errorf("payload file %s contains a NUL byte", name)
+	}
+	if name == alloyEnvironmentName {
+		if _, err := parseEnvironmentFile(content); err != nil {
+			return fmt.Errorf("payload file %s: %w", name, err)
+		}
 	}
 	return nil
 }

@@ -18,6 +18,56 @@ type recordingSystem struct {
 	reloadFails  int
 	restartFails int
 	inUse        map[string]bool
+
+	enabled       bool
+	enableFails   bool
+	startFails    bool
+	started       int
+	enabledCount  int
+	disabled      int
+	validateFails bool
+	validations   []validation
+}
+
+type validation struct {
+	binary      string
+	config      string
+	environment []string
+	hideOutput  bool
+}
+
+func (s *recordingSystem) AlloyIsEnabled() bool { return s.enabled }
+
+func (s *recordingSystem) EnableAlloy() error {
+	if s.enableFails {
+		return fmt.Errorf("enable failed")
+	}
+	s.enabled = true
+	s.enabledCount++
+	return nil
+}
+
+func (s *recordingSystem) DisableAlloy() error {
+	s.enabled = false
+	s.disabled++
+	return nil
+}
+
+func (s *recordingSystem) StartAlloy() error {
+	if s.startFails {
+		return fmt.Errorf("start failed")
+	}
+	s.active = true
+	s.started++
+	return nil
+}
+
+func (s *recordingSystem) ValidateAlloyConfig(binary, config string, environment []string, hideOutput bool) error {
+	s.validations = append(s.validations, validation{binary, config, environment, hideOutput})
+	if s.validateFails {
+		return fmt.Errorf("validation failed")
+	}
+	return nil
 }
 
 func (s *recordingSystem) ReloadServiceManager() error {
@@ -53,6 +103,7 @@ func testArchive(t *testing.T, marker string) []byte {
 		archiveEntry{name: "agents/java/opentelemetry-javaagent.jar", content: marker, mode: 0o644},
 		archiveEntry{name: "alloy/alloy", content: marker, mode: 0o755},
 		archiveEntry{name: "etc/grafana-opentelemetry/env.conf", content: "OTEL_EXPORTER_OTLP_ENDPOINT=default-" + marker + "\n", mode: 0o644},
+		archiveEntry{name: "etc/grafana-opentelemetry/config.alloy", content: "default-config-" + marker + "\n", mode: 0o644},
 		archiveEntry{name: "etc/opentelemetry/injector/conf.d/grafana-opentelemetry.conf", content: "all_auto_instrumentation_agents_env_path=/etc/grafana-opentelemetry/env.conf\n", mode: 0o644},
 	)
 }
@@ -64,7 +115,7 @@ func testHost(t *testing.T) (Host, *recordingSystem) {
 
 func mustInstall(t *testing.T, host Host, id, marker string) {
 	t.Helper()
-	if err := Install(host, testRelease(id), testArchive(t, marker), false); err != nil {
+	if err := Install(host, testRelease(id), testArchive(t, marker), InstallOptions{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -142,7 +193,7 @@ func TestInstallKeepsAnEditedConfigurationFile(t *testing.T) {
 func TestInstallRefusesWhenPackagesAreInstalled(t *testing.T) {
 	host, system := testHost(t)
 	system.packages = []string{"alloy"}
-	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), false); err == nil {
+	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -151,7 +202,7 @@ func TestInstallRefusesAnotherArchitecture(t *testing.T) {
 	host, _ := testHost(t)
 	release := testRelease("1-aaa")
 	release.Architecture = "amd64"
-	if err := Install(host, release, testArchive(t, "one"), false); err == nil {
+	if err := Install(host, release, testArchive(t, "one"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -274,7 +325,7 @@ func TestRollbackRefusesWithoutAPreviousRelease(t *testing.T) {
 func TestDowngradeIsRefusedWithoutForce(t *testing.T) {
 	host, _ := testHost(t)
 	mustInstall(t, host, "2-bbb", "two")
-	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), false); err == nil {
+	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -282,7 +333,7 @@ func TestDowngradeIsRefusedWithoutForce(t *testing.T) {
 func TestDowngradeIsAllowedWithForce(t *testing.T) {
 	host, _ := testHost(t)
 	mustInstall(t, host, "2-bbb", "two")
-	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), true); err != nil {
+	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), InstallOptions{Force: true}); err != nil {
 		t.Fatal(err)
 	}
 	assertEqual(t, readHostFile(t, host, DefaultPrefix+"/current/alloy/alloy"), "one")

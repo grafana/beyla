@@ -24,7 +24,7 @@ func InstalledFiles(host Host) ([]string, error) {
 		}
 		files = append(files, releaseFiles...)
 	}
-	configurationPaths, err := configurationFilePaths(host, manifest.Current.ID)
+	configurationPaths, err := configurationFilePaths(host, manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -52,11 +52,12 @@ func releaseDirectoryFiles(host Host, id string) ([]string, error) {
 	return files, err
 }
 
-func configurationFilePaths(host Host, id string) ([]string, error) {
-	configuration, err := releaseConfiguration(host, id)
+func configurationFilePaths(host Host, manifest Manifest) ([]string, error) {
+	configuration, err := releaseConfiguration(host, manifest.Current.ID)
 	if err != nil {
 		return nil, err
 	}
+	configuration = withProvisionedPaths(configuration, manifest)
 	var paths []string
 	for _, file := range configuration {
 		path := host.Path(file.destination)

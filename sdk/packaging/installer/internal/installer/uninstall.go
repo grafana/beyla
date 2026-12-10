@@ -5,44 +5,88 @@ import (
 	"os"
 )
 
-func Uninstall(host Host, purge bool) ([]string, error) {
+type UninstallReport struct {
+	RetainedReleases    []string
+	KeptCredentialFiles []string
+}
+
+func Uninstall(host Host, purge bool) (UninstallReport, error) {
 	if err := host.System.RequireRoot(); err != nil {
-		return nil, err
+		return UninstallReport{}, err
 	}
 	manifest, err := loadManifest(host)
 	if err != nil {
-		return nil, err
+		return UninstallReport{}, err
 	}
 	if !manifest.isInstalled() {
-		if len(manifest.Releases) == 0 {
-			return nil, fmt.Errorf("not installed under %s", host.Prefix)
-		}
-		return removeInstalledArtifacts(host, manifest)
+		return removeRetainedReleases(host, manifest, purge)
 	}
 	configuration, err := releaseConfiguration(host, manifest.Current.ID)
 	if err != nil {
-		return nil, err
+		return UninstallReport{}, err
+	}
+	configuration = withProvisionedPaths(configuration, manifest)
+	if purge {
+		configuration = withContractFiles(configuration)
 	}
 	if err := removePreloadEntry(host); err != nil {
-		return nil, err
+		return UninstallReport{}, err
 	}
-	if host.System.AlloyIsActive() {
-		if err := host.System.StopAlloy(); err != nil {
-			return nil, err
-		}
+	if err := stopAndDisableAlloy(host, manifest); err != nil {
+		return UninstallReport{}, err
 	}
-	if err := removeConfiguration(host, configuration, manifest.EditableFileHashes, purge); err != nil {
-		return nil, err
+	if err := removeConfiguration(host, configuration, manifest, purge); err != nil {
+		return UninstallReport{}, err
 	}
 	if purge {
 		if err := removeAlloyState(host); err != nil {
-			return nil, err
+			return UninstallReport{}, err
 		}
 	}
 	if err := host.System.ReloadServiceManager(); err != nil {
-		return nil, err
+		return UninstallReport{}, err
 	}
-	return removeInstalledArtifacts(host, manifest)
+	retained, err := removeInstalledArtifacts(host, manifest)
+	return UninstallReport{RetainedReleases: retained, KeptCredentialFiles: keptCredentialFiles(host, purge)}, err
+}
+
+func removeRetainedReleases(host Host, manifest Manifest, purge bool) (UninstallReport, error) {
+	if len(manifest.Releases) == 0 {
+		return UninstallReport{}, fmt.Errorf("not installed under %s", host.Prefix)
+	}
+	if purge {
+		if err := purgeContractFilesAndAlloyState(host); err != nil {
+			return UninstallReport{}, err
+		}
+	}
+	retained, err := removeInstalledArtifacts(host, manifest)
+	return UninstallReport{RetainedReleases: retained}, err
+}
+
+func purgeContractFilesAndAlloyState(host Host) error {
+	if err := removeConfiguration(host, withContractFiles(nil), Manifest{}, true); err != nil {
+		return err
+	}
+	return removeAlloyState(host)
+}
+
+func stopAndDisableAlloy(host Host, manifest Manifest) error {
+	if host.System.AlloyIsActive() {
+		if err := host.System.StopAlloy(); err != nil {
+			return err
+		}
+	}
+	if manifest.EnabledByInstaller {
+		return host.System.DisableAlloy()
+	}
+	return nil
+}
+
+func keptCredentialFiles(host Host, purge bool) []string {
+	if purge || !fileExists(host.Path(alloyEnvironmentDestination())) {
+		return nil
+	}
+	return []string{alloyEnvironmentDestination()}
 }
 
 func removeAlloyState(host Host) error {
@@ -70,8 +114,7 @@ func removeInstalledArtifacts(host Host, manifest Manifest) ([]string, error) {
 		return retained, err
 	}
 	if len(retained) > 0 {
-		manifest.Releases = retained
-		return retained, saveManifest(host, manifest.withoutActiveReleases())
+		return retained, saveManifest(host, retainingOnly(retained))
 	}
 	if err := removeIfPresent(host.ManifestPath()); err != nil {
 		return nil, err

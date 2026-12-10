@@ -46,7 +46,7 @@ func assertHostUnchanged(t *testing.T, host Host, before hostSnapshot) {
 func TestInstallRefusesAPrefixHoldingUnrelatedFiles(t *testing.T) {
 	host, _ := testHost(t)
 	writeHostFile(t, host, DefaultPrefix+"/precious/data", "keep")
-	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), false); err == nil {
+	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertEqual(t, readHostFile(t, host, DefaultPrefix+"/precious/data"), "keep")
@@ -55,7 +55,7 @@ func TestInstallRefusesAPrefixHoldingUnrelatedFiles(t *testing.T) {
 func TestInstallRefusesAnUnsafeReleaseID(t *testing.T) {
 	host, _ := testHost(t)
 	for _, id := range []string{"..", "current", "a/b", ".hidden", "manifest.json"} {
-		if err := Install(host, testRelease(id), testArchive(t, "one"), false); err == nil {
+		if err := Install(host, testRelease(id), testArchive(t, "one"), InstallOptions{}); err == nil {
 			t.Errorf("accepted %q", id)
 		}
 	}
@@ -65,7 +65,7 @@ func TestInstallDoesNotAdoptAnUnownedReleaseDirectory(t *testing.T) {
 	host, _ := testHost(t)
 	mustInstall(t, host, "1-aaa", "one")
 	writeHostFile(t, host, DefaultPrefix+"/2-bbb/user-file", "keep")
-	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), false); err == nil {
+	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertEqual(t, readHostFile(t, host, DefaultPrefix+"/2-bbb/user-file"), "keep")
@@ -112,7 +112,7 @@ func TestFailedReloadDuringInstallLeavesNothingBehind(t *testing.T) {
 	writeHostFile(t, host, "/etc/ld.so.preload", "/lib/foreign.so\n")
 	before := snapshotHost(t, host)
 	system.reloadFails = 1
-	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), false); err == nil {
+	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertHostUnchanged(t, host, before)
@@ -124,7 +124,7 @@ func TestFailedReloadDuringUpgradeRestoresTheInstalledRelease(t *testing.T) {
 	writeHostFile(t, host, "/etc/grafana-opentelemetry/env.conf", "edited\n")
 	before := snapshotHost(t, host)
 	system.reloadFails = 1
-	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), false); err == nil {
+	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertHostUnchanged(t, host, before)
@@ -136,7 +136,7 @@ func TestFailedRestartDuringUpgradeRestoresAndRestartsTheOldRelease(t *testing.T
 	before := snapshotHost(t, host)
 	system.active = true
 	system.restartFails = 1
-	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), false); err == nil {
+	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertHostUnchanged(t, host, before)
@@ -155,7 +155,7 @@ func TestFailedPreloadUpdateDuringUpgradeRestoresTheInstalledRelease(t *testing.
 		t.Fatal(err)
 	}
 	before := snapshotHost(t, host)
-	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), false); err == nil {
+	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertHostUnchanged(t, host, before)
@@ -197,7 +197,8 @@ func TestUninstallKeepsReleasesThatProcessesStillUse(t *testing.T) {
 	host, system := testHost(t)
 	mustInstall(t, host, "1-aaa", "one")
 	system.inUse = map[string]bool{host.ReleasePath("1-aaa"): true}
-	retained, err := Uninstall(host, true)
+	report, err := Uninstall(host, true)
+	retained := report.RetainedReleases
 	if err != nil || len(retained) != 1 || retained[0] != "1-aaa" {
 		t.Fatalf("got %v, %v", retained, err)
 	}
@@ -219,7 +220,8 @@ func TestUninstallKeepsRetainedReleasesWhileTheyAreStillInUse(t *testing.T) {
 	mustInstall(t, host, "1-aaa", "one")
 	system.inUse = map[string]bool{host.ReleasePath("1-aaa"): true}
 	Uninstall(host, true)
-	retained, err := Uninstall(host, true)
+	report, err := Uninstall(host, true)
+	retained := report.RetainedReleases
 	if err != nil || len(retained) != 1 {
 		t.Fatalf("got %v, %v", retained, err)
 	}
@@ -247,7 +249,7 @@ func TestExtractionLeavesNoTemporaryDirectoryBehind(t *testing.T) {
 
 func TestFailedExtractionLeavesNoTemporaryDirectoryBehind(t *testing.T) {
 	host, _ := testHost(t)
-	if err := Install(host, testRelease("1-aaa"), []byte("not an archive"), false); err == nil {
+	if err := Install(host, testRelease("1-aaa"), []byte("not an archive"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	entries, _ := os.ReadDir(host.PrefixDirectory())
@@ -270,7 +272,7 @@ func TestFailedInstallKeepsAndRecordsANewReleaseThatProcessesAlreadyUse(t *testi
 	mustInstall(t, host, "1-aaa", "one")
 	system.reloadFails = 1
 	system.inUse = map[string]bool{host.ReleasePath("2-bbb"): true}
-	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), false); err == nil {
+	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertEqual(t, readHostFile(t, host, DefaultPrefix+"/2-bbb/alloy/alloy"), "two")
@@ -284,7 +286,7 @@ func TestFailedRecoveryKeepsAndRecordsTheNewRelease(t *testing.T) {
 	host, system := testHost(t)
 	mustInstall(t, host, "1-aaa", "one")
 	system.reloadFails = 2
-	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), false); err == nil {
+	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertEqual(t, readHostFile(t, host, DefaultPrefix+"/2-bbb/alloy/alloy"), "two")
@@ -297,7 +299,7 @@ func TestFailedRecoveryKeepsAndRecordsTheNewRelease(t *testing.T) {
 func TestFailedFirstInstallWithFailedRecoveryCanBeUninstalled(t *testing.T) {
 	host, system := testHost(t)
 	system.reloadFails = 2
-	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), false); err == nil {
+	if err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), InstallOptions{}); err == nil {
 		t.Fatal("expected an error")
 	}
 	mustUninstall(t, host, true)

@@ -11,6 +11,8 @@ type Manifest struct {
 	Current            ReleaseRef        `json:"current"`
 	Previous           ReleaseRef        `json:"previous"`
 	Releases           []string          `json:"releases"`
+	Provisioned        []string          `json:"provisioned"`
+	EnabledByInstaller bool              `json:"enabledByInstaller"`
 	EditableFileHashes map[string]string `json:"editableFileHashes"`
 }
 
@@ -52,8 +54,18 @@ func (m Manifest) withoutReleases(ids []string) Manifest {
 	return m
 }
 
-func (m Manifest) withoutActiveReleases() Manifest {
-	m.Current, m.Previous = ReleaseRef{}, ReleaseRef{}
+func retainingOnly(releases []string) Manifest {
+	return Manifest{EditableFileHashes: map[string]string{}, Releases: releases}
+}
+
+func (m Manifest) isProvisioned(destination string) bool {
+	return isOneOf(destination, m.Provisioned)
+}
+
+func (m Manifest) withProvisioned(destination string) Manifest {
+	if !m.isProvisioned(destination) {
+		m.Provisioned = append(append([]string(nil), m.Provisioned...), destination)
+	}
 	return m
 }
 

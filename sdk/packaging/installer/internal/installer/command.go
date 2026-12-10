@@ -24,6 +24,7 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	prefix := flags.String("prefix", DefaultPrefix, "installation directory")
 	purge := flags.Bool("purge", false, "uninstall: also remove edited configuration and data")
 	force := flags.Bool("force", false, "install: allow a downgrade")
+	start := flags.Bool("start", false, "install: enable and start alloy")
 	sourceDirectory := flags.String("from", "", "personalize: directory with the configuration files")
 	outputPath := flags.String("output", "", "personalize: file to create")
 	flags.SetOutput(output)
@@ -40,7 +41,7 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	case "payload":
 		return printPayload(output)
 	case "install":
-		return Install(host, release, archive, *force)
+		return install(output, host, release, archive, InstallOptions{Force: *force, Start: *start})
 	case "rollback":
 		return Rollback(host)
 	case "uninstall":
@@ -56,15 +57,18 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 }
 
 func uninstall(output io.Writer, host Host, purge bool) error {
-	retained, err := Uninstall(host, purge)
-	if len(retained) > 0 {
-		fmt.Fprintf(output, "left in place because running processes still use them: %v\n", retained)
+	report, err := Uninstall(host, purge)
+	if len(report.RetainedReleases) > 0 {
+		fmt.Fprintf(output, "left in place because running processes still use them: %v\n", report.RetainedReleases)
+	}
+	if len(report.KeptCredentialFiles) > 0 {
+		fmt.Fprintf(output, "kept, and holding credentials; remove with --purge: %v\n", report.KeptCredentialFiles)
 	}
 	return err
 }
 
 func usageError() error {
-	return fmt.Errorf("usage: installer install|rollback|uninstall|files|version|status|payload|personalize [--prefix DIR] [--root DIR] [--purge] [--force] [--from DIR --output FILE]")
+	return fmt.Errorf("usage: installer install|rollback|uninstall|files|version|status|payload|personalize [--prefix DIR] [--root DIR] [--purge] [--force] [--start] [--from DIR --output FILE]")
 }
 
 func printVersion(output io.Writer, release Release) error {
@@ -98,6 +102,39 @@ func printFiles(output io.Writer, host Host) error {
 	return nil
 }
 
+type inspectedExecutable struct {
+	payload        *Payload
+	originalLength int64
+	info           os.FileInfo
+}
+
+func inspectSelf() (inspectedExecutable, error) {
+	executable, err := os.Open(selfExecutable)
+	if err != nil {
+		return inspectedExecutable{}, err
+	}
+	defer executable.Close()
+	info, err := executable.Stat()
+	if err != nil {
+		return inspectedExecutable{}, err
+	}
+	payload, originalLength, err := readPayload(executable, info.Size())
+	return inspectedExecutable{payload: payload, originalLength: originalLength, info: info}, err
+}
+
+func install(output io.Writer, host Host, release Release, archive []byte, options InstallOptions) error {
+	self, err := inspectSelf()
+	if err != nil {
+		return err
+	}
+	options.Payload = self.payload
+	options.Warnings = output
+	if self.payload != nil {
+		WarnAboutPersonalizedExecutable(self.info, self.payload, output)
+	}
+	return Install(host, release, archive, options)
+}
+
 func personalize(sourceDirectory, outputPath string) error {
 	if sourceDirectory == "" || outputPath == "" {
 		return fmt.Errorf("personalize needs --from and --output")
@@ -111,24 +148,15 @@ func personalize(sourceDirectory, outputPath string) error {
 }
 
 func printPayload(output io.Writer) error {
-	executable, err := os.Open(selfExecutable)
+	self, err := inspectSelf()
 	if err != nil {
 		return err
 	}
-	defer executable.Close()
-	size, err := fileSize(executable)
-	if err != nil {
+	if self.payload == nil {
+		_, err = fmt.Fprintf(output, "no payload\noriginal executable length: %d\n", self.originalLength)
 		return err
 	}
-	payload, originalLength, err := readPayload(executable, size)
-	if err != nil {
-		return err
-	}
-	if payload == nil {
-		_, err = fmt.Fprintf(output, "no payload\noriginal executable length: %d\n", originalLength)
-		return err
-	}
-	compressedSize := size - originalLength - payloadFooterSize
-	_, err = fmt.Fprintf(output, "payload version %d, %d bytes compressed: %s\noriginal executable length: %d\n", payloadVersion, compressedSize, strings.Join(payload.names(), " "), originalLength)
+	compressedSize := self.info.Size() - self.originalLength - payloadFooterSize
+	_, err = fmt.Fprintf(output, "payload version %d, %d bytes compressed: %s\noriginal executable length: %d\n", payloadVersion, compressedSize, strings.Join(self.payload.names(), " "), self.originalLength)
 	return err
 }

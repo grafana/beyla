@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -26,6 +27,15 @@ type configurationFile struct {
 	destination string
 	content     []byte
 	editable    bool
+	provisioned bool
+	mode        os.FileMode
+}
+
+func (f configurationFile) permissions() os.FileMode {
+	if f.mode == 0 {
+		return 0o644
+	}
+	return f.mode
 }
 
 func configurationFromTree(tree fs.FS, prefix, releaseDirectory string) ([]configurationFile, error) {
@@ -65,32 +75,120 @@ func releaseConfiguration(host Host, id string) ([]configurationFile, error) {
 	return append(fromPayload, fromTemplates...), nil
 }
 
-func writeConfiguration(host Host, files []configurationFile, hashes map[string]string) error {
+func alloyEnvironmentDestination() string {
+	return "/" + editableConfigurationDirectory + alloyEnvironmentName
+}
+
+func payloadDestination(name string) string {
+	return "/" + editableConfigurationDirectory + name
+}
+
+func payloadFileMode(name string) os.FileMode {
+	if name == alloyEnvironmentName {
+		return 0o600
+	}
+	return 0o644
+}
+
+func withPayloadFiles(files []configurationFile, payload *Payload) []configurationFile {
+	if payload == nil {
+		return files
+	}
+	merged := append([]configurationFile(nil), files...)
+	for _, name := range payload.names() {
+		merged = replacingDestination(merged, configurationFile{
+			destination: payloadDestination(name),
+			content:     payload.Files[name],
+			editable:    true,
+			provisioned: true,
+			mode:        payloadFileMode(name),
+		})
+	}
+	return merged
+}
+
+func replacingDestination(files []configurationFile, replacement configurationFile) []configurationFile {
+	for index, file := range files {
+		if file.destination == replacement.destination {
+			files[index] = replacement
+			return files
+		}
+	}
+	return append(files, replacement)
+}
+
+func withProvisionedPaths(files []configurationFile, manifest Manifest) []configurationFile {
+	merged := append([]configurationFile(nil), files...)
+	for _, destination := range manifest.Provisioned {
+		if !hasDestination(merged, destination) {
+			name := filepath.Base(destination)
+			merged = append(merged, configurationFile{destination: destination, editable: true, mode: payloadFileMode(name)})
+		}
+	}
+	return merged
+}
+
+func withContractFiles(files []configurationFile) []configurationFile {
+	merged := append([]configurationFile(nil), files...)
+	for _, name := range payloadFileNames {
+		if destination := payloadDestination(name); !hasDestination(merged, destination) {
+			merged = append(merged, configurationFile{destination: destination, editable: true, mode: payloadFileMode(name)})
+		}
+	}
+	return merged
+}
+
+func hasDestination(files []configurationFile, destination string) bool {
 	for _, file := range files {
-		if err := writeConfigurationFile(host, file, hashes); err != nil {
+		if file.destination == destination {
+			return true
+		}
+	}
+	return false
+}
+
+func writeConfiguration(host Host, files []configurationFile, manifest *Manifest) error {
+	for _, file := range files {
+		if err := writeConfigurationFile(host, file, manifest); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func writeConfigurationFile(host Host, file configurationFile, hashes map[string]string) error {
+func writeConfigurationFile(host Host, file configurationFile, manifest *Manifest) error {
 	if !file.editable {
 		return writeFileAtomically(host.Path(file.destination), file.content, 0o644)
 	}
-	return writeEditableFile(host.Path(file.destination), file, hashes)
+	return writeEditableFile(host.Path(file.destination), file, manifest)
 }
 
-func writeEditableFile(path string, file configurationFile, hashes map[string]string) error {
+func writeEditableFile(path string, file configurationFile, manifest *Manifest) error {
 	existing, err := readFileIfPresent(path)
 	if err != nil {
 		return err
 	}
-	if existing == nil || unchangedSinceInstall(existing, hashes[file.destination]) || bytes.Equal(existing, file.content) {
-		hashes[file.destination] = hashOf(file.content)
-		return writeFileAtomically(path, file.content, 0o644)
+	if file.provisioned {
+		return writeProvisionedFile(path, file, manifest, existing)
+	}
+	if existing == nil || bytes.Equal(existing, file.content) || (installerWrote(existing, *manifest, file.destination) && !manifest.isProvisioned(file.destination)) {
+		manifest.EditableFileHashes[file.destination] = hashOf(file.content)
+		return writeFileAtomically(path, file.content, file.permissions())
 	}
 	return writeFileAtomically(path+newDefaultSuffix, file.content, 0o644)
+}
+
+func writeProvisionedFile(path string, file configurationFile, manifest *Manifest, existing []byte) error {
+	if existing != nil && !installerWrote(existing, *manifest, file.destination) {
+		return fmt.Errorf("%s was changed outside the installer", file.destination)
+	}
+	manifest.EditableFileHashes[file.destination] = hashOf(file.content)
+	*manifest = manifest.withProvisioned(file.destination)
+	return writeFileAtomically(path, file.content, file.permissions())
+}
+
+func installerWrote(content []byte, manifest Manifest, destination string) bool {
+	return unchangedSinceInstall(content, manifest.EditableFileHashes[destination])
 }
 
 func unchangedSinceInstall(content []byte, recordedHash string) bool {
@@ -102,10 +200,10 @@ func hashOf(content []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func removeConfiguration(host Host, files []configurationFile, hashes map[string]string, includeEdited bool) error {
+func removeConfiguration(host Host, files []configurationFile, manifest Manifest, includeEdited bool) error {
 	for _, file := range files {
 		path := host.Path(file.destination)
-		if file.editable && !includeEdited && userHasEdited(path, hashes[file.destination]) {
+		if file.editable && !includeEdited && (manifest.isProvisioned(file.destination) || userHasEdited(path, manifest.EditableFileHashes[file.destination])) {
 			continue
 		}
 		if err := removeIfPresent(path); err != nil {

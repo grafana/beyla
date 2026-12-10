@@ -113,3 +113,55 @@ tests:
       - equal:
           path: metadata.labels["app.kubernetes.io/version"]
           value: "custom"
+
+  - it: should set pod security context when provided
+    template: cache-deployment.yaml
+    set:
+      k8sCache:
+        replicas: 1
+        podSecurityContext:
+          runAsNonRoot: true
+          fsGroup: 2000
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            fsGroup: 2000
+
+  - it: should not set pod security context when not provided
+    template: cache-deployment.yaml
+    set:
+      k8sCache:
+        replicas: 1
+    asserts:
+      - notExists:
+          path: spec.template.spec.securityContext
+
+  - it: should set container security context when provided
+    template: cache-deployment.yaml
+    set:
+      k8sCache:
+        replicas: 1
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+
+  - it: should not set container security context when not provided
+    template: cache-deployment.yaml
+    set:
+      k8sCache:
+        replicas: 1
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].securityContext

@@ -48,7 +48,7 @@ eBPF-based autoinstrumentation HTTP, HTTP2 and gRPC services, as well as network
 | image.tag | string | `nil` | Beyla image tag. When empty, the Chart's appVersion is used. |
 | injector | object | `{"enabled":false}` | Configures RBAC for the k8s-injection-controller OpenTelemetry SDK injector, which writes per-node state ConfigMaps consumed by the injection controller. |
 | injector.enabled | bool | `false` | Whether to grant the DaemonSet permission to create and update the injector state ConfigMaps in its own namespace (via a namespaced Role). Enable this alongside the `injector` settings in the Beyla configuration. Requires `rbac.create` to be true. |
-| k8sCache | object | `{"affinity":{},"annotations":{},"env":{},"envValueFrom":{},"image":{"digest":null,"pullPolicy":"IfNotPresent","pullSecrets":[],"registry":"docker.io","repository":"grafana/beyla-k8s-cache","tag":null},"internalMetrics":{"path":"/metrics","port":0,"portName":"metrics"},"nodeSelector":{},"podAnnotations":{},"podLabels":{},"profilePort":0,"replicas":0,"resources":{},"service":{"annotations":{},"labels":{},"name":"beyla-k8s-cache","port":50055},"tolerations":[]}` | Options to deploy the Kubernetes metadata cache as a separate service |
+| k8sCache | object | `{"affinity":{},"annotations":{},"env":{},"envValueFrom":{},"image":{"digest":null,"pullPolicy":"IfNotPresent","pullSecrets":[],"registry":"docker.io","repository":"grafana/beyla-k8s-cache","tag":null},"internalMetrics":{"path":"/metrics","port":0,"portName":"metrics"},"nodeSelector":{},"podAnnotations":{},"podLabels":{},"podSecurityContext":{},"profilePort":0,"replicas":0,"resources":{},"securityContext":{},"service":{"annotations":{},"labels":{},"name":"beyla-k8s-cache","port":50055},"tolerations":[]}` | Options to deploy the Kubernetes metadata cache as a separate service |
 | k8sCache.affinity | object | `{}` | used for scheduling of cache pods based on affinity rules |
 | k8sCache.annotations | object | `{}` | Deployment annotations. |
 | k8sCache.env | object | `{}` | extra environment variables |
@@ -62,8 +62,10 @@ eBPF-based autoinstrumentation HTTP, HTTP2 and gRPC services, as well as network
 | k8sCache.nodeSelector | object | `{}` | The nodeSelector field allows user to constrain which nodes cache pods are scheduled to based on labels on the node |
 | k8sCache.podAnnotations | object | `{}` | Adds custom annotations to the Beyla Kube Cache Pods. |
 | k8sCache.podLabels | object | `{}` | Adds custom labels to the Beyla Kube Cache Pods. |
+| k8sCache.podSecurityContext | object | `{}` | Pod-level security context for the Beyla Kube Cache Pods. |
 | k8sCache.profilePort | int | `0` | Enables the profile port for the Beyla cache |
 | k8sCache.replicas | int | `0` | Number of replicas for the Kubernetes metadata cache service. 0 disables the service. |
+| k8sCache.securityContext | object | `{}` | Container-level security context for the Beyla Kube Cache container. |
 | k8sCache.service.annotations | object | `{}` | Service annotations. |
 | k8sCache.service.labels | object | `{}` | Service labels. |
 | k8sCache.service.name | string | `"beyla-k8s-cache"` | Name of both the Service and Deployment |

@@ -95,7 +95,8 @@ build/beyla-sdk/packages.
 CONFIGURATION
 -------------
 
-The packages are configured through three files, which are the only interface:
+The packages and the static installer are configured through the same three
+files, which are the only interface:
 
   /etc/grafana-opentelemetry/config.alloy   Alloy configuration. Alloy runs
                                             this file.
@@ -119,6 +120,9 @@ upgrading or removing the product package, or the bundle, has systemd reload
 alloy.service, but neither enables or starts Alloy, and a running Alloy keeps
 its configuration until restarted. The Alloy package itself restarts Alloy when
 it is upgraded, even if it was stopped.
+
+The installer's handling of the files is described under PERSONALIZED
+INSTALLER.
 
 
 NATIVE PACKAGES
@@ -165,7 +169,7 @@ self-contained executable per architecture with the content of the packages
 embedded. It needs only a container engine to build, and runs as root
 on a systemd and glibc host:
 
-    grafana-opentelemetry-installer install
+    grafana-opentelemetry-installer install [--start]
     grafana-opentelemetry-installer status
     grafana-opentelemetry-installer files        # every file it owns
     grafana-opentelemetry-installer rollback
@@ -217,8 +221,9 @@ PERSONALIZED INSTALLER
 ----------------------
 
 A personalized installer is the generic executable with a configuration
-payload appended. The payload carries the files of CONFIGURATION and nothing
-applies it yet: "install" does not read it.
+payload appended, so that the installed product is configured without the
+customer writing files. The configuration interface is the filesystem; the
+payload only carries the files of CONFIGURATION.
 
 "personalize" creates one from the running installer, which is not modified,
 and a directory holding any of the three files, with mode 0700 because it may
@@ -250,3 +255,57 @@ regular files, or that exceeds a limit: 1 MiB compressed, 1 MiB per file and
 reports the compressed size. Modes come from the installer, never from the
 archive. If damage removes the magic number itself, the file cannot be told
 from a generic installer and installs without the configuration.
+
+Installing a personalized installer writes the files of its payload; omitted
+files are left as they are. A file is in one of three states: still the
+default of the installer, provisioned by a payload, or edited by the
+administrator.
+
+  * A generic install or upgrade updates the default files and keeps the
+    others, writing the new default next to them as <file>.new.
+  * A payload replaces default and provisioned files, so that running a newer
+    personalized installer rotates credentials. It is never written as .new.
+  * If any file of the payload was edited, or exists and was not written by
+    the installer, even with identical content, the whole payload is rejected before anything changes, with
+    the names of the files. After a plain "uninstall" the kept files belong to
+    the administrator, so a later payload is rejected for them too; remove them
+    first, or use "uninstall --purge" while the installer is installed.
+
+The installer creates alloy.env with mode 0600 only when a payload provides
+it. The syntax it accepts is a subset of systemd's, and anything else is rejected, never reinterpreted:
+blank lines, whole-line comments starting with # or ;, and NAME=VALUE with an
+unquoted value (surrounding whitespace is removed, no quotes or backslashes),
+a 'single-quoted' value or a "double-quoted" value with only \\ and \" escapes.
+No line continuations, no text after a closing quote, no expansion.
+
+When an install provisions config.alloy or alloy.env, the installer runs the
+"alloy validate" of the new release on the resulting config.alloy, even if the
+administrator edited it, with the environment of alloy.env, as an
+unprivileged user and without systemd. A rejection is rolled back like any
+other failure, and its output is not shown when alloy.env is present, because
+it might expose credentials; run "alloy validate" as the service user to see
+it. The environment is that of the unit: HOSTNAME is set, and alloy.env may
+override it. Generic installs and upgrades never validate.
+
+"install --start" also enables and starts Alloy, or restarts it if it was
+running. The payload cannot ask for this. The installer records that it
+enabled the unit, and "uninstall" disables it only then; a unit the
+administrator enabled is never disabled, and "rollback" never changes it.
+Without --start nothing is enabled or started, and a running Alloy is
+restarted as before.
+
+"uninstall" keeps provisioned files, with a notice naming alloy.env when it
+holds credentials, and from then on the installer owns none of the
+configuration, even if releases still in use are kept to be removed later;
+"uninstall --purge" removes all three files.
+
+The SHA-256 detects corruption; it does not authenticate the payload. A
+personalized installer is not signed: its authenticity rests on the HTTPS
+delivery. It holds extractable credentials, so keep it private and delete it
+after use. The installer warns when a personalized executable, or the
+installed alloy.env, can be read by other users.
+
+"make test-systemd INSTALLER_OLD=... INSTALLER_NEW=..." in packaging/installer
+runs the installer against real systemd in a privileged container, with two
+installers of different REVISION: provisioning, EnvironmentFile handling,
+--start, rotation, a rejected configuration and uninstall.

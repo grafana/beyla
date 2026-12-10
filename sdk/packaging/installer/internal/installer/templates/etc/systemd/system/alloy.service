@@ -9,6 +9,7 @@ Restart=always
 DynamicUser=yes
 StateDirectory=alloy
 Environment=HOSTNAME=%H
+EnvironmentFile=-/etc/grafana-opentelemetry/alloy.env
 ExecStart=@RELEASE@/alloy/alloy run --storage.path=/var/lib/alloy/data /etc/grafana-opentelemetry/config.alloy
 ExecReload=/usr/bin/env kill -HUP $MAINPID
 TimeoutStopSec=20s

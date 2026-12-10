@@ -2,11 +2,21 @@ package installer
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
+)
+
+const (
+	unprivilegedID      = 65534
+	validationTimeout   = 30 * time.Second
+	maxValidationOutput = 2048
 )
 
 var replacedPackages = []string{
@@ -28,6 +38,11 @@ type System interface {
 	AlloyIsActive() bool
 	StopAlloy() error
 	RestartAlloy() error
+	StartAlloy() error
+	AlloyIsEnabled() bool
+	EnableAlloy() error
+	DisableAlloy() error
+	ValidateAlloyConfig(binary, config string, environment []string, hideOutput bool) error
 	ReleaseInUse(directory string) bool
 }
 
@@ -39,7 +54,14 @@ func (NoSystem) ReloadServiceManager() error { return nil }
 func (NoSystem) AlloyIsActive() bool         { return false }
 func (NoSystem) StopAlloy() error            { return nil }
 func (NoSystem) RestartAlloy() error         { return nil }
-func (NoSystem) ReleaseInUse(string) bool    { return false }
+func (NoSystem) StartAlloy() error           { return nil }
+func (NoSystem) AlloyIsEnabled() bool        { return false }
+func (NoSystem) EnableAlloy() error          { return nil }
+func (NoSystem) DisableAlloy() error         { return nil }
+func (NoSystem) ValidateAlloyConfig(string, string, []string, bool) error {
+	return nil
+}
+func (NoSystem) ReleaseInUse(string) bool { return false }
 
 type LinuxSystem struct{}
 
@@ -94,6 +116,51 @@ func (LinuxSystem) RestartAlloy() error {
 	return exec.Command("systemctl", "restart", "alloy.service").Run()
 }
 
+func (LinuxSystem) StartAlloy() error {
+	return exec.Command("systemctl", "start", "alloy.service").Run()
+}
+
+func (LinuxSystem) AlloyIsEnabled() bool {
+	return commandExists("systemctl") && exec.Command("systemctl", "is-enabled", "--quiet", "alloy.service").Run() == nil
+}
+
+func (LinuxSystem) EnableAlloy() error {
+	return exec.Command("systemctl", "enable", "alloy.service").Run()
+}
+
+func (LinuxSystem) DisableAlloy() error {
+	return exec.Command("systemctl", "disable", "alloy.service").Run()
+}
+
+func (LinuxSystem) ValidateAlloyConfig(binary, config string, environment []string, hideOutput bool) error {
+	deadline, cancel := context.WithTimeout(context.Background(), validationTimeout)
+	defer cancel()
+	command := exec.CommandContext(deadline, binary, "validate", config)
+	command.Dir = "/"
+	command.Env = validationEnvironment(environment)
+	command.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: unprivilegedID, Gid: unprivilegedID, Groups: []uint32{}}}
+	output, err := command.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	return validationFailure(err, output, hideOutput)
+}
+
+func validationFailure(err error, output []byte, hideOutput bool) error {
+	var exit *exec.ExitError
+	reason := err.Error()
+	if errors.As(err, &exit) {
+		reason = fmt.Sprintf("exit status %d", exit.ExitCode())
+	}
+	if hideOutput {
+		return fmt.Errorf("alloy validate rejected the configuration (%s); the output is not shown because credentials are configured, run it as the service user to see it", reason)
+	}
+	if len(output) > maxValidationOutput {
+		output = output[:maxValidationOutput]
+	}
+	return fmt.Errorf("alloy validate rejected the configuration (%s): %s", reason, strings.TrimSpace(string(output)))
+}
+
 func (LinuxSystem) ReleaseInUse(directory string) bool {
 	needle := []byte(directory + "/")
 	processes, _ := filepath.Glob("/proc/[0-9]*")
@@ -106,4 +173,10 @@ func (LinuxSystem) ReleaseInUse(directory string) bool {
 		}
 	}
 	return false
+}
+
+func validationEnvironment(fromAlloyEnvironment []string) []string {
+	hostname, _ := os.Hostname()
+	base := []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/nonexistent", "HOSTNAME=" + hostname}
+	return append(base, fromAlloyEnvironment...)
 }

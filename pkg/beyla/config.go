@@ -415,6 +415,9 @@ type validationContext struct {
 
 // nolint:cyclop
 func (c *Config) validate(context validationContext) error {
+	if c.Discovery.SurveyRetention < 0 {
+		return ConfigError("discovery.survey_retention must be non-negative")
+	}
 	if err := c.validateInstrumentAllLocal(); err != nil {
 		return err
 	}

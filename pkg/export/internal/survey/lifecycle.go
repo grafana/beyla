@@ -1,0 +1,176 @@
+// Package survey implements the process lifecycle shared by the survey exporters.
+package survey
+
+import (
+	"container/list"
+	"context"
+	"time"
+
+	"go.opentelemetry.io/obi/pkg/appolly/app"
+	"go.opentelemetry.io/obi/pkg/appolly/app/svc"
+	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
+	attr "go.opentelemetry.io/obi/pkg/export/attributes/names"
+)
+
+const (
+	StateLabel = "survey_state"
+
+	present           = "present"
+	recentlyAbsent    = "recently_absent"
+	maxAbsentServices = 10000
+)
+
+type identity struct {
+	uid       svc.UID
+	podUID    string
+	container string
+}
+
+type service struct {
+	attrs    svc.Attrs
+	pids     map[app.PID]struct{}
+	deadline time.Time
+	retained *list.Element
+}
+
+type lifecycle struct {
+	retention time.Duration
+	pids      map[app.PID]identity
+	services  map[identity]*service
+	absent    list.List // Oldest absence first. Only entries with no live PIDs.
+	set       func(*svc.Attrs, string)
+	remove    func(*svc.Attrs, string)
+}
+
+// Run consumes process events and publishes the current series until the pipeline stops.
+// It serializes process events and expiry so an old deadline cannot remove a restarted series.
+func Run(ctx context.Context, events <-chan exec.ProcessEvent, retention time.Duration, set, remove func(*svc.Attrs, string)) {
+	state := lifecycle{
+		retention: retention,
+		pids:      map[app.PID]identity{},
+		services:  map[identity]*service{},
+		set:       set,
+		remove:    remove,
+	}
+	timer := time.NewTimer(time.Hour)
+	timer.Stop()
+	defer timer.Stop()
+
+	for {
+		var expiry <-chan time.Time
+		if oldest := state.absent.Front(); oldest != nil {
+			timer.Reset(time.Until(state.services[oldest.Value.(identity)].deadline))
+			expiry = timer.C
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case event, ok := <-events:
+			if !ok {
+				return
+			}
+			state.onEvent(event, time.Now())
+		case <-expiry:
+			state.expire(time.Now())
+		}
+		timer.Stop()
+	}
+}
+
+func (s *lifecycle) onEvent(event exec.ProcessEvent, now time.Time) {
+	pid := event.File.Pid()
+	oldID, tracked := s.pids[pid]
+	switch event.Type {
+	case exec.ProcessEventCreated:
+		attrs := event.File.ServiceAttrs()
+		// Kubernetes service.instance.id is based on the pod name. Include the
+		// informer identity so a replacement pod with the same name can't
+		// revive the previous pod's series.
+		id := identity{
+			uid:       attrs.UID,
+			podUID:    attrs.Metadata[attr.K8sPodUID],
+			container: attrs.Metadata[attr.K8sContainerName],
+		}
+		entry := s.services[id]
+		switch {
+		case entry == nil:
+			entry = &service{pids: map[app.PID]struct{}{}}
+			s.services[id] = entry
+		case entry.retained != nil:
+			s.remove(&entry.attrs, recentlyAbsent)
+			s.absent.Remove(entry.retained)
+			entry.retained = nil
+			entry.pids = map[app.PID]struct{}{}
+		default:
+			s.remove(&entry.attrs, present)
+		}
+		if tracked && oldID != id {
+			s.replaceIdentity(pid, oldID, id, entry)
+		}
+		entry.pids[pid] = struct{}{}
+		entry.attrs = attrs
+		s.pids[pid] = id
+		s.set(&entry.attrs, present)
+	case exec.ProcessEventTerminated:
+		if tracked {
+			s.onDeparture(pid, oldID, now)
+		}
+	}
+}
+
+func (s *lifecycle) replaceIdentity(pid app.PID, oldID, id identity, entry *service) {
+	old := s.services[oldID]
+	if oldID.podUID == "" || (oldID.podUID == id.podUID && oldID.container == id.container) {
+		// An enrichment update replaces the existing service definition for
+		// its entire PID group, including PIDs that receive no update event.
+		for oldPID := range old.pids {
+			s.pids[oldPID] = id
+			entry.pids[oldPID] = struct{}{}
+		}
+		clear(old.pids)
+	} else {
+		// An event for a different pod or container must leave its peers enrolled.
+		delete(old.pids, pid)
+	}
+	if len(old.pids) == 0 {
+		s.remove(&old.attrs, present)
+		delete(s.services, oldID)
+	}
+}
+
+func (s *lifecycle) onDeparture(pid app.PID, id identity, now time.Time) {
+	entry := s.services[id]
+	delete(s.pids, pid)
+	delete(entry.pids, pid)
+	if len(entry.pids) != 0 {
+		return
+	}
+	s.remove(&entry.attrs, present)
+	if s.retention <= 0 {
+		delete(s.services, id)
+		return
+	}
+	if s.absent.Len() == maxAbsentServices {
+		s.removeAbsent(s.absent.Front())
+	}
+	entry.pids = nil
+	entry.deadline = now.Add(s.retention)
+	entry.retained = s.absent.PushBack(id)
+	s.set(&entry.attrs, recentlyAbsent)
+}
+
+func (s *lifecycle) expire(now time.Time) {
+	for oldest := s.absent.Front(); oldest != nil; oldest = s.absent.Front() {
+		if s.services[oldest.Value.(identity)].deadline.After(now) {
+			return
+		}
+		s.removeAbsent(oldest)
+	}
+}
+
+func (s *lifecycle) removeAbsent(element *list.Element) {
+	id := element.Value.(identity)
+	s.remove(&s.services[id].attrs, recentlyAbsent)
+	delete(s.services, id)
+	s.absent.Remove(element)
+}

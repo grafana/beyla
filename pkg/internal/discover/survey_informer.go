@@ -66,6 +66,8 @@ func (m *surveyor) run(ctx context.Context) {
 		for _, pe := range i {
 			m.fetchMetadata(&pe.Obj)
 			if pe.Type == obiDiscover.EventDeleted {
+				// The matcher also emits EventDeleted when a running PID replaces
+				// its executable. This event marks departure from survey discovery.
 				m.output.SendCtx(ctx, exec.ProcessEvent{Type: exec.ProcessEventTerminated, File: pe.Obj.FileInfo})
 			} else {
 				m.output.SendCtx(ctx, exec.ProcessEvent{Type: exec.ProcessEventCreated, File: pe.Obj.FileInfo})

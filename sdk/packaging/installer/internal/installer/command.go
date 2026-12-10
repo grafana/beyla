@@ -39,6 +39,8 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 		return printVersion(output, release)
 	case "status":
 		return printStatus(output, host, release)
+	case "files":
+		return printFiles(output, host)
 	}
 	return usageError()
 }
@@ -52,7 +54,7 @@ func uninstall(output io.Writer, host Host, purge bool) error {
 }
 
 func usageError() error {
-	return fmt.Errorf("usage: installer install|rollback|uninstall|version|status [--prefix DIR] [--root DIR] [--purge] [--force]")
+	return fmt.Errorf("usage: installer install|rollback|uninstall|files|version|status [--prefix DIR] [--root DIR] [--purge] [--force]")
 }
 
 func printVersion(output io.Writer, release Release) error {
@@ -71,4 +73,17 @@ func printStatus(output io.Writer, host Host, release Release) error {
 	}
 	_, err = fmt.Fprintf(output, "installed %s; this installer carries %s\n", manifest.Current.ID, release.ID)
 	return err
+}
+
+func printFiles(output io.Writer, host Host) error {
+	files, err := InstalledFiles(host)
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		if _, err := fmt.Fprintln(output, file); err != nil {
+			return err
+		}
+	}
+	return nil
 }

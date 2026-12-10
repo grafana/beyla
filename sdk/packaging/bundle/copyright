@@ -1,0 +1,41 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: beyla
+Source: https://github.com/grafana/beyla
+
+Files: *
+Copyright: See the individual files.
+License: Apache-2.0
+
+Files: usr/lib/opentelemetry/java/*
+Copyright: The OpenTelemetry Authors
+           Grafana Labs
+License: Apache-2.0
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0. On Debian systems the full
+ text is in /usr/share/common-licenses/Apache-2.0.
+ .
+ This package replaces the packages of the Grafana OpenTelemetry
+ auto-instrumentation, Grafana Alloy and the OpenTelemetry injector, and
+ contains the same files. The components are distributed under their own
+ licenses, as follows.
+ .
+ Grafana Alloy (https://github.com/grafana/alloy) and the OpenTelemetry
+ injector (https://github.com/open-telemetry/opentelemetry-injector) are
+ separate projects: their licenses are in their source repositories.
+ .
+ The Java agent JAR bundles third-party components that are distributed under
+ their own licenses.
+ .
+ The bundled .NET instrumentation is distributed under its own license,
+ included as LICENSE in /usr/lib/opentelemetry/dotnet/glibc.
+ .
+ The bundled npm packages are distributed under their own licenses, included
+ in their directories under /usr/lib/opentelemetry/nodejs/node_modules.
+ .
+ The bundled Python packages are distributed under their own licenses,
+ included in their *.dist-info directories under
+ /usr/lib/opentelemetry/python.
+ .
+ The bundled Ruby gems are distributed under their own licenses, included in
+ their gem directories under /usr/lib/opentelemetry/ruby.

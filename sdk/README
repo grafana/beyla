@@ -3,15 +3,16 @@ SDK DISTRIBUTION
 
 This directory builds the OpenTelemetry injector and the Java, .NET, Python,
 Node.js and Ruby instrumentation agents that Beyla distributes, and packages
-them, as a way to deploy Grafana's OpenTelemetry-based observability solution
-easily:
+them, together with Grafana Alloy, as a way to deploy Grafana's
+OpenTelemetry-based observability solution easily:
 
   * On hosts: DEB packages, one per component.
   * On Kubernetes: an instrumentation image holding the injector and the
     agents, which copies them into a volume shared with the application pods.
 
   components/   What is distributed: the pinned versions and the build recipes
-                of the injector and of each agent.
+                of the injector and of each agent. Alloy is not built here; its
+                upstream release is downloaded by the packaging.
   packaging/    How it is distributed: the Kubernetes image and the DEB
                 packages.
   Makefile      Builds the components and drives the packaging. The commands
@@ -95,6 +96,9 @@ which needs no installation.
   * The injector package is upstream's own, built unchanged at a revision
     pinned in packaging/upstream.mk, with version 0.0.4~grafana1. It needs
     Go, git and network access.
+  * The Alloy package is the upstream release, downloaded and verified
+    against its SHA256SUMS, so that everything can be installed from the
+    packages built here alone.
 
 A package's version is that of its component followed by "-" and REVISION.
 The Python, Ruby and .NET packages carry only the glibc build, so musl

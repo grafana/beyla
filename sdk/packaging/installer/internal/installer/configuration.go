@@ -2,7 +2,9 @@ package installer
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,8 +16,10 @@ var templates embed.FS
 
 const (
 	prefixPlaceholder              = "@PREFIX@"
+	releasePlaceholder             = "@RELEASE@"
 	configurationRoot              = "etc"
 	editableConfigurationDirectory = "etc/grafana-opentelemetry/"
+	newDefaultSuffix               = ".new"
 )
 
 type configurationFile struct {
@@ -24,7 +28,8 @@ type configurationFile struct {
 	editable    bool
 }
 
-func configurationFromTree(tree fs.FS, prefix string) ([]configurationFile, error) {
+func configurationFromTree(tree fs.FS, prefix, releaseDirectory string) ([]configurationFile, error) {
+	renderer := strings.NewReplacer(prefixPlaceholder, prefix, releasePlaceholder, releaseDirectory)
 	var files []configurationFile
 	err := fs.WalkDir(tree, configurationRoot, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
@@ -36,7 +41,7 @@ func configurationFromTree(tree fs.FS, prefix string) ([]configurationFile, erro
 		}
 		files = append(files, configurationFile{
 			destination: "/" + path,
-			content:     bytes.ReplaceAll(content, []byte(prefixPlaceholder), []byte(prefix)),
+			content:     []byte(renderer.Replace(string(content))),
 			editable:    strings.HasPrefix(path, editableConfigurationDirectory),
 		})
 		return nil
@@ -45,7 +50,7 @@ func configurationFromTree(tree fs.FS, prefix string) ([]configurationFile, erro
 }
 
 func releaseConfiguration(host Host, id string) ([]configurationFile, error) {
-	fromPayload, err := configurationFromTree(os.DirFS(host.VersionDirectory(id)), host.Prefix)
+	fromPayload, err := configurationFromTree(os.DirFS(host.VersionDirectory(id)), host.Prefix, host.ReleasePath(id))
 	if err != nil {
 		return nil, err
 	}
@@ -53,39 +58,75 @@ func releaseConfiguration(host Host, id string) ([]configurationFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	fromTemplates, err := configurationFromTree(templateTree, host.Prefix)
+	fromTemplates, err := configurationFromTree(templateTree, host.Prefix, host.ReleasePath(id))
 	if err != nil {
 		return nil, err
 	}
 	return append(fromPayload, fromTemplates...), nil
 }
 
-func writeConfiguration(host Host, files []configurationFile) error {
+func writeConfiguration(host Host, files []configurationFile, hashes map[string]string) error {
 	for _, file := range files {
-		if err := writeConfigurationFile(host, file); err != nil {
+		if err := writeConfigurationFile(host, file, hashes); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func writeConfigurationFile(host Host, file configurationFile) error {
-	path := host.Path(file.destination)
-	if file.editable && fileExists(path) {
-		return nil
+func writeConfigurationFile(host Host, file configurationFile, hashes map[string]string) error {
+	if !file.editable {
+		return writeFileAtomically(host.Path(file.destination), file.content, 0o644)
 	}
-	return writeFileAtomically(path, file.content, 0o644)
+	return writeEditableFile(host.Path(file.destination), file, hashes)
 }
 
-func removeConfiguration(host Host, files []configurationFile, includeEditable bool) error {
+func writeEditableFile(path string, file configurationFile, hashes map[string]string) error {
+	existing, err := readFileIfPresent(path)
+	if err != nil {
+		return err
+	}
+	if existing == nil || unchangedSinceInstall(existing, hashes[file.destination]) || bytes.Equal(existing, file.content) {
+		hashes[file.destination] = hashOf(file.content)
+		return writeFileAtomically(path, file.content, 0o644)
+	}
+	return writeFileAtomically(path+newDefaultSuffix, file.content, 0o644)
+}
+
+func unchangedSinceInstall(content []byte, recordedHash string) bool {
+	return recordedHash != "" && hashOf(content) == recordedHash
+}
+
+func hashOf(content []byte) string {
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:])
+}
+
+func removeConfiguration(host Host, files []configurationFile, hashes map[string]string, includeEdited bool) error {
 	for _, file := range files {
-		if file.editable && !includeEditable {
+		path := host.Path(file.destination)
+		if file.editable && !includeEdited && userHasEdited(path, hashes[file.destination]) {
 			continue
 		}
-		if err := os.Remove(host.Path(file.destination)); err != nil && !os.IsNotExist(err) {
+		if err := removeIfPresent(path); err != nil {
 			return err
 		}
-		removeEmptyParents(filepath.Dir(host.Path(file.destination)), host.Path("/etc"))
+		if err := removeIfPresent(path + newDefaultSuffix); err != nil {
+			return err
+		}
+		removeEmptyParents(filepath.Dir(path), host.Path("/etc"))
+	}
+	return nil
+}
+
+func userHasEdited(path, recordedHash string) bool {
+	content, err := readFileIfPresent(path)
+	return err == nil && content != nil && !unchangedSinceInstall(content, recordedHash)
+}
+
+func removeIfPresent(path string) error {
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
 	}
 	return nil
 }

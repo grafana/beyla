@@ -19,6 +19,7 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	root := flags.String("root", "/", "directory to treat as the root of the host")
 	prefix := flags.String("prefix", DefaultPrefix, "installation directory")
 	purge := flags.Bool("purge", false, "uninstall: also remove edited configuration and data")
+	force := flags.Bool("force", false, "install: allow a downgrade")
 	flags.SetOutput(output)
 	if err := flags.Parse(arguments[1:]); err != nil {
 		return err
@@ -29,9 +30,11 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	host := NewHost(*root, *prefix)
 	switch command {
 	case "install":
-		return Install(host, release, archive)
+		return Install(host, release, archive, *force)
+	case "rollback":
+		return Rollback(host)
 	case "uninstall":
-		return Uninstall(host, *purge)
+		return uninstall(output, host, *purge)
 	case "version":
 		return printVersion(output, release)
 	case "status":
@@ -40,8 +43,16 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	return usageError()
 }
 
+func uninstall(output io.Writer, host Host, purge bool) error {
+	retained, err := Uninstall(host, purge)
+	if len(retained) > 0 {
+		fmt.Fprintf(output, "left in place because running processes still use them: %v\n", retained)
+	}
+	return err
+}
+
 func usageError() error {
-	return fmt.Errorf("usage: installer install|uninstall|version|status [--prefix DIR] [--root DIR] [--purge]")
+	return fmt.Errorf("usage: installer install|rollback|uninstall|version|status [--prefix DIR] [--root DIR] [--purge] [--force]")
 }
 
 func printVersion(output io.Writer, release Release) error {
@@ -54,10 +65,10 @@ func printStatus(output io.Writer, host Host, release Release) error {
 	if err != nil {
 		return err
 	}
-	if manifest.CurrentID == "" {
+	if !manifest.isInstalled() {
 		_, err = fmt.Fprintf(output, "not installed; this installer carries %s\n", release.ID)
 		return err
 	}
-	_, err = fmt.Fprintf(output, "installed %s; this installer carries %s\n", manifest.CurrentID, release.ID)
+	_, err = fmt.Fprintf(output, "installed %s; this installer carries %s\n", manifest.Current.ID, release.ID)
 	return err
 }

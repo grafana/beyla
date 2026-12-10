@@ -1,9 +1,11 @@
 package installer
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -26,6 +28,7 @@ type System interface {
 	AlloyIsActive() bool
 	StopAlloy() error
 	RestartAlloy() error
+	ReleaseInUse(directory string) bool
 }
 
 type NoSystem struct{}
@@ -36,6 +39,7 @@ func (NoSystem) ReloadServiceManager() error { return nil }
 func (NoSystem) AlloyIsActive() bool         { return false }
 func (NoSystem) StopAlloy() error            { return nil }
 func (NoSystem) RestartAlloy() error         { return nil }
+func (NoSystem) ReleaseInUse(string) bool    { return false }
 
 type LinuxSystem struct{}
 
@@ -88,4 +92,18 @@ func (LinuxSystem) StopAlloy() error {
 
 func (LinuxSystem) RestartAlloy() error {
 	return exec.Command("systemctl", "restart", "alloy.service").Run()
+}
+
+func (LinuxSystem) ReleaseInUse(directory string) bool {
+	needle := []byte(directory + "/")
+	processes, _ := filepath.Glob("/proc/[0-9]*")
+	for _, process := range processes {
+		for _, name := range []string{"maps", "environ", "cmdline"} {
+			content, err := os.ReadFile(filepath.Join(process, name))
+			if err == nil && bytes.Contains(content, needle) {
+				return true
+			}
+		}
+	}
+	return false
 }

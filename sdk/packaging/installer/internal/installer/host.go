@@ -49,3 +49,7 @@ func (h Host) PreloadFile() string {
 func (h Host) InjectorLibraryPath() string {
 	return filepath.Join(h.Prefix, "current", "injector", "libotelinject.so")
 }
+
+func (h Host) ReleasePath(id string) string {
+	return filepath.Join(h.Prefix, id)
+}

@@ -7,9 +7,9 @@ them, together with Grafana Alloy, as a way to deploy Grafana's
 OpenTelemetry-based observability solution easily:
 
   * On hosts: a set of DEB packages, one per component plus a product package
-    that configures them. Alloy receives the telemetry of the instrumented
-    applications; the injector instruments every application started on the
-    host, without changing it.
+    that configures them, or a single bundle package with everything. Alloy
+    receives the telemetry of the instrumented applications; the injector
+    instruments every application started on the host, without changing it.
   * On Kubernetes: an instrumentation image holding the injector and the
     agents, which copies them into a volume shared with the application pods.
 
@@ -82,7 +82,7 @@ variant, such as "build-image", that builds the components first.
 
   make image       The Kubernetes instrumentation image, from
                    packaging/docker.
-  make deb         The Debian packages.
+  make deb         The Debian packages and, in the same run, the bundle.
 
 Packages, of all architectures, go to
 build/beyla-sdk/packages.
@@ -111,10 +111,10 @@ also keeps CUSTOM_ARGS of /etc/default/alloy and ignores the other settings of
 /etc/alloy and /etc/default/alloy. config.alloy and env.conf are conffiles:
 dpkg keeps the administrator's edits on upgrade and deletes them on purge.
 alloy.env belongs to the administrator and outlives the packages. Installing,
-upgrading or removing the product package has systemd reload alloy.service, but
-does not enable or start Alloy, and a running Alloy keeps its configuration
-until restarted. The Alloy package itself restarts Alloy when it is upgraded,
-even if it was stopped.
+upgrading or removing the product package, or the bundle, has systemd reload
+alloy.service, but neither enables or starts Alloy, and a running Alloy keeps
+its configuration until restarted. The Alloy package itself restarts Alloy when
+it is upgraded, even if it was stopped.
 
 
 NATIVE PACKAGES
@@ -140,6 +140,13 @@ which needs no installation.
     above. It points injected applications at http://127.0.0.1:14318, where
     nothing listens until Alloy is started, and makes Alloy use the files of
     CONFIGURATION.
+  * grafana-opentelemetry-bundle contains everything in one package, laid out
+    as in the others, and replaces them. The maintainer scripts of the
+    injector and Alloy packages are shipped unchanged inside it. It builds the
+    injector and Alloy packages itself, so that it can be built on its own,
+    and needs a container image with dpkg-deb for that. Installing it over the
+    individual packages removes them first, which stops a running Alloy, as
+    removing the Alloy package does; start it again afterwards.
 
 A package's version is that of its component followed by "-" and REVISION.
 The Python, Ruby and .NET packages carry only the glibc build, so musl

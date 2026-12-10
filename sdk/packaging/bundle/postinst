@@ -1,0 +1,9 @@
+#!/bin/sh
+# Has systemd read the drop-in of alloy.service, then runs the maintainer
+# scripts of the injector and Alloy packages, which this package contains,
+# with the arguments dpkg gave this one.
+set -e
+/usr/lib/grafana-opentelemetry-bundle/systemd-reload
+for p in injector alloy; do
+  /usr/lib/grafana-opentelemetry-bundle/$p.postinst "$@"
+done

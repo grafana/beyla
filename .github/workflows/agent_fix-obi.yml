@@ -163,7 +163,8 @@ jobs:
         run: python3 scripts/release-reconciliation/adoption/legacy/collect_fix_obi_triage.py --output ci-context.md
 
       - name: Get vault secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@f1614b210386ac420af6807a997ac7f6d96e477a # get-vault-secrets/v1.3.1
+        id: get-secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
           repo_secrets: |
             ANTHROPIC_API_KEY=anthropic-token:token
@@ -185,7 +186,7 @@ jobs:
       - name: Run Claude Code – Triage
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
-          anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
+          anthropic_api_key: ${{ fromJSON(steps.get-secrets.outputs.secrets).ANTHROPIC_API_KEY }}
           github_token: ${{ steps.get-github-app-token.outputs.token }}
           label_trigger: agent/fix-obi
           allowed_bots: "grafana-beyla-bot"
@@ -245,7 +246,8 @@ jobs:
           name: triage
 
       - name: Get vault secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@f1614b210386ac420af6807a997ac7f6d96e477a # get-vault-secrets/v1.3.1
+        id: get-secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
           repo_secrets: |
             ANTHROPIC_API_KEY=anthropic-token:token
@@ -273,7 +275,7 @@ jobs:
       - name: Run Claude Code – Plan
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
-          anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
+          anthropic_api_key: ${{ fromJSON(steps.get-secrets.outputs.secrets).ANTHROPIC_API_KEY }}
           github_token: ${{ steps.get-github-app-token.outputs.token }}
           label_trigger: agent/fix-obi
           allowed_bots: "grafana-beyla-bot"
@@ -338,7 +340,8 @@ jobs:
           name: plan
 
       - name: Get vault secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@f1614b210386ac420af6807a997ac7f6d96e477a # get-vault-secrets/v1.3.1
+        id: get-secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
           repo_secrets: |
             ANTHROPIC_API_KEY=anthropic-token:token
@@ -366,7 +369,7 @@ jobs:
       - name: Run Claude Code – Implement
         uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
-          anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
+          anthropic_api_key: ${{ fromJSON(steps.get-secrets.outputs.secrets).ANTHROPIC_API_KEY }}
           github_token: ${{ steps.get-github-app-token.outputs.token }}
           label_trigger: agent/fix-obi
           allowed_bots: "grafana-beyla-bot"

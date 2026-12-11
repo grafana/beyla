@@ -15,7 +15,8 @@ runs:
   using: composite
   steps:
     - name: Get Codecov token
-      uses: grafana/shared-workflows/actions/get-vault-secrets@9f37f656e063f0ad0b0bfc38d49894b57d363936 # get-vault-secrets/v1.2.1
+      id: get-secrets
+      uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
       continue-on-error: true
       with:
         # Secrets placed in the ci/repo/grafana/beyla/codecov path in Vault
@@ -24,6 +25,8 @@ runs:
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      env:
+        CODECOV_TOKEN: ${{ fromJSON(steps.get-secrets.outputs.secrets || '{}').CODECOV_TOKEN }}
       with:
         files: ${{ inputs.files }}
         flags: ${{ inputs.flags }}

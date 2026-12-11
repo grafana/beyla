@@ -239,7 +239,8 @@ network:
 		Metrics: perapp.GlobalMetricsConfig{
 			Features: export.FeatureApplicationRED | export.FeatureApplicationSizes | export.FeatureNetwork,
 		},
-		Logs: LogsConfig{BatchMaxSize: 512, QueueSize: 2048, BatchTimeout: time.Second},
+		Logs:       LogsConfig{BatchMaxSize: 512, QueueSize: 2048, BatchTimeout: time.Second},
+		GPUDevices: obi.DefaultConfig.GPUDevices,
 		OTELMetrics: otelcfg.MetricsConfig{
 			OTELIntervalMS:    60_000,
 			CommonEndpoint:    "localhost:3131",

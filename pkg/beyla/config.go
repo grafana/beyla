@@ -132,6 +132,9 @@ type Config struct {
 	Exceptions ExceptionsConfig `yaml:"exceptions"`
 	Logs       LogsConfig       `yaml:"otel_logs_export"`
 
+	// GPUDevices is set only by config v2.
+	GPUDevices obicfg.GPUDeviceMetrics `yaml:"-" env:"-"`
+
 	// Exec allows selecting the instrumented executable whose complete path contains the Exec value.
 	//
 	// Deprecated: Use BEYLA_AUTO_TARGET_EXE
@@ -319,6 +322,11 @@ type Attributes struct {
 	// When the span_name cardinality surpasses this limit, the span_name will be reported as AGGREGATED.
 	// If the value <= 0, it is disabled.
 	MetricSpanNameAggregationLimit int `yaml:"metric_span_names_limit" env:"BEYLA_METRIC_SPAN_NAMES_LIMIT"`
+
+	// DstNamesPerSource bounds the dst.name values of each source in the network and stat metrics
+	// of the OTLP and Prometheus exporters.
+	// It is set only by config v2. If the value <= 0, it is disabled.
+	DstNamesPerSource int `yaml:"-" env:"-"`
 
 	// SensitiveQueryParams controls which query-parameter keys are redacted in url.full and url.query.
 	SensitiveQueryParams attributes.SensitiveQueryParamsConfig `yaml:"sensitive_query_params"`

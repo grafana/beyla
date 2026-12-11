@@ -3,7 +3,7 @@ idiomatic_version_file_enable_tools = ["go"]
 
 [tools]
 shellcheck = "0.12.0"
-hadolint = "2.16.0"
+hadolint = "2.16.1"
 rumdl = "0.3.11"
 taplo = "0.10.0"
 actionlint = "1.7.12"

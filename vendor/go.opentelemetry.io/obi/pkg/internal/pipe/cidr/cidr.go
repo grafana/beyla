@@ -12,7 +12,6 @@ import (
 
 	"github.com/invopop/jsonschema"
 	"github.com/yl2chen/cidranger"
-	"gopkg.in/yaml.v3"
 
 	attr "go.opentelemetry.io/obi/pkg/export/attributes/names"
 	"go.opentelemetry.io/obi/pkg/internal/pipe"
@@ -72,30 +71,40 @@ func (c Definitions) Enabled() bool {
 
 // UnmarshalYAML supports both a list of plain CIDR strings and a list of
 // objects with "cidr" and "name" keys.
-func (c *Definitions) UnmarshalYAML(value *yaml.Node) error {
-	if value.Kind != yaml.SequenceNode {
-		return fmt.Errorf("cidrs: expected a YAML sequence, got kind %v", value.Kind)
+func (c *Definitions) UnmarshalYAML(unmarshal func(any) error) error {
+	var items []definitionItem
+	if err := unmarshal(&items); err != nil {
+		return fmt.Errorf("cidrs: %w", err)
 	}
-	defs := make(Definitions, 0, len(value.Content))
-	for i, item := range value.Content {
-		switch item.Kind {
-		case yaml.ScalarNode:
-			defs = append(defs, Definition{CIDR: item.Value})
-		case yaml.MappingNode:
-			var d Definition
-			if err := item.Decode(&d); err != nil {
-				return fmt.Errorf("cidrs[%d]: %w", i, err)
-			}
-			if d.CIDR == "" {
-				return fmt.Errorf("cidrs[%d]: missing required 'cidr' field", i)
-			}
-			d.Mapping = d.Name == ""
-			defs = append(defs, d)
-		default:
-			return fmt.Errorf("cidrs[%d]: unexpected YAML node kind %v", i, item.Kind)
+	defs := make(Definitions, 0, len(items))
+	for i, item := range items {
+		isMapping := item.Mapping || item.Name != ""
+		if isMapping && item.CIDR == "" {
+			return fmt.Errorf("cidrs[%d]: missing required 'cidr' field", i)
 		}
+		defs = append(defs, Definition(item))
 	}
 	*c = defs
+	return nil
+}
+
+// definitionItem decodes a single Definitions entry, which can be either a
+// plain CIDR string or a mapping with "cidr" and "name" keys.
+type definitionItem Definition
+
+func (d *definitionItem) UnmarshalYAML(unmarshal func(any) error) error {
+	var cidr string
+	if err := unmarshal(&cidr); err == nil {
+		*d = definitionItem{CIDR: cidr}
+		return nil
+	}
+
+	var def plainDefinition
+	if err := unmarshal(&def); err != nil {
+		return err
+	}
+	def.Mapping = def.Name == ""
+	*d = definitionItem(def)
 	return nil
 }
 

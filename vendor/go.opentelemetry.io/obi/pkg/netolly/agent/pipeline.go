@@ -72,6 +72,7 @@ func (f *Flows) buildPipeline(ctx context.Context) (*swarm.Runner, error) {
 		Type:               f.cfg.NetworkFlows.Deduper,
 		FCTTL:              f.cfg.NetworkFlows.DeduperFCTTL,
 		CacheActiveTimeout: f.cfg.NetworkFlows.CacheActiveTimeout,
+		FollowNAT:          f.cfg.NetworkFlows.DeduperFollowNAT,
 	}, protocolFilteredEbpfFlows, dedupedEBPFFlows), swarm.WithID("FlowDeduper"))
 
 	kubeDecoratedFlows := msgh.QueueFromConfig[[]*ebpf.Record](f.cfg, f.ctxInfo.Metrics, "kubeDecoratedFlows")
@@ -150,17 +151,19 @@ func (f *Flows) buildPipeline(ctx context.Context) (*swarm.Runner, error) {
 	// Not all the nodes are mandatory here. Is the responsibility of each Provider function to decide
 	// whether each node is going to be instantiated or just ignored.
 	swi.Add(otel.NetMetricsExporterProvider(f.ctxInfo, &otel.NetMetricsConfig{
-		Metrics:     &f.cfg.OTELMetrics,
-		SelectorCfg: selectorCfg,
-		CommonCfg:   &f.cfg.Metrics,
-		GuessPorts:  f.cfg.NetworkFlows.GuessPorts,
+		Metrics:           &f.cfg.OTELMetrics,
+		SelectorCfg:       selectorCfg,
+		CommonCfg:         &f.cfg.Metrics,
+		GuessPorts:        f.cfg.NetworkFlows.GuessPorts,
+		DstNamesPerSource: f.cfg.Attributes.DstNamesPerSource,
 	}, filteredFlows), swarm.WithID("OTelExporter"))
 
 	swi.Add(prom.NetPrometheusEndpoint(f.ctxInfo, &prom.NetPrometheusConfig{
-		Config:      &f.cfg.Prometheus,
-		SelectorCfg: selectorCfg,
-		CommonCfg:   &f.cfg.Metrics,
-		GuessPorts:  f.cfg.NetworkFlows.GuessPorts,
+		Config:            &f.cfg.Prometheus,
+		SelectorCfg:       selectorCfg,
+		CommonCfg:         &f.cfg.Metrics,
+		GuessPorts:        f.cfg.NetworkFlows.GuessPorts,
+		DstNamesPerSource: f.cfg.Attributes.DstNamesPerSource,
 	}, filteredFlows), swarm.WithID("PrometheusExporter"))
 
 	swi.Add(swarm.DirectInstance(export.FlowPrinterProvider(f.cfg.NetworkFlows.Print, filteredFlows)),

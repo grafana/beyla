@@ -17,6 +17,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/appolly/services"
 	ebpfcommon "go.opentelemetry.io/obi/pkg/ebpf/common"
+	"go.opentelemetry.io/obi/pkg/internal/nvml"
 	"go.opentelemetry.io/obi/pkg/obi"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
@@ -26,6 +27,7 @@ var (
 	namespaceFetcherFunc = ebpfcommon.FindNetworkNamespace
 	hasHostPidAccess     = ebpfcommon.HasHostPidAccess
 	osPidFunc            = os.Getpid
+	nvmlHelperFunc       = nvml.IsHelper
 )
 
 // criteriaMatcherProvider filters the processes that match the discovery criteria.
@@ -247,6 +249,10 @@ func (m *Matcher) filterCreated(obj ProcessAttrs, findingCriteria []services.Sel
 	proc, err := m.processInfo(obj)
 	if err != nil {
 		m.Log.Debug("can't get information for process", "pid", obj.pid, "error", err)
+		return Event[ProcessMatch]{}, false
+	}
+
+	if isOBIHelper(proc) {
 		return Event[ProcessMatch]{}, false
 	}
 
@@ -551,6 +557,12 @@ func FindingCriteria(cfg *obi.Config) []services.Selector {
 			OpenPorts: cfg.Port,
 		},
 	}
+}
+
+// isOBIHelper reports whether the process is a helper that OBI started for
+// itself, such as the NVML one, rather than a workload of the host.
+func isOBIHelper(proc *services.ProcessInfo) bool {
+	return proc.PPid == app.PID(osPidFunc()) && nvmlHelperFunc(int(proc.Pid))
 }
 
 func ExcludingCriteria(cfg *obi.Config) []services.Selector {

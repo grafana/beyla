@@ -1,7 +1,7 @@
 // Copyright The OpenTelemetry Authors
 // SPDX-License-Identifier: Apache-2.0
 
-// offsets.go defines the build identities, offset profiles, and database schema.
+// offsets.go defines the build identities, library type records, and database schema.
 // It identifies compiler and crate versions from ELF metadata: compiler comments,
 // source paths, and cargo-auditable dependency lists.
 
@@ -23,62 +23,58 @@ import (
 )
 
 type Layouts struct {
-	VecPtr           uint32
-	VecLen           uint32
-	VecCap           uint32
-	RequestHeaders   uint32
-	HeaderEntries    uint32
-	HeaderCount      uint32
-	BucketSize       uint32
-	NamePtr          uint32
-	NameLen          uint32
-	ValuePtr         uint32
-	ValueLen         uint32
-	ListHead         uint32
-	ListIndex        uint32
-	SlotMask         uint32
-	MessageTxTag     uint32
-	MessageTxSome    uint32
-	MessageTxPointer uint32
-	MessageRxTag     uint32
-	MessageRxSome    uint32
-	MessageRxPointer uint32
-	MessageRxHeaders uint32
-	HTTP1            uint8 `json:"Http1"`
-	Inject           uint8
-	Message          uint8
+	ReaderBuffer, TLSCommon                               uint32
+	TLSDeframerPointer, TLSDeframerUsed                   uint32
+	TLSPlaintext, TLSDecrypter, TLSEncrypter, TLSSendable uint32
+	RustlsEnabled, TLSExternalDeframer                    uint8
 }
 
-type MessageLayout struct {
-	ListHead  uint32
-	ListIndex uint32
-	SlotMask  uint32
-	TxTag     uint32
-	TxSome    uint32
-	TxPointer uint32
-	RxTag     uint32
-	RxSome    uint32
-	RxPointer uint32
-	RxHeaders uint32
-	Request   bool `json:",omitempty"`
-}
-
-// CrateVersions records the versions of tracked crates seen together in one executable.
-type CrateVersions map[string][]string
-
+// Profile retains compiler-only support independently of the measured library types.
 type Profile struct {
 	Arch           string
 	Rustc          string
-	CrateSets      []CrateVersions `json:",omitempty"`
-	Config         Layouts
-	Channels       map[string]MessageLayout
 	CompilerCommit string `json:",omitempty"`
 }
 
-type Database struct {
-	Profiles     []Profile         `json:"profiles"`
-	Measurements map[string]string `json:"measurements,omitempty"`
+// TypeOffsets is one measured library type; Measurement supplies its compiler and feature variant.
+type TypeOffsets struct {
+	Library string
+	Version string
+	Type    string
+	Fields  map[string]uint32
 }
+
+type Measurement struct {
+	Compiler Profile
+	Variant  string
+	Types    []TypeOffsets
+}
+
+// TypeLayout is stored once, regardless of how many builds share its offsets.
+type TypeLayout struct {
+	Type   string
+	Fields map[string]uint32
+}
+
+// LibraryOffsets indexes a measured feature variant. Builds indexes Profiles;
+// Types indexes the shared type layouts. Builds retains measurement provenance;
+// runtime selection uses its architectures, independently of compiler versions.
+type LibraryOffsets struct {
+	Library  string
+	Versions []string
+	Variant  string
+	Builds   []int
+	Types    []int
+}
+
+type Database struct {
+	Profiles  []Profile        `json:"profiles"`
+	Types     []TypeLayout     `json:"types,omitempty"`
+	Libraries []LibraryOffsets `json:"libraries,omitempty"`
+}
+
+// CrateVersions is the set of linked releases discovered in executable metadata.
+type CrateVersions map[string][]string
 
 type Build struct {
 	Arch           string
@@ -96,7 +92,7 @@ const (
 )
 
 var (
-	rustTrackedCrates = []string{"tokio", "reqwest", "hyper", "h2", "rustls", "http", "bytes"}
+	rustTrackedCrates = []string{"rustls"}
 	// Cargo registry and vendor directories follow a separator, Bazel rules_rust
 	// repositories are named <hub>__<crate>-<version>
 	rustCrateVersion = regexp.MustCompile(
@@ -150,8 +146,10 @@ func ReadCompiler(f *elf.File) (Build, error) {
 	return b, nil
 }
 
-// ReadCrates uses cargo-auditable metadata when present, falling back to source
-// paths for binaries without it. Paths cannot establish a dependency's source or kind.
+// ReadCrates identifies Rustls versions using cargo-auditable metadata when present,
+// falling back to source paths. Unsupported runtime sources return no versions:
+// returning a registry subset would hide other copies with unknown layouts.
+// Paths cannot establish a dependency's source or kind.
 func ReadCrates(f *elf.File) (map[string][]string, error) {
 	crates := map[string][]string{}
 
@@ -184,19 +182,6 @@ func hasRustSourcePaths(section *elf.Section) bool {
 	return section.Name == ".comment" || strings.HasPrefix(section.Name, ".rodata")
 }
 
-// ReadCrates records each version once. ELF section order can differ between builds.
-func sameVersions(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for _, version := range a {
-		if !slices.Contains(b, version) {
-			return false
-		}
-	}
-	return true
-}
-
 func addCrateVersion(crates map[string][]string, name, version string) {
 	if !slices.Contains(crates[name], version) {
 		crates[name] = append(crates[name], version)
@@ -213,8 +198,8 @@ func addPathCrateVersions(crates map[string][]string, data []byte) {
 	}
 }
 
-// Only registry packages linked at runtime are recorded: git and local packages
-// can carry a published version number over different sources.
+// A git/local runtime copy may reuse a registry version with different layouts.
+// Reject it instead of selecting offsets from the remaining registry packages.
 func addAuditableCrateVersions(crates map[string][]string, compressed []byte) error {
 	reader, err := zlib.NewReader(bytes.NewReader(compressed))
 	if err != nil {
@@ -240,8 +225,7 @@ func addAuditableCrateVersions(crates map[string][]string, compressed []byte) er
 	}
 
 	for _, pkg := range list.Packages {
-		var source string
-		if json.Unmarshal(pkg.Source, &source) != nil || source != "crates.io" && source != "registry" {
+		if !slices.Contains(rustTrackedCrates, pkg.Name) {
 			continue
 		}
 
@@ -249,8 +233,9 @@ func addAuditableCrateVersions(crates map[string][]string, compressed []byte) er
 			continue
 		}
 
-		if !slices.Contains(rustTrackedCrates, pkg.Name) {
-			continue
+		var source string
+		if json.Unmarshal(pkg.Source, &source) != nil || source != "crates.io" && source != "registry" {
+			return fmt.Errorf("%s %s has unsupported runtime source %s", pkg.Name, pkg.Version, pkg.Source)
 		}
 
 		addCrateVersion(crates, pkg.Name, pkg.Version)
@@ -261,7 +246,11 @@ func addAuditableCrateVersions(crates map[string][]string, compressed []byte) er
 
 var ErrUnsupportedCompiler = errors.New("unsupported Rust compiler")
 
-// CheckCompiler checks whether the database supports the build's stable rustc minor version on its architecture.
+// Earlier releases use a symbol mangling that the probe resolver does not support.
+const minSupportedRustc = "v1.97.0"
+
+// CheckCompiler checks whether the build uses a stable rustc release at or above the supported minimum.
+// Newer releases need no database entry, the database is only consulted to identify a compiler from its commit.
 func (d Database) CheckCompiler(build Build) error {
 	build = d.InferBuild(build)
 	if build.Rustc == "" {
@@ -269,14 +258,11 @@ func (d Database) CheckCompiler(build Build) error {
 	}
 
 	version := "v" + build.Rustc
-	if minor := semver.MajorMinor(version); minor != "" && semver.Prerelease(version) == "" {
-		for _, profile := range d.Profiles {
-			if profile.Arch == build.Arch && semver.MajorMinor("v"+profile.Rustc) == minor {
-				return nil
-			}
-		}
+	if !semver.IsValid(version) || semver.Prerelease(version) != "" || semver.Compare(version, minSupportedRustc) < 0 {
+		return fmt.Errorf("%w %q on %s", ErrUnsupportedCompiler, build.Rustc, build.Arch)
 	}
-	return fmt.Errorf("%w %q on %s", ErrUnsupportedCompiler, build.Rustc, build.Arch)
+
+	return nil
 }
 
 // InferBuild fills in a compiler version the binary's comment section omits.

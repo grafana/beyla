@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/invopop/jsonschema"
-	"gopkg.in/yaml.v3"
 
 	"go.opentelemetry.io/obi/pkg/internal/helpers/maps"
 )
@@ -113,19 +112,17 @@ func (modes *ExportModes) AllowLogs() {
 	modes.blockSignal &^= blockLogs
 }
 
-func (modes *ExportModes) UnmarshalYAML(value *yaml.Node) error {
+func (modes *ExportModes) UnmarshalYAML(unmarshal func(any) error) error {
 	// by default, everything is blocked, and we will unblock each signal
 	// as long as we parse them in the YAML
 	modes.blockSignal = blockAll
-	if value.Kind != yaml.SequenceNode {
-		return fmt.Errorf("ExportModes: unexpected YAML node kind %d", value.Kind)
+	var names []string
+	if err := unmarshal(&names); err != nil {
+		return fmt.Errorf("ExportModes: %w", err)
 	}
-	for i, inner := range value.Content {
-		if inner.Kind != yaml.ScalarNode {
-			return fmt.Errorf("ExportModes[%d]: unexpected YAML node kind %d", i, inner.Kind)
-		}
-		if mode, ok := modeForText[inner.Value]; !ok {
-			return fmt.Errorf("ExportModes[%d]: unknown export mode %q", i, inner.Value)
+	for i, name := range names {
+		if mode, ok := modeForText[name]; !ok {
+			return fmt.Errorf("ExportModes[%d]: unknown export mode %q", i, name)
 		} else {
 			// a given signal is defined. Remove it from the blocking list
 			modes.blockSignal &^= mode
@@ -160,22 +157,17 @@ func (modes ExportModes) MarshalYAML() (any, error) {
 	if modes.blockSignal == unset {
 		return nil, nil
 	}
-	node := yaml.Node{
-		Kind: yaml.SequenceNode,
-	}
 	// return an empty sequence, in opposition of "null" in the unset case
+	names := []string{}
 	if modes.blockSignal == blockAll {
-		return node, nil
+		return names, nil
 	}
 	for _, text := range orderedExportModes {
 		mode := modeForText[text]
 		// the given signal is not explicitly blocked, so we can list it as allowed
 		if !modes.blockSignal.Has(mode) {
-			node.Content = append(node.Content, &yaml.Node{
-				Kind:  yaml.ScalarNode,
-				Value: text,
-			})
+			names = append(names, text)
 		}
 	}
-	return node, nil
+	return names, nil
 }

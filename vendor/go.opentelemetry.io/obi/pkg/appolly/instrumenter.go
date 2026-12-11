@@ -19,6 +19,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/export/otel/perapp"
 	"go.opentelemetry.io/obi/pkg/export/prom"
 	"go.opentelemetry.io/obi/pkg/filter"
+	"go.opentelemetry.io/obi/pkg/internal/gpuolly"
 	msg2 "go.opentelemetry.io/obi/pkg/internal/helpers/msg"
 	"go.opentelemetry.io/obi/pkg/internal/traces"
 	"go.opentelemetry.io/obi/pkg/metadata"
@@ -147,9 +148,25 @@ func newGraphBuilderWithProtocolMetricSelection(
 		containerDecoratorToNameResolver, nameResolverToPeerMetadata),
 		swarm.WithID("NameResolution"))
 	jointMetricsConfig := JoinMetricsConfig(config)
+	otelEnabled := config.OTELMetrics.EndpointEnabled()
+	promEnabled := config.Prometheus.EndpointEnabled()
+	metricsEnabled := otelEnabled || promEnabled
+	serviceGraphEnabled := jointMetricsConfig.Features.ServiceGraph() && metricsEnabled
+	peerProtocols := selection
+	if serviceGraphEnabled && peerProtocols == nil {
+		// Config v1 advertises all legacy protocols. ISO 8583 follows the enabled metrics exporters.
+		protocols := []instrumentations.Instrumentation{instrumentations.InstrumentationALL}
+		if otelEnabled {
+			protocols = append(protocols, config.OTELMetrics.Instrumentations...)
+		}
+		if promEnabled {
+			protocols = append(protocols, config.Prometheus.Instrumentations...)
+		}
+		legacy := instrumentations.NewMetricInstrumentationSelection(protocols)
+		peerProtocols = &legacy
+	}
 	swi.Add(transform.PeerMetadataProvider(ctxInfo, config.PeerMetadata, config.Attributes.InstanceID,
-		jointMetricsConfig.Features.ServiceGraph() &&
-			(config.OTELMetrics.EndpointEnabled() || config.Prometheus.EndpointEnabled()), selection,
+		serviceGraphEnabled, peerProtocols,
 		processEventsCh, nameResolverToPeerMetadata, nameResolverToParentSettler),
 		swarm.WithID("PeerMetadata"))
 
@@ -196,8 +213,7 @@ func newGraphBuilderWithProtocolMetricSelection(
 	// some nodes (ipNodesFilter, span name limiter...) are only passed to the metrics export nodes.
 	// The exportableSpans queue already carries any dynamic per-signal trace/metrics gating.
 	// If no metrics exporter is configured, we will not start the metrics subpipeline to save resources.
-	exportingMetrics := jointMetricsConfig.Features.AnyAppO11yMetric() &&
-		(config.OTELMetrics.EndpointEnabled() || config.Prometheus.EndpointEnabled())
+	exportingMetrics := jointMetricsConfig.Features.AnyAppO11yMetric() && metricsEnabled
 	if exportingMetrics {
 		setupMetricsSubPipeline(config, ctxInfo, swi, exportableSpans, selectorCfg, processEventsCh, jointMetricsConfig, runtimeMetrics)
 	}
@@ -225,6 +241,10 @@ func setupMetricsSubPipeline(
 	metricsProcessEvents := msg2.QueueFromConfig[exec.ProcessEvent](config, ctxInfo.Metrics, "metricsProcessEvents")
 	swi.Add(DynamicSignalProcessEventGate(ctxInfo.DynamicSelector, processEventsCh, metricsProcessEvents),
 		swarm.WithID("DynamicSignalProcessEventGate"))
+
+	if ctxInfo.GPUProcesses != nil {
+		swi.Add(gpuolly.Track(ctxInfo.GPUProcesses, metricsProcessEvents), swarm.WithID("GPUProcessTracker"))
+	}
 
 	unresolvedCfg := request.UnresolvedNames{
 		Generic:  config.Attributes.RenameUnresolvedHosts,

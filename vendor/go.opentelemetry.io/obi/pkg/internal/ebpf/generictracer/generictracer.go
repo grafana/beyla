@@ -870,7 +870,7 @@ func (p *Tracer) Run(
 	}
 
 	timeoutTicker := time.NewTicker(2 * time.Second)
-	parseContext := ebpfcommon.NewEBPFParseContext(&p.cfg.EBPF, eventsChan, p.pidsFilter)
+	parseContext := ebpfEventContext.NewParseContext(&p.cfg.EBPF, eventsChan, p.pidsFilter)
 	defer parseContext.Close()
 
 	go p.watchForMisclassifedEvents(ctx)

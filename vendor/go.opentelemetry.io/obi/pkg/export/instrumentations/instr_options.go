@@ -3,6 +3,8 @@
 
 package instrumentations // import "go.opentelemetry.io/obi/pkg/export/instrumentations"
 
+import "slices"
+
 type Instrumentation string
 
 const (
@@ -23,6 +25,7 @@ const (
 	InstrumentationMemcached Instrumentation = "memcached"
 	InstrumentationSunRPC    Instrumentation = "sunrpc"
 	InstrumentationAerospike Instrumentation = "aerospike"
+	InstrumentationISO8583   Instrumentation = "iso8583"
 	// Traces export selectively enables only some instrumentations by
 	// default. If you add a new instrumentation type, make sure you
 	// update the TracesConfig accordingly. Metrics do ALL == "*".
@@ -48,6 +51,7 @@ const (
 	flagMemcached
 	flagSunRPC
 	flagAerospike
+	flagISO8583
 )
 
 func instrumentationToFlag(str Instrumentation) InstrumentationSelection {
@@ -86,6 +90,8 @@ func instrumentationToFlag(str Instrumentation) InstrumentationSelection {
 		return flagSunRPC
 	case InstrumentationAerospike:
 		return flagAerospike
+	case InstrumentationISO8583:
+		return flagISO8583
 	}
 	return 0
 }
@@ -97,6 +103,15 @@ func NewInstrumentationSelection(instrumentations []Instrumentation) Instrumenta
 	}
 
 	return selection
+}
+
+// NewMetricInstrumentationSelection keeps ISO 8583 opt-in for the default metrics wildcard.
+func NewMetricInstrumentationSelection(protocols []Instrumentation) InstrumentationSelection {
+	selected := NewInstrumentationSelection(protocols)
+	if !slices.Contains(protocols, InstrumentationISO8583) {
+		selected &^= flagISO8583
+	}
+	return selected
 }
 
 // Enabled reports whether the instrumentation is part of the selection. For
@@ -179,4 +194,8 @@ func (s InstrumentationSelection) SunRPCEnabled() bool {
 
 func (s InstrumentationSelection) AerospikeEnabled() bool {
 	return s&flagAerospike != 0
+}
+
+func (s InstrumentationSelection) ISO8583Enabled() bool {
+	return s&flagISO8583 != 0
 }

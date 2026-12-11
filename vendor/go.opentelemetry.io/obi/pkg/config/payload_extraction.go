@@ -9,7 +9,6 @@ import (
 
 	"github.com/invopop/jsonschema"
 	"github.com/ohler55/ojg/jp"
-	"gopkg.in/yaml.v3"
 
 	"go.opentelemetry.io/obi/pkg/appolly/services"
 )
@@ -422,7 +421,7 @@ type HTTPParsingMatch struct {
 
 // UnmarshalYAML deserializes the match config and compiles glob patterns
 // and JSONPath expressions from their raw string values.
-func (m *HTTPParsingMatch) UnmarshalYAML(value *yaml.Node) error {
+func (m *HTTPParsingMatch) UnmarshalYAML(unmarshal func(any) error) error {
 	var raw struct {
 		Patterns             []string      `yaml:"patterns"`
 		CaseSensitive        bool          `yaml:"case_sensitive"`
@@ -431,7 +430,7 @@ func (m *HTTPParsingMatch) UnmarshalYAML(value *yaml.Node) error {
 		Methods              []HTTPMethod  `yaml:"methods"`
 		ResponseStatusCode   *NumericRange `yaml:"response_status_code"`
 	}
-	if err := value.Decode(&raw); err != nil {
+	if err := unmarshal(&raw); err != nil {
 		return err
 	}
 
@@ -446,13 +445,21 @@ func (m *HTTPParsingMatch) UnmarshalYAML(value *yaml.Node) error {
 		if !m.CaseSensitive {
 			compilePattern = strings.ToLower(pattern)
 		}
-		m.Patterns = append(m.Patterns, services.NewGlob(compilePattern))
+		compiled, err := services.CompileGlob(compilePattern)
+		if err != nil {
+			return fmt.Errorf("patterns: %w", err)
+		}
+		m.Patterns = append(m.Patterns, compiled)
 	}
 
 	// Compile route patterns
 	m.URLPathPatterns = make([]services.GlobAttr, 0, len(raw.URLPathPatterns))
 	for _, pattern := range raw.URLPathPatterns {
-		m.URLPathPatterns = append(m.URLPathPatterns, services.NewGlob(pattern))
+		compiled, err := services.CompileGlob(pattern)
+		if err != nil {
+			return fmt.Errorf("url_path_patterns: %w", err)
+		}
+		m.URLPathPatterns = append(m.URLPathPatterns, compiled)
 	}
 
 	// Compile JSONPath expressions

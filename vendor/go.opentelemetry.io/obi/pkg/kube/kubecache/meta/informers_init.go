@@ -386,6 +386,7 @@ func (inf *Informers) podToIndexableEntity(pod *v1.Pod) (any, error) {
 				Owners:       ownersFrom(&pod.ObjectMeta),
 				HostIp:       pod.Status.HostIP,
 				Finished:     pod.Status.Phase == v1.PodSucceeded || pod.Status.Phase == v1.PodFailed,
+				HostNetwork:  pod.Spec.HostNetwork,
 			},
 			StatusTimeEpoch: objLastUpdateTime(&pod.ObjectMeta, pod.Status.Conditions, nil),
 		},

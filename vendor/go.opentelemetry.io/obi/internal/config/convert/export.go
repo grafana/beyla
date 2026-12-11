@@ -179,10 +179,16 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 	}
 
 	gpu := protocols[protocolGPU]
+	gpuDeviceMetrics := cfg.GPUDevices.Enabled
 	gpuInstrumentation := schema.GPUInstrumentation{
 		Enabled:     gpu.Enabled,
 		Filters:     gpu.Filters,
 		EnabledMode: cfg.EBPF.InstrumentCuda,
+		DeviceMetrics: schema.GPUDeviceMetrics{
+			Enabled:    &gpuDeviceMetrics,
+			Interval:   schema.Duration(cfg.GPUDevices.Interval),
+			DriverRoot: cfg.GPUDevices.DriverRoot,
+		},
 	}
 
 	aerospike := protocols[protocolAerospike]
@@ -190,6 +196,11 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 		Enabled:    aerospike.Enabled,
 		Filters:    aerospike.Filters,
 		BufferSize: cfg.EBPF.BufferSizes.Aerospike,
+	}
+
+	iso8583 := schema.ISO8583Instrumentation{ProtocolInstrumentation: protocols[protocolISO8583]}
+	if cfg.EBPF.ISO8583TransmissionLocation != nil {
+		iso8583.TransmissionTimezone = cfg.EBPF.ISO8583TransmissionLocation.String()
 	}
 
 	return schema.Instrumentation{
@@ -204,6 +215,7 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 		DNS:       dnsInstrumentation,
 		GPU:       gpuInstrumentation,
 		Aerospike: &aerospikeInstrumentation,
+		ISO8583:   &iso8583,
 	}
 }
 
@@ -338,6 +350,7 @@ func captureNetwork(cfg *obi.Config) schema.CaptureNetwork {
 				Deduplication: schema.Deduplication{
 					Strategy:     schema.DeduplicationStrategy(cfg.NetworkFlows.Deduper),
 					FirstComeTTL: schema.Duration(cfg.NetworkFlows.DeduperFCTTL),
+					FollowNAT:    cfg.NetworkFlows.DeduperFollowNAT,
 				},
 				Sampling:   cfg.NetworkFlows.Sampling,
 				GuessPorts: cfg.NetworkFlows.GuessPorts,
@@ -435,8 +448,9 @@ func captureMetrics(cfg *obi.Config) schema.CaptureMetrics {
 
 func captureLimits(cfg *obi.Config) schema.CaptureLimits {
 	return schema.CaptureLimits{
-		NetworkPackets:  cfg.NetworkFlows.CacheMaxFlows,
-		MetricSpanNames: cfg.Attributes.MetricSpanNameAggregationLimit,
+		NetworkPackets:    cfg.NetworkFlows.CacheMaxFlows,
+		MetricSpanNames:   cfg.Attributes.MetricSpanNameAggregationLimit,
+		DstNamesPerSource: cfg.Attributes.DstNamesPerSource,
 	}
 }
 

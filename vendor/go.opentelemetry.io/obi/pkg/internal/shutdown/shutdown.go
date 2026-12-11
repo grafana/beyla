@@ -13,6 +13,26 @@ type budgetKey struct{}
 
 const exportHeadroomDivisor = 4
 
+// MaxDrain caps how long a producer may still send its last events after shutdown starts.
+const MaxDrain = 2 * time.Second
+
+func DrainTimeout(shutdownTimeout time.Duration) time.Duration {
+	return min(MaxDrain, shutdownTimeout/4)
+}
+
+// DrainContext is cancelled drainTimeout after ctx is, so a producer can still send what it
+// read before shutdown started.
+func DrainContext(ctx context.Context, drainTimeout time.Duration) (context.Context, context.CancelFunc) {
+	drainCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, func() {
+		time.AfterFunc(drainTimeout, cancel)
+	})
+	return drainCtx, func() {
+		stop()
+		cancel()
+	}
+}
+
 func WithBudget(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
 	return withBudget(ctx, func() time.Duration { return timeout })
 }

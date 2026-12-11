@@ -323,6 +323,7 @@ type Tracer struct {
 	supportsBPFLoop                   bool
 	traceCtxMapEnabled                bool
 	runtimeMetricsEnabled             bool
+	traceOutputEnabled                bool
 	runtimeMetricTargetKeys           map[runtimeMetricTargetKey]BpfPidInfoT
 	pidSamplers                       ebpfcommon.PIDSamplers
 	goChannelOffsetsByExecutable      map[executableIdentity]bool
@@ -356,6 +357,7 @@ func New(
 	pidFilter ebpfcommon.ServiceFilter,
 	cfg *obi.Config,
 	metrics imetrics.Reporter,
+	externalSpanExport bool,
 ) *Tracer {
 	log := slog.With("component", "go.Tracer")
 
@@ -372,6 +374,7 @@ func New(
 		supportsBPFLoop:                   ebpfcommon.SupportsEBPFLoops(log, cfg.EBPF.OverrideBPFLoopEnabled),
 		traceCtxMapEnabled:                cfg.PopulateTraceContext(),
 		runtimeMetricsEnabled:             cfg.AppRuntimeMetricsEnabled(),
+		traceOutputEnabled:                externalSpanExport || cfg.Traces.Enabled() || cfg.TracePrinter.Enabled(),
 		runtimeMetricTargetKeys:           map[runtimeMetricTargetKey]BpfPidInfoT{},
 		goChannelOffsetsByExecutable:      map[executableIdentity]bool{},
 		goRuntimeMetricMaskByExecutable:   map[executableIdentity]uint64{},
@@ -581,6 +584,7 @@ func (p *Tracer) RegisterOffsets(fileInfo *exec.FileInfo, offsets *goexec.Offset
 	initMissingGoOffsets(&offTable, goHTTPClientRequestOffsetFields[:])
 	initMissingGoOffsets(&offTable, goAutoSDKSpanContextOffsetFields[:])
 	initMissingGoOffsets(&offTable, goGRPCBufWriterOffsetFields[:])
+	setEchoOffsets(&offTable, offsets)
 	initMissingGoOffsets(&offTable, []goexec.GoOffset{
 		goexec.ReqProtoMajorPos,
 		goexec.ReqProtoMinorPos,
@@ -927,6 +931,21 @@ func setFramerPaddingOffset(
 		if fn.Symbol == symbol && fn.PadStart != 0 && fn.PadOffset != 0 {
 			offTable.Table[field] = fn.PadOffset
 			return
+		}
+	}
+}
+
+func setEchoOffsets(offTable *BpfOffTableT, offsets *goexec.Offsets) {
+	fields := [...]goexec.GoOffset{
+		goexec.EchoV5ContextPathPos,
+		goexec.EchoV4ContextPathPos,
+		goexec.EchoV5ContextRequestPos,
+		goexec.EchoV4ContextRequestPos,
+	}
+	initMissingGoOffsets(offTable, fields[:])
+	for _, field := range fields {
+		if value, ok := offsets.Field[field].(uint64); ok {
+			offTable.Table[field] = value
 		}
 	}
 }
@@ -2391,6 +2410,14 @@ func (p *Tracer) GoProbes() map[string][]*ebpfcommon.ProbeDesc {
 		m["github.com/emicklei/go-restful/v3.(*Route).wrapRequestResponse"] = []*ebpfcommon.ProbeDesc{{
 			Start: p.bpfObjects.ObiUprobeRestfulRouteWrapRequestResponse,
 		}}
+		m["github.com/labstack/echo/v5.(*DefaultRouter).Route"] = []*ebpfcommon.ProbeDesc{{
+			Start: p.bpfObjects.ObiUprobeEchoV5Route,
+			End:   p.bpfObjects.ObiUprobeEchoV5RouteReturns,
+		}}
+		m["github.com/labstack/echo/v4.(*Router).Find"] = []*ebpfcommon.ProbeDesc{{
+			Start: p.bpfObjects.ObiUprobeEchoV4Find,
+			End:   p.bpfObjects.ObiUprobeEchoV4FindReturns,
+		}}
 	}
 
 	if p.headerPropagationEnabled() {
@@ -2741,7 +2768,8 @@ func (p *Tracer) goChannelLinkProbesEnabled() bool {
 	if p == nil || p.currentBinary.Ino == 0 {
 		return false
 	}
-	if p.cfg != nil && p.cfg.DisableGoChannelLinks {
+	// channel links are only visible in traces
+	if !p.traceOutputEnabled || (p.cfg != nil && p.cfg.DisableGoChannelLinks) {
 		return false
 	}
 
@@ -2806,7 +2834,7 @@ func (p *Tracer) AlreadyInstrumentedLib(_ uint64) bool {
 
 func (p *Tracer) Run(ctx context.Context, ebpfEventContext *ebpfcommon.EBPFEventContext, eventsChan *msg.Queue[[]request.Span]) {
 	defer p.closeExceptionResources()
-	parseContext := ebpfcommon.NewEBPFParseContext(p.cfg, eventsChan, p.pidsFilter)
+	parseContext := ebpfEventContext.NewParseContext(p.cfg, eventsChan, p.pidsFilter)
 	defer parseContext.Close()
 	defer func() {
 		_ = p.closeAllGoAutoSDKActivationLinks()

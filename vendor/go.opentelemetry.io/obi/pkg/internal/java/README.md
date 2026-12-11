@@ -84,7 +84,7 @@ A lightweight loader that:
   target application
 - Handles agent attachment (both premain and agentmain)
 
-```
+```text
 ┌───────────────────┐
 │  Java App         │
 │                   │
@@ -114,7 +114,7 @@ this magic number on the eBPF side to ensure the `ioctl` call is for our purpose
 
 The payload we send to the eBPF side has this format:
 
-```
+```text
 Memory Layout of Pointer p (after pos.write(new byte[] {42}))
 ═══════════════════════════════════════════════════════════════
 
@@ -209,6 +209,31 @@ Note: the Java agent bytecode target is Java 8, but Gradle itself requires JDK 1
 
 Run these commands from the repository root.
 
+`embedded/obi-java-agent.jar` is a text placeholder in Git, not a prebuilt agent.
+`make compile` and `make debug` automatically build a missing or placeholder agent
+with Docker. The production image, release binaries, and generated source archive
+also build the agent from source. The generated source archive includes the JAR
+for downstream Go builds without a Java toolchain. Downstream module and Collector
+Builder builds must consume those prepared sources through a local replacement,
+or generate both BPF and the agent in a checkout before compiling. See
+[Consuming OBI as a Go module](../../../CONTRIBUTING.md#consuming-obi-as-a-go-module).
+Go build commands do not generate the agent; compiling with the placeholder
+leaves agent-backed Java instrumentation unavailable. The lightweight
+`compile-for-coverage` target permits the placeholder for tests without Java.
+Both integration test images consume the JAR exported by `javaagent.Dockerfile`.
+The `make integration-test`, `make integration-test-k8s`, and `make oats-test`
+targets prepare it automatically. Before building either image directly,
+run `make java-docker-build`.
+CI caches the JAR by its tracked Java/JNI sources, build files, and pinned
+builder images, then shares it across the image jobs in each workflow.
+A cache miss builds the agent once per workflow; image jobs skip Java compilation.
+
+Rebuild the agent after Java or JNI source changes. Do not commit the generated
+JAR; restore the text placeholder before staging this file.
+`make check-java-agent-placeholder` checks the Git index and runs in `make verify`,
+PR CI, and the optional pre-commit hook. A locally generated JAR is allowed while
+the staged file remains the placeholder.
+
 #### Option A: Local Gradle
 
 ```bash
@@ -252,7 +277,7 @@ make java-docker-build
 
 The final agent JAR will be located at:
 
-```
+```text
 build/obi-java-agent.jar
 ```
 
@@ -389,7 +414,7 @@ See `agent/src/jmh/java/io/opentelemetry/obi/java/instrumentations/util/BENCHMAR
 
 Example results (ns/op, lower is better):
 
-```
+```text
 Benchmark                              (bufferType)  (bufferSize)   Score
 flattenDstByteBufferArray                    heap           64    245.3
 flattenDstByteBufferArray                  direct           64    523.1

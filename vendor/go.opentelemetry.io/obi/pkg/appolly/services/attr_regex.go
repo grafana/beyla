@@ -10,7 +10,6 @@ import (
 
 	"github.com/invopop/jsonschema"
 	orderedmap "github.com/wk8/go-ordered-map/v2"
-	"gopkg.in/yaml.v3"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/export/otel/perapp"
@@ -151,25 +150,31 @@ func (RegexpAttr) JSONSchema() *jsonschema.Schema {
 	}
 }
 
+// NewRegexp compiles pattern into a RegexpAttr. It panics if pattern is not a
+// valid regular expression, because it uses regexp.MustCompile. Use
+// [RegexpAttr.UnmarshalText] to parse a pattern and get an error back instead.
 func NewRegexp(pattern string) RegexpAttr {
 	return RegexpAttr{re: regexp.MustCompile(pattern)}
 }
 
+// IsSet reports whether p holds a compiled regular expression. An unset
+// RegexpAttr is reported as unset and MatchString accepts every input.
 func (p *RegexpAttr) IsSet() bool {
 	return p.re != nil
 }
 
-func (p *RegexpAttr) UnmarshalYAML(value *yaml.Node) error {
-	if value.Kind != yaml.ScalarNode {
-		return fmt.Errorf("RegexpAttr: unexpected YAML node kind %d", value.Kind)
+func (p *RegexpAttr) UnmarshalYAML(unmarshal func(any) error) error {
+	var expr string
+	if err := unmarshal(&expr); err != nil {
+		return fmt.Errorf("RegexpAttr: %w", err)
 	}
-	if len(value.Value) == 0 {
+	if len(expr) == 0 {
 		p.re = nil
 		return nil
 	}
-	re, err := regexp.Compile(value.Value)
+	re, err := regexp.Compile(expr)
 	if err != nil {
-		return fmt.Errorf("invalid regular expression in node %s: %w", value.Tag, err)
+		return fmt.Errorf("invalid regular expression %q: %w", expr, err)
 	}
 	p.re = re
 	return nil
@@ -182,6 +187,9 @@ func (p RegexpAttr) MarshalYAML() (any, error) {
 	return "", nil
 }
 
+// UnmarshalText implements encoding.TextUnmarshaler. Empty text removes the
+// compiled expression, leaving p unset. Otherwise text is compiled and a
+// syntax error is returned if it is not a valid regular expression.
 func (p *RegexpAttr) UnmarshalText(text []byte) error {
 	if len(text) == 0 {
 		p.re = nil
@@ -195,6 +203,10 @@ func (p *RegexpAttr) UnmarshalText(text []byte) error {
 	return nil
 }
 
+// MatchString reports whether input contains any match of the regular
+// expression, as [regexp.Regexp.MatchString] does. To require the whole input
+// to match, anchor the expression with ^ and $. An unset RegexpAttr (see
+// [RegexpAttr.IsSet]) matches every input.
 func (p *RegexpAttr) MatchString(input string) bool {
 	// no regexp means "empty regexp", so anything will match it
 	if p.re == nil {

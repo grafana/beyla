@@ -42,6 +42,7 @@ type rustController struct {
 type rustAttachment struct {
 	links             []io.Closer
 	capabilities      BpfRustCapabilitiesT
+	tls               BpfRustlsConfigT
 	expectedStartTime uint64
 }
 
@@ -109,10 +110,14 @@ func (c *rustController) commit(pid app.PID, target *rustTarget, attachment rust
 
 	if err := c.publish(pid, attachment); err != nil {
 		_ = c.tracer.bpfObjects.RustCapabilities.Delete(uint32(pid))
+		_ = c.tracer.bpfObjects.RustlsConfigs.Delete(uint32(pid))
 		closeRustLinks(attachment.links)
 		cause = errors.Join(cause, err)
 	} else {
 		target.links = attachment.links
+		if attachment.tls.Enabled != 0 {
+			c.tracer.log.Info("Enabled Rustls plaintext capture", "pid", pid)
+		}
 		if attachment.capabilities.TaskContext != 0 {
 			c.tracer.log.Info("Enabled Tokio task tracking", "pid", pid)
 		}
@@ -126,7 +131,7 @@ func (c *rustController) commit(pid app.PID, target *rustTarget, attachment rust
 }
 
 func (c *rustController) publish(pid app.PID, attachment rustAttachment) error {
-	if attachment.capabilities.TaskContext == 0 {
+	if attachment.capabilities.TaskContext == 0 && attachment.tls.Enabled == 0 {
 		return nil
 	}
 
@@ -135,6 +140,11 @@ func (c *rustController) publish(pid app.PID, attachment rustAttachment) error {
 		return err
 	}
 
+	if attachment.tls.Enabled != 0 {
+		if err := objects.RustlsConfigs.Put(uint32(pid), attachment.tls); err != nil {
+			return err
+		}
+	}
 	return objects.RustCapabilities.Put(uint32(pid), attachment.capabilities)
 }
 
@@ -170,7 +180,11 @@ func (c *rustController) attach(pid app.PID, fi *exec.FileInfo) (rustAttachment,
 	}
 
 	probes := executable.probes
-	groups := planRustProbes(probes)
+	tls := executable.tls
+	if executable.tlsErr != nil {
+		c.tracer.log.Debug("Rustls layout unavailable", "pid", pid, "error", executable.tlsErr)
+	}
+	groups := planRustProbes(probes, tls)
 	path := fmt.Sprintf("/proc/self/fd/%d", target.Fd())
 
 	exe, err := link.OpenExecutable(path)
@@ -201,10 +215,37 @@ func (c *rustController) attach(pid app.PID, fi *exec.FileInfo) (rustAttachment,
 
 		{rustTaskDealloc, objects.ObiRustTaskDealloc, false},
 
+		{rustlsFlush, objects.ObiRustlsFlushRet, true},
+		{rustlsFlush, objects.ObiRustlsFlush, false},
+		{rustlsFlushConnection, objects.ObiRustlsFlushRet, true},
+		{rustlsFlushConnection, objects.ObiRustlsFlushConnection, false},
+		{rustlsFlushBuffer, objects.ObiRustlsFlushRet, true},
+		{rustlsFlushBuffer, objects.ObiRustlsFlushBuffer, false},
+		{rustlsClientProcess, objects.ObiRustlsProcessRet, true},
+		{rustlsClientProcess, objects.ObiRustlsProcess, false},
+		{rustlsServerProcess, objects.ObiRustlsProcessRet, true},
+		{rustlsServerProcess, objects.ObiRustlsProcess, false},
+		{rustlsClientLegacyProcess, objects.ObiRustlsProcessRet, true},
+		{rustlsClientLegacyProcess, objects.ObiRustlsProcessLegacy, false},
+		{rustlsServerLegacyProcess, objects.ObiRustlsProcessRet, true},
+		{rustlsServerLegacyProcess, objects.ObiRustlsProcessLegacy, false},
+		{rustlsChunk, objects.ObiRustlsFirstChunkRet, true},
+		{rustlsChunk, objects.ObiRustlsFirstChunk, false},
+		{rustlsConsume, objects.ObiRustlsConsume, false},
+		{rustlsReaderConsume, objects.ObiRustlsReaderConsume, false},
+		{rustlsReaderRead, objects.ObiRustlsPlainRet, true},
+		{rustlsReaderRead, objects.ObiRustlsReaderRead, false},
+		{rustlsRead, objects.ObiRustlsPlainRet, true},
+		{rustlsRead, objects.ObiRustlsRead, false},
+		{rustlsWrite, objects.ObiRustlsPlainRet, true},
+		{rustlsWrite, objects.ObiRustlsWrite, false},
+		{rustlsWriteVectored, objects.ObiRustlsPlainRet, true},
+		{rustlsWriteVectored, objects.ObiRustlsWriteVectored, false},
+
 		{rustTaskPoll, objects.ObiRustTaskPoll, false},
 	}
 
-	attachAlternative := func(alternative rustProbeAlternative) ([]io.Closer, error) {
+	attachAlternative := func(alternative rustProbeSet) ([]io.Closer, error) {
 		var attached []io.Closer
 		for _, probe := range programs {
 			addresses := alternative[probe.kind]
@@ -242,14 +283,20 @@ func (c *rustController) attach(pid app.PID, fi *exec.FileInfo) (rustAttachment,
 		}
 	}
 
-	if capabilities.TaskContext == 0 {
+	if missing := missingRustlsFeatures(features); tls.Enabled != 0 && len(missing) > 0 {
+		c.tracer.log.Debug("Rustls plaintext capture disabled: required probes unavailable", "pid", pid, "missing", missing)
+		tls.Enabled = 0
+	}
+
+	if capabilities.TaskContext == 0 && tls.Enabled == 0 {
 		closeRustLinks(links)
-		return rustAttachment{}, errors.Join(errors.New("no usable Tokio task probes"), attachErr)
+		return rustAttachment{}, errors.Join(errors.New("no usable Tokio or Rustls probes"), attachErr)
 	}
 
 	return rustAttachment{
 		links:             links,
 		capabilities:      capabilities,
+		tls:               tls,
 		expectedStartTime: expectedStartTime,
 	}, nil
 }
@@ -278,6 +325,10 @@ func (c *rustController) block(pid app.PID, fi *exec.FileInfo) {
 }
 
 func (c *rustController) remove(pid app.PID) {
+	if c.tracer.bpfObjects.RustlsConfigs != nil {
+		_ = c.tracer.bpfObjects.RustlsConfigs.Delete(uint32(pid))
+	}
+
 	if c.tracer.bpfObjects.RustCapabilities != nil {
 		_ = c.tracer.bpfObjects.RustCapabilities.Delete(uint32(pid))
 	}

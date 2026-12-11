@@ -203,6 +203,7 @@ func (s *DeduplicationStrategy) UnmarshalYAML(value *yaml.Node) error {
 type Deduplication struct {
 	Strategy     DeduplicationStrategy `yaml:"strategy"`
 	FirstComeTTL Duration              `yaml:"first_come_ttl"`
+	FollowNAT    bool                  `yaml:"follow_nat"`
 }
 
 // InterfaceDiscoveryMode describes how network interfaces are discovered.

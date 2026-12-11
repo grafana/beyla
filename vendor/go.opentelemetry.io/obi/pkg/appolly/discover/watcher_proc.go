@@ -123,14 +123,15 @@ func ProcessWatcherWithCriteriaUpdates(
 		interval:          cfg.Discovery.PollInterval,
 		pids:              map[app.PID]ProcessAttrs{},
 		pidPorts:          map[pidPort]ProcessAttrs{},
-		listProcesses:     fetchProcessPorts,
+		listProcesses:     fetchProcessInfo,
 		executableReady:   ExecutableReady,
 		loadBPFWatcher:    loadBPFWatcher,
 		loadBPFLogger:     loadBPFLogger,
-		fetchPorts:        true,  // must be true until we've activated the bpf watcher component
+		fetchPorts:        true,  // request a port scan once the BPF watcher becomes ready
 		bpfWatcherEnabled: false, // async set by listening on the bpfWatchEvents channel
 		stateMux:          sync.Mutex{},
 		findingCriteria:   findingCriteria,
+		logCriteria:       LogEnricherFindingCriteria(cfg),
 		ebpfContext:       ebpfContext,
 		rescan:            rescan,
 		criteriaUpdates:   updates,
@@ -166,12 +167,14 @@ type pollAccounter struct {
 	// injectable function to load the bpf program
 	loadBPFWatcher func(ctx context.Context, ebpfContext *ebpfcommon.EBPFEventContext, cfg *obi.Config, events chan<- watcher.Event) error
 	loadBPFLogger  func(ctx context.Context, ebpfContext *ebpfcommon.EBPFEventContext, cfg *obi.Config) error
-	// we use these to ensure we poll for the open ports effectively
+	// stateMux protects the pending poll requests and selector port ranges.
 	stateMux          sync.Mutex
 	bpfWatcherEnabled bool
 	fetchPorts        bool
 	forceRescan       bool
+	portsOfInterest   services.IntEnum
 	findingCriteria   []services.Selector
+	logCriteria       []services.Selector
 	criteriaUpdates   *services.CriteriaUpdates
 	output            *msg.Queue[[]Event[ProcessAttrs]]
 	ebpfContext       *ebpfcommon.EBPFEventContext
@@ -183,6 +186,7 @@ type pollAccounter struct {
 func (pa *pollAccounter) run(ctx context.Context) {
 	defer pa.output.Close()
 
+	pa.refreshPortCriteria()
 	log := slog.With("component", "discover.ProcessWatcher", "interval", pa.interval)
 
 	bpfWatchEvents := make(chan watcher.Event, 100)
@@ -296,25 +300,56 @@ func (pa *pollAccounter) pollRequirements() (fetchPorts, forceRescan bool) {
 	pa.stateMux.Lock()
 	defer pa.stateMux.Unlock()
 
-	forceRescan = pa.forceRescan
-	pa.forceRescan = false
-	if !pa.bpfWatcherEnabled {
-		return true, forceRescan
+	if pa.criteriaUpdates != nil {
+		select {
+		case <-pa.criteriaUpdates.Changed():
+			pa.forceRescan = true
+		default:
+		}
+
+		if pa.forceRescan {
+			pa.refreshPortCriteria()
+		}
 	}
 
-	fetchPorts = pa.fetchPorts
-	pa.fetchPorts = false
+	forceRescan = pa.forceRescan
+	pa.forceRescan = false
+	fetchPorts = pa.portsOfInterest.Len() > 0 && (!pa.bpfWatcherEnabled || pa.fetchPorts || forceRescan)
+	if pa.bpfWatcherEnabled {
+		pa.fetchPorts = false
+	}
 
 	return fetchPorts, forceRescan
 }
 
-func portOfInterest(criteria []services.Selector, port int) bool {
-	for _, cr := range criteria {
-		if cr.GetOpenPorts().Matches(port) {
-			return true
+func (pa *pollAccounter) refreshPortCriteria() {
+	var ports services.IntEnum
+	var include, exclude []services.Selector
+
+	if pa.criteriaUpdates != nil {
+		include, exclude = pa.criteriaUpdates.Current()
+	} else {
+		include, exclude = pa.findingCriteria, ExcludingCriteria(pa.cfg)
+		// Callers can supply finding criteria separately from the legacy top-level port.
+		ports.Ranges = append(ports.Ranges, pa.cfg.Port.Ranges...)
+	}
+
+	for _, criteria := range [][]services.Selector{include, exclude, pa.logCriteria} {
+		for _, selector := range criteria {
+			ports.Ranges = append(ports.Ranges, selector.GetOpenPorts().Ranges...)
 		}
 	}
-	return false
+
+	pa.portsOfInterest = ports
+}
+
+func (pa *pollAccounter) portOpened(port int) {
+	pa.stateMux.Lock()
+	defer pa.stateMux.Unlock()
+
+	if pa.portsOfInterest.Matches(port) {
+		pa.fetchPorts = true
+	}
 }
 
 func (pa *pollAccounter) watchForProcessEvents(ctx context.Context, log *slog.Logger, events <-chan watcher.Event) {
@@ -323,14 +358,7 @@ func (pa *pollAccounter) watchForProcessEvents(ctx context.Context, log *slog.Lo
 		case watcher.Ready:
 			pa.bpfWatcherIsReady()
 		case watcher.NewPort:
-			port := int(e.Payload)
-			criteria := pa.findingCriteria
-			if pa.criteriaUpdates != nil {
-				criteria, _ = pa.criteriaUpdates.Current()
-			}
-			if pa.cfg.Port.Matches(port) || portOfInterest(criteria, port) {
-				pa.refetchPorts()
-			}
+			pa.portOpened(int(e.Payload))
 		default:
 			log.Warn("Unknown ebpf process watch event", "type", e.Type)
 		}
@@ -342,8 +370,7 @@ func (pa *pollAccounter) processTooNew(proc ProcessAttrs) bool {
 	if existingProcess {
 		return false
 	}
-	// if we see duration of 0, it means we need to consider this process, since it was
-	// very likely forcibly scanned because of open ports event
+	// Port scans leave processAge at zero so a newly opened port can trigger discovery immediately.
 	return proc.processAge != time.Duration(0) && (proc.processAge < pa.cfg.Discovery.MinProcessAge)
 }
 
@@ -620,9 +647,9 @@ func (r *procStatReader) processAge(pid app.PID) time.Duration {
 // overridden in tests
 var processPidsFunc = process.Pids
 
-// fetchProcessConnections returns a map with the PIDs of all the running processes as a key,
+// fetchProcessInfo returns a map with the PIDs of all the running processes as a key,
 // and the open ports for the given process as a value
-func fetchProcessPorts(scanPorts bool) (map[app.PID]ProcessAttrs, error) {
+func fetchProcessInfo(scanPorts bool) (map[app.PID]ProcessAttrs, error) {
 	log := wplog()
 	processes := map[app.PID]ProcessAttrs{}
 	pids, err := processPidsFunc()
@@ -677,5 +704,4 @@ func (pa *pollAccounter) rescanProcesses() {
 	pa.stateMux.Lock()
 	defer pa.stateMux.Unlock()
 	pa.forceRescan = true
-	pa.fetchPorts = true
 }

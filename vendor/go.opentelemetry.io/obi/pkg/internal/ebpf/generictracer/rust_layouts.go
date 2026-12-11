@@ -9,6 +9,7 @@ import (
 	"debug/elf"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"sync"
 
 	"go.opentelemetry.io/obi/internal/rustabi"
@@ -24,14 +25,17 @@ var rustOffsetDatabase = sync.OnceValues(func() (rustabi.Database, error) {
 	return database, err
 })
 
-func (e *rustExecutable) resolveABI(f *elf.File) error {
-	build, err := rustabi.ReadCompiler(f)
-	if err != nil {
-		return err
+func resolveRustlsConfig(f *elf.File, build rustabi.Build, database rustabi.Database) (BpfRustlsConfigT, error) {
+	crates, crateErr := rustabi.ReadCrates(f)
+	build.Crates = crates
+	layouts, layoutErr := rustabi.SelectLayouts(build, database)
+	if err := errors.Join(crateErr, layoutErr); err != nil {
+		return BpfRustlsConfigT{}, err
 	}
-	database, err := rustOffsetDatabase()
-	if err != nil {
-		return err
-	}
-	return database.CheckCompiler(build)
+	return BpfRustlsConfigT{
+		ReaderBuffer: layouts.ReaderBuffer, TlsCommon: layouts.TLSCommon,
+		TlsDeframerPointer: layouts.TLSDeframerPointer, TlsDeframerUsed: layouts.TLSDeframerUsed,
+		TlsPlaintext: layouts.TLSPlaintext, TlsDecrypter: layouts.TLSDecrypter, TlsEncrypter: layouts.TLSEncrypter,
+		TlsSendable: layouts.TLSSendable, Enabled: layouts.RustlsEnabled, TlsExternalDeframer: layouts.TLSExternalDeframer,
+	}, nil
 }

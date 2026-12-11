@@ -248,9 +248,38 @@ var (
 		Unit:    "By",
 		Type:    InstrumentCounter,
 	})
+	// GPU device metrics
+	HWGPUUtilization                 = metric(Name{Section: "hw.gpu.utilization", OTEL: "hw.gpu.utilization", Unit: "1", Type: InstrumentGauge})
+	HWGPUMemoryUsage                 = metric(Name{Section: "hw.gpu.memory.usage", OTEL: "hw.gpu.memory.usage", Unit: "By", Type: InstrumentUpDownCounter})
+	HWGPUMemoryLimit                 = metric(Name{Section: "hw.gpu.memory.limit", OTEL: "hw.gpu.memory.limit", Unit: "By", Type: InstrumentUpDownCounter})
+	HWGPUMemoryUtilization           = metric(Name{Section: "hw.gpu.memory.utilization", OTEL: "hw.gpu.memory.utilization", Unit: "1", Type: InstrumentGauge})
+	HWGPUMemoryControllerUtilization = metric(Name{Section: "hw.gpu.memory.controller.utilization", OTEL: "hw.gpu.memory.controller.utilization", Unit: "1", Type: InstrumentGauge})
+	HWGPUSpeed                       = metric(Name{Section: "hw.gpu.speed", OTEL: "hw.gpu.speed", Unit: "Hz", Type: InstrumentGauge})
+	HWPower                          = metric(Name{Section: "hw.power", OTEL: "hw.power", Unit: "W", Type: InstrumentGauge})
+	HWPowerLimit                     = metric(Name{Section: "hw.power.limit", OTEL: "hw.power.limit", Unit: "W", Type: InstrumentGauge})
+	HWEnergy                         = metric(Name{Section: "hw.energy", OTEL: "hw.energy", Unit: "J", Type: InstrumentCounter})
+	HWFanSpeed                       = metric(Name{Section: "hw.fan.speed", OTEL: "hw.fan.speed", Unit: "rpm", Type: InstrumentGauge})
+	HWFanSpeedRatio                  = metric(Name{Section: "hw.fan.speed_ratio", OTEL: "hw.fan.speed_ratio", Unit: "1", Type: InstrumentGauge})
+	HWTemperature                    = metric(Name{Section: "hw.temperature", OTEL: "hw.temperature", Unit: "Cel", Type: InstrumentGauge})
+	HWTemperatureLimit               = metric(Name{Section: "hw.temperature.limit", OTEL: "hw.temperature.limit", Unit: "Cel", Type: InstrumentGauge})
+	HWErrors                         = metric(Name{Section: "hw.errors", OTEL: "hw.errors", Unit: "{error}", Type: InstrumentCounter})
+	HWStatus                         = metric(Name{Section: "hw.status", OTEL: "hw.status", Unit: "1", Type: InstrumentUpDownCounter})
+	HWGPUClockThrottled              = metric(Name{Section: "hw.gpu.clock.throttled", OTEL: "hw.gpu.clock.throttled", Unit: "1", Type: InstrumentUpDownCounter})
+	HWGPUMemoryRemappedRows          = metric(Name{Section: "hw.gpu.memory.remapped_rows", OTEL: "hw.gpu.memory.remapped_rows", Unit: "{row}", Type: InstrumentGauge})
+	HWGPUMemoryReserved              = metric(Name{Section: "hw.gpu.memory.reserved", OTEL: "hw.gpu.memory.reserved", Unit: "By", Type: InstrumentUpDownCounter})
+	HWGPUXidErrors                   = metric(Name{Section: "hw.gpu.xid.errors", OTEL: "hw.gpu.xid.errors", Unit: "{error}", Type: InstrumentCounter})
+	ProcessGPUMemoryUsage            = metric(Name{Section: "process.gpu.memory.usage", OTEL: "process.gpu.memory.usage", Unit: "By", Type: InstrumentUpDownCounter})
+	ProcessGPUUtilization            = metric(Name{Section: "process.gpu.utilization", OTEL: "process.gpu.utilization", Unit: "1", Type: InstrumentGauge})
+
 	DNSLookupDuration = metric(Name{
 		Section: "dns.lookup.duration",
 		OTEL:    "dns.lookup.duration",
+		Unit:    "s",
+		Type:    InstrumentHistogram,
+	})
+	ISO8583RequestDuration = metric(Name{
+		Section: "iso8583.request.duration",
+		OTEL:    "iso8583.request.duration",
 		Unit:    "s",
 		Type:    InstrumentHistogram,
 	})

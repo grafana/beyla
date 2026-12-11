@@ -41,6 +41,8 @@ type Deduper struct {
 	Type               string
 	FCTTL              time.Duration
 	CacheActiveTimeout time.Duration
+	// FollowNAT rewrites translated flows to their real ends before comparing them
+	FollowNAT bool
 }
 
 func (d Deduper) Enabled() bool {
@@ -62,8 +64,9 @@ type deduperCache struct {
 }
 
 type entry struct {
-	key        ebpf.NetFlowId
-	ifIndex    uint32
+	key ebpf.NetFlowId
+	// as captured: following NAT gives both hairpin observations on one interface the same key
+	source     ebpf.NetFlowId
 	expiryTime time.Time
 }
 
@@ -86,14 +89,26 @@ func DeduperProvider(dd *Deduper, input, output *msg.Queue[[]*ebpf.Record]) swar
 			entries: list.New(),
 			ifaces:  map[ebpf.NetFlowId]*list.Element{},
 		}
+		var nat *natFollower
+		if dd.FollowNAT {
+			// as long as the cache remembers a flow, so its late records still match after conntrack drops it
+			nat = newNATFollower(conntrackLister, deduperExpireTime, dd.CacheActiveTimeout)
+		}
 		in := input.Subscribe(msg.SubscriberName("flow.Deduper"))
 		return func(_ context.Context) {
 			defer output.Close()
 			for records := range in {
 				cache.removeExpired()
+				if nat != nil && len(records) > 0 {
+					nat.refresh()
+				}
 				fwd := make([]*ebpf.Record, 0, len(records))
 				for _, record := range records {
-					if cache.isDupe(record.FlowID()) {
+					source := record.FlowID()
+					if nat != nil {
+						nat.normalize(record)
+					}
+					if cache.isDupe(record.FlowID(), source) {
 						continue
 					}
 					// Before forwarding, unset the non-common fields of deduplicate flows.
@@ -114,7 +129,7 @@ func DeduperProvider(dd *Deduper, input, output *msg.Queue[[]*ebpf.Record]) swar
 
 // isDupe returns whether the passed record has been already checked for duplicate for
 // another interface
-func (c *deduperCache) isDupe(key ebpf.NetFlowId) bool {
+func (c *deduperCache) isDupe(key, source ebpf.NetFlowId) bool {
 	rk := key
 	// zeroes fields from key that should be ignored from the flow comparison
 	rk.IfIndex = 0
@@ -126,13 +141,13 @@ func (c *deduperCache) isDupe(key ebpf.NetFlowId) bool {
 		c.entries.MoveToFront(ele)
 		// The input flow is duplicate if its interface is different to the interface
 		// of the non-duplicate flow that was first registered in the cache
-		return fEntry.ifIndex != key.IfIndex
+		return fEntry.source != source
 	}
 	// The flow has not been accounted previously (or was forgotten after expiration)
 	// so we register it for that concrete interface
 	e := entry{
 		key:        rk,
-		ifIndex:    key.IfIndex,
+		source:     source,
 		expiryTime: timeNow().Add(c.expire),
 	}
 	c.ifaces[rk] = c.entries.PushFront(&e)

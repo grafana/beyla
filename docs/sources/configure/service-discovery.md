@@ -408,9 +408,10 @@ discovery:
 
 The equivalent environment variable is `BEYLA_DISCOVERY_SURVEY_RETENTION`.
 The default is `0s`, which removes the series immediately after its last process
-leaves survey discovery. The duration is independent of exporter metric TTLs. Each exporter can
-retain up to 10,000 absent instances and evicts the oldest first when that limit
-is reached.
+leaves survey discovery. The duration is independent of exporter metric TTLs.
+Each exporter retains the three most recently absent instances per service name
+and namespace, up to 10,000 absent instances total. When a limit is reached, the
+oldest absence within that limit is evicted first.
 
 In Kubernetes, a container restart within the same pod can restore `present`
 for the same instance. A pod created with the same name and a new pod UID has

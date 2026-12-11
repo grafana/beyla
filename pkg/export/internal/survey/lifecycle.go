@@ -4,6 +4,7 @@ package survey
 import (
 	"container/list"
 	"context"
+	"slices"
 	"time"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app"
@@ -15,9 +16,10 @@ import (
 const (
 	StateLabel = "survey_state"
 
-	present           = "present"
-	recentlyAbsent    = "recently_absent"
-	maxAbsentServices = 10000
+	present             = "present"
+	recentlyAbsent      = "recently_absent"
+	maxAbsentServices   = 10000
+	maxAbsentPerService = 3
 )
 
 type identity struct {
@@ -34,12 +36,13 @@ type service struct {
 }
 
 type lifecycle struct {
-	retention time.Duration
-	pids      map[app.PID]identity
-	services  map[identity]*service
-	absent    list.List // Oldest absence first. Only entries with no live PIDs.
-	set       func(*svc.Attrs, string)
-	remove    func(*svc.Attrs, string)
+	retention       time.Duration
+	pids            map[app.PID]identity
+	services        map[identity]*service
+	absent          list.List // Oldest absence first. Only entries with no live PIDs.
+	absentByService map[svc.ServiceNameNamespace][]*list.Element
+	set             func(*svc.Attrs, string)
+	remove          func(*svc.Attrs, string)
 }
 
 // Run consumes process events and publishes the current series until the pipeline stops.
@@ -98,7 +101,7 @@ func (s *lifecycle) onEvent(event exec.ProcessEvent, now time.Time) {
 			s.services[id] = entry
 		case entry.retained != nil:
 			s.remove(&entry.attrs, recentlyAbsent)
-			s.absent.Remove(entry.retained)
+			s.unlinkAbsent(entry.retained)
 			entry.retained = nil
 			entry.pids = map[app.PID]struct{}{}
 		default:
@@ -150,12 +153,20 @@ func (s *lifecycle) onDeparture(pid app.PID, id identity, now time.Time) {
 		delete(s.services, id)
 		return
 	}
+	if s.absentByService == nil {
+		s.absentByService = make(map[svc.ServiceNameNamespace][]*list.Element)
+	}
+	group := id.uid.NameNamespace()
+	if instances := s.absentByService[group]; len(instances) == maxAbsentPerService {
+		s.removeAbsent(instances[0])
+	}
 	if s.absent.Len() == maxAbsentServices {
 		s.removeAbsent(s.absent.Front())
 	}
 	entry.pids = nil
 	entry.deadline = now.Add(s.retention)
 	entry.retained = s.absent.PushBack(id)
+	s.absentByService[group] = append(s.absentByService[group], entry.retained)
 	s.set(&entry.attrs, recentlyAbsent)
 }
 
@@ -172,5 +183,19 @@ func (s *lifecycle) removeAbsent(element *list.Element) {
 	id := element.Value.(identity)
 	s.remove(&s.services[id].attrs, recentlyAbsent)
 	delete(s.services, id)
+	s.unlinkAbsent(element)
+}
+
+func (s *lifecycle) unlinkAbsent(element *list.Element) {
+	id := element.Value.(identity)
+	group := id.uid.NameNamespace()
+	instances := slices.DeleteFunc(s.absentByService[group], func(instance *list.Element) bool {
+		return instance == element
+	})
+	if len(instances) == 0 {
+		delete(s.absentByService, group)
+	} else {
+		s.absentByService[group] = instances
+	}
 	s.absent.Remove(element)
 }

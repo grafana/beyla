@@ -129,6 +129,43 @@ func TestSurveyRetentionBound(t *testing.T) {
 	require.Empty(t, state.services)
 }
 
+func TestSurveyRetentionKeepsLatestThreePerServiceNamespace(t *testing.T) {
+	points := map[svc.UID]string{}
+	state := lifecycle{
+		retention: time.Minute, pids: map[app.PID]identity{}, services: map[identity]*service{},
+		set:    func(attrs *svc.Attrs, state string) { points[attrs.UID] = state },
+		remove: func(attrs *svc.Attrs, _ string) { delete(points, attrs.UID) },
+	}
+	now := time.Now()
+	other := svc.UID{Namespace: "other", Name: "worker", Instance: "backup"}
+	active := svc.UID{Namespace: "shop", Name: "worker", Instance: "active"}
+	old := svc.UID{Namespace: "shop", Name: "worker", Instance: "old"}
+	first := svc.UID{Namespace: "shop", Name: "worker", Instance: "first"}
+	second := svc.UID{Namespace: "shop", Name: "worker", Instance: "second"}
+	third := svc.UID{Namespace: "shop", Name: "worker", Instance: "third"}
+	state.onEvent(processEvent(exec.ProcessEventCreated, 2, svc.Attrs{UID: active}), now)
+	for _, id := range []svc.UID{other, old, first, second, third} {
+		attrs := svc.Attrs{UID: id}
+		state.onEvent(processEvent(exec.ProcessEventCreated, 1, attrs), now)
+		state.onEvent(processEvent(exec.ProcessEventTerminated, 1, attrs), now)
+	}
+	require.Equal(t, map[svc.UID]string{
+		other: recentlyAbsent, active: present, first: recentlyAbsent,
+		second: recentlyAbsent, third: recentlyAbsent,
+	}, points)
+
+	// Reviving an instance frees its slot, so the next departure needs no eviction.
+	state.onEvent(processEvent(exec.ProcessEventCreated, 3, svc.Attrs{UID: first}), now)
+	state.onEvent(processEvent(exec.ProcessEventCreated, 1, svc.Attrs{UID: old}), now)
+	state.onEvent(processEvent(exec.ProcessEventTerminated, 1, svc.Attrs{UID: old}), now)
+	require.Equal(t, map[svc.UID]string{
+		other: recentlyAbsent, active: present, first: present,
+		second: recentlyAbsent, third: recentlyAbsent, old: recentlyAbsent,
+	}, points)
+	state.expire(now.Add(time.Minute))
+	require.Equal(t, map[svc.UID]string{active: present, first: present}, points)
+}
+
 func TestSurveyRetentionDisabled(t *testing.T) {
 	state := lifecycle{
 		pids: map[app.PID]identity{}, services: map[identity]*service{},

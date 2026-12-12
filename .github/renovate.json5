@@ -89,7 +89,7 @@
       depNameTemplate: 'open-telemetry/opentelemetry-injector',
       extractVersionTemplate: '^v?(?<version>.*)$',
       managerFilePatterns: [
-        '/(^|/)sdk/opentelemetry-injector/version\\.txt$/',
+        '/(^|/)sdk/components/opentelemetry-injector/version\\.txt$/',
       ],
       matchStrings: [
         '^(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\s*$',
@@ -103,7 +103,7 @@
       extractVersionTemplate: '^v?(?<version>.*)$',
       versioningTemplate: 'regex:^(?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)(?:\\.(?<build>[0-9]+))?$',
       managerFilePatterns: [
-        '/(^|/)sdk/java/version\\.txt$/',
+        '/(^|/)sdk/components/java/version\\.txt$/',
       ],
       matchStrings: [
         '^(?<currentValue>[0-9]+(?:\\.[0-9]+){2,3})\\s*$',
@@ -116,7 +116,7 @@
       depNameTemplate: 'open-telemetry/opentelemetry-operator',
       extractVersionTemplate: '^v?(?<version>.*)$',
       managerFilePatterns: [
-        '/(^|/)sdk/opentelemetry-operator/version\\.txt$/',
+        '/(^|/)sdk/components/opentelemetry-operator/version\\.txt$/',
       ],
       matchStrings: [
         '^(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\s*$',
@@ -263,7 +263,7 @@
         'custom.regex',
       ],
       matchFileNames: [
-        'sdk/opentelemetry-injector/version.txt',
+        'sdk/components/opentelemetry-injector/version.txt',
       ],
       commitMessageTopic: 'inject-sdk-image: opentelemetry-injector version',
     },
@@ -272,7 +272,7 @@
         'custom.regex',
       ],
       matchFileNames: [
-        'sdk/java/version.txt',
+        'sdk/components/java/version.txt',
       ],
       commitMessageTopic: 'inject-sdk-image: Grafana OpenTelemetry Java agent version',
     },
@@ -281,7 +281,7 @@
         'custom.regex',
       ],
       matchFileNames: [
-        'sdk/opentelemetry-operator/version.txt',
+        'sdk/components/opentelemetry-operator/version.txt',
       ],
       commitMessageTopic: 'inject-sdk-image: OpenTelemetry Operator version',
     },

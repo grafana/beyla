@@ -110,7 +110,7 @@ These commands validate the distribution build; they are not runtime or injector
 make -C .. ruby-glibc ruby-musl
 ```
 
-The artifacts are written to `../build/beyla-sdk/<arch>/dist/agents/ruby`. The builds require network access to GitHub, RubyGems, and the configured container registries.
+The artifacts are written to `../../build/beyla-sdk/<arch>/dist/agents/ruby`. The builds require network access to GitHub, RubyGems, and the configured container registries.
 
 ## Run the package verifier directly
 

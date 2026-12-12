@@ -4,15 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"go.opentelemetry.io/otel/attribute"
-	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 
-	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/appolly/app/svc"
 	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
-	"go.opentelemetry.io/obi/pkg/export/otel"
 	"go.opentelemetry.io/obi/pkg/export/otel/metric"
 	instrument "go.opentelemetry.io/obi/pkg/export/otel/metric/api/metric"
 	"go.opentelemetry.io/obi/pkg/export/otel/otelcfg"
@@ -20,6 +18,8 @@ import (
 	"go.opentelemetry.io/obi/pkg/pipe/global"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
+
+	"github.com/grafana/beyla/v3/pkg/export/internal/survey"
 )
 
 func smlog() *slog.Logger {
@@ -27,27 +27,17 @@ func smlog() *slog.Logger {
 }
 
 type SurveyMetricsReporter struct {
-	log *slog.Logger
-	cfg *otelcfg.MetricsConfig
-
-	provider *metric.MeterProvider
-
 	surveyInfo instrument.Int64UpDownCounter
 
 	nodeMeta      *meta.NodeMeta
 	processEvents <-chan exec.ProcessEvent
-	exporter      sdkmetric.Exporter
-	pidTracker    otel.PidServiceTracker
-	serviceMap    map[svc.UID][]attribute.KeyValue
-
-	// testing support
-	createEventMetrics func(ctx context.Context, service *svc.Attrs)
-	deleteEventMetrics func(ctx context.Context, uid svc.UID)
+	retention     time.Duration
 }
 
 func SurveyInfoMetrics(
 	ctxInfo *global.ContextInfo,
 	cfg *otelcfg.MetricsConfig,
+	retention time.Duration,
 	processEventCh *msg.Queue[exec.ProcessEvent],
 ) swarm.InstanceFunc {
 	return func(ctx context.Context) (swarm.RunFunc, error) {
@@ -56,7 +46,7 @@ func SurveyInfoMetrics(
 		}
 		otelcfg.SetupInternalOTELSDKLogger(cfg.SDKLogLevel)
 
-		mr, err := newSurveyMetricsReporter(ctx, ctxInfo, cfg, processEventCh)
+		mr, err := newSurveyMetricsReporter(ctx, ctxInfo, cfg, retention, processEventCh)
 		if err != nil {
 			return nil, fmt.Errorf("instantiating OTEL metrics reporter: %w", err)
 		}
@@ -66,35 +56,28 @@ func SurveyInfoMetrics(
 }
 
 func newSurveyMetricsReporter(
-	ctx context.Context, ctxInfo *global.ContextInfo, cfg *otelcfg.MetricsConfig,
+	ctx context.Context, ctxInfo *global.ContextInfo, cfg *otelcfg.MetricsConfig, retention time.Duration,
 	processEventsQueue *msg.Queue[exec.ProcessEvent],
 ) (*SurveyMetricsReporter, error) {
 	log := smlog()
 	smr := &SurveyMetricsReporter{
-		log:           log,
-		cfg:           cfg,
 		nodeMeta:      &ctxInfo.NodeMeta,
-		serviceMap:    map[svc.UID][]attribute.KeyValue{},
+		retention:     retention,
 		processEvents: processEventsQueue.Subscribe(msg.SubscriberName("processEvents")),
-		pidTracker:    otel.NewPidServiceTracker(),
 	}
 	log.Debug("creating new Survey Metrics reporter")
 
-	var err error
-	smr.exporter, err = ctxInfo.OTELMetricsExporter.Instantiate(ctx)
+	exporter, err := ctxInfo.OTELMetricsExporter.Instantiate(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("instantiating OTEL Survey metrics exporter: %w", err)
 	}
 
-	smr.createEventMetrics = smr.createSurveyInfo
-	smr.deleteEventMetrics = smr.deleteSurveyInfo
-
-	smr.provider = metric.NewMeterProvider(
+	provider := metric.NewMeterProvider(
 		metric.WithResource(resource.Empty()),
-		metric.WithReader(metric.NewPeriodicReader(smr.exporter,
-			metric.WithInterval(smr.cfg.Interval))),
+		metric.WithReader(metric.NewPeriodicReader(exporter,
+			metric.WithInterval(cfg.Interval))),
 	)
-	meter := smr.provider.Meter(ReporterName)
+	meter := provider.Meter(ReporterName)
 	smr.surveyInfo, err = meter.Int64UpDownCounter(SurveyInfoMetricName)
 	if err != nil {
 		return nil, fmt.Errorf("creating survey info: %w", err)
@@ -103,89 +86,33 @@ func newSurveyMetricsReporter(
 	return smr, nil
 }
 
-func (smr *SurveyMetricsReporter) onProcessEvent(ctx context.Context, pe *exec.ProcessEvent) {
-	svcAttrs := pe.File.ServiceAttrs()
-	log := smr.log.With("event_type", pe.Type, "pid", pe.File.Pid(), "attrs", svcAttrs.UID)
-	log.Debug("process event received")
-
-	switch pe.Type {
-	case exec.ProcessEventTerminated:
-		if deleted, origUID := smr.disassociatePIDFromService(pe.File.Pid()); deleted {
-			// We only need the UID to look up in the pool, no need to cache
-			// the whole of the attrs in the pidTracker
-			log.Debug("deleting survey_info", "origuid", origUID)
-			smr.deleteEventMetrics(ctx, origUID)
-		}
-	case exec.ProcessEventCreated:
-		uid := svcAttrs.UID
-
-		// Handle the case when the PID changed its feathers, e.g. got new metadata impacting the service name.
-		// There's no new PID, just an update to the metadata.
-		if staleUID, exists := smr.pidTracker.TracksPID(pe.File.Pid()); exists && !staleUID.Equals(&uid) {
-			smr.log.Debug("updating older service definition", "from", staleUID, "new", uid)
-			smr.pidTracker.ReplaceUID(staleUID, uid)
-			smr.deleteEventMetrics(ctx, staleUID)
-			smr.createEventMetrics(ctx, &svcAttrs)
-			// we don't setup the pid again, we just replaced the metrics it's associated with
-			return
-		}
-
-		// Handle the case when we have new labels for same service
-		// It could be a brand new PID with this information, so we fall through after deleting
-		// the old target info
-		if _, ok := smr.serviceMap[uid]; ok {
-			smr.log.Debug("updating stale attributes for", "service", uid)
-			smr.deleteEventMetrics(ctx, uid)
-		}
-
-		smr.createEventMetrics(ctx, &svcAttrs)
-		smr.setupPIDToServiceRelationship(pe.File.Pid(), uid)
-	}
-}
-
 func (smr *SurveyMetricsReporter) watchForProcessEvents(ctx context.Context) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case pe, ok := <-smr.processEvents:
-			if !ok {
-				return
+	// Resource overrides can map several discovered identities to one OTLP series.
+	owners := make(map[attribute.Distinct]int)
+	survey.Run(ctx, smr.processEvents, smr.retention,
+		func(service *svc.Attrs, state string) {
+			attrs := smr.surveyAttributes(service, state)
+			key := attrs.Equivalent()
+			owners[key]++
+			if owners[key] == 1 {
+				smr.surveyInfo.Add(ctx, 1, instrument.WithAttributeSet(attrs))
 			}
-
-			smr.onProcessEvent(ctx, &pe)
-		}
-	}
+		},
+		func(service *svc.Attrs, state string) {
+			attrs := smr.surveyAttributes(service, state)
+			key := attrs.Equivalent()
+			if owners[key] > 1 {
+				owners[key]--
+			} else {
+				delete(owners, key)
+				smr.surveyInfo.Remove(ctx, instrument.WithAttributeSet(attrs))
+			}
+		},
+	)
 }
 
-func (smr *SurveyMetricsReporter) setupPIDToServiceRelationship(pid app.PID, uid svc.UID) {
-	smr.pidTracker.AddPID(pid, uid)
-}
-
-func (smr *SurveyMetricsReporter) disassociatePIDFromService(pid app.PID) (bool, svc.UID) {
-	return smr.pidTracker.RemovePID(pid)
-}
-
-func (smr *SurveyMetricsReporter) attrsFromService(service *svc.Attrs) []attribute.KeyValue {
-	return append(otelcfg.GetAppResourceAttrs(smr.nodeMeta, service), otelcfg.ResourceAttrsFromEnv(service)...)
-}
-
-func (smr *SurveyMetricsReporter) createSurveyInfo(ctx context.Context, service *svc.Attrs) {
-	resourceAttributes := smr.attrsFromService(service)
-	smr.log.Debug("Creating survey_info", "attrs", resourceAttributes)
-	attrOpt := instrument.WithAttributeSet(attribute.NewSet(resourceAttributes...))
-	smr.surveyInfo.Add(ctx, 1, attrOpt)
-	smr.serviceMap[service.UID] = resourceAttributes
-}
-
-func (smr *SurveyMetricsReporter) deleteSurveyInfo(ctx context.Context, uid svc.UID) {
-	attrs, ok := smr.serviceMap[uid]
-	if !ok {
-		smr.log.Debug("No service map", "UID", uid)
-		return
-	}
-	smr.log.Debug("Deleting survey_info for", "attrs", attrs)
-	attrOpt := instrument.WithAttributeSet(attribute.NewSet(attrs...))
-	smr.surveyInfo.Remove(ctx, attrOpt)
-	delete(smr.serviceMap, uid)
+func (smr *SurveyMetricsReporter) surveyAttributes(service *svc.Attrs, state string) attribute.Set {
+	attrs := append(otelcfg.GetAppResourceAttrs(smr.nodeMeta, service), otelcfg.ResourceAttrsFromEnv(service)...)
+	attrs = append(attrs, attribute.String(survey.StateLabel, state))
+	return attribute.NewSet(attrs...)
 }

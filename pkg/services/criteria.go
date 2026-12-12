@@ -187,6 +187,9 @@ type BeylaDiscoveryConfig struct {
 	// Survey selection. Same as services selection, however, it generates only the target info (survey_info) instead of instrumenting the services
 	Survey SurveyDefinitionCriteria `yaml:"survey"`
 
+	// SurveyRetention is how long survey_info retains an instance after its last process leaves survey discovery.
+	SurveyRetention time.Duration `yaml:"survey_retention" env:"BEYLA_DISCOVERY_SURVEY_RETENTION"`
+
 	// ExcludeServices works analogously to Services, but the applications matching this section won't be instrumented
 	// even if they match the Services selection.
 	//

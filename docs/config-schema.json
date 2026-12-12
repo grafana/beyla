@@ -285,6 +285,17 @@
         "survey": {
           "$ref": "#/$defs/SurveyDefinitionCriteria",
           "description": "Survey selection. Same as services selection, however, it generates only the target info (survey_info) instead of instrumenting the services"
+        },
+        "survey_retention": {
+          "type": "string",
+          "pattern": "^[0-9]+(ms|s|m)$",
+          "description": "SurveyRetention is how long survey_info retains an instance after its last process leaves survey discovery.",
+          "examples": [
+            "30s",
+            "5m",
+            "1ms"
+          ],
+          "x-env-var": "BEYLA_DISCOVERY_SURVEY_RETENTION"
         }
       },
       "type": "object",

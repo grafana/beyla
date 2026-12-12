@@ -2,13 +2,22 @@ SDK DISTRIBUTION
 ================
 
 This directory builds the OpenTelemetry injector and the Java, .NET, Python,
-Node.js and Ruby instrumentation agents that Beyla distributes, and assembles
-them into the Kubernetes instrumentation image, which holds the injector and
-the agents and copies them into a volume shared with the application pods.
+Node.js and Ruby instrumentation agents that Beyla distributes, and packages
+them, together with Grafana Alloy, as a way to deploy Grafana's
+OpenTelemetry-based observability solution easily:
+
+  * On hosts: a set of DEB packages, one per component plus a product package
+    that configures them. Alloy receives the telemetry of the instrumented
+    applications; the injector instruments every application started on the
+    host, without changing it.
+  * On Kubernetes: an instrumentation image holding the injector and the
+    agents, which copies them into a volume shared with the application pods.
 
   components/   What is distributed: the pinned versions and the build recipes
-                of the injector and of each agent.
-  packaging/    How it is distributed: the Kubernetes image.
+                of the injector and of each agent. Alloy is not built here; its
+                upstream release is downloaded by the packaging.
+  packaging/    How it is distributed: the Kubernetes image and the DEB
+                packages.
   Makefile      Builds the components and drives the packaging. The commands
                 below are run in this directory.
 
@@ -24,16 +33,19 @@ Make variables, set on the command line:
     choose a path outside this directory: Docker receives this directory as
     its build context, so output inside it would be sent with every build.
   * OCI_BIN  The container engine, "docker" by default.
+  * REVISION  Revision of the packages, 0 by default.
+    Increase it when a package changes without a change in the version of its
+    component.
   * SDK_DIST  The directory holding the built SDK components (the output of
-    "make" here, build/beyla-sdk/<SDK_ARCH>/dist by default) that the image is
-    made from. "make image" sets it for you. Set it yourself only when running
-    make inside packaging/docker to build the image from components that were
-    built earlier or elsewhere. It must hold components for SDK_ARCH.
+    "make" here, build/beyla-sdk/<SDK_ARCH>/dist by default) that the image and
+    the packages are made from. "make image" and "make deb" set it for you. Set
+    it yourself only when running make inside packaging/ to package components
+    that were built earlier or elsewhere. It must hold components for SDK_ARCH.
   * IMAGE  Tag of the Kubernetes image.
 
-    make image SDK_ARCH=arm64
-    # build the image from components built earlier
-    make -C packaging/docker image SDK_DIST=$PWD/build/beyla-sdk/arm64/dist SDK_ARCH=arm64
+    make deb SDK_ARCH=arm64 REVISION=2
+    # package components built earlier, running a packaging Makefile directly
+    make -C packaging/java deb SDK_DIST=$PWD/build/beyla-sdk/arm64/dist
 
 
 BUILDING THE COMPONENTS
@@ -70,3 +82,65 @@ variant, such as "build-image", that builds the components first.
 
   make image       The Kubernetes instrumentation image, from
                    packaging/docker.
+  make deb         The Debian packages.
+
+Packages, of all architectures, go to
+build/beyla-sdk/packages.
+
+
+CONFIGURATION
+-------------
+
+The packages are configured through three files, which are the only interface:
+
+  /etc/grafana-opentelemetry/config.alloy   Alloy configuration. Alloy runs
+                                            this file.
+  /etc/grafana-opentelemetry/alloy.env      Optional environment of Alloy
+                                            only, which may hold credentials:
+                                            root:root, mode 0600.
+  /etc/grafana-opentelemetry/env.conf       Environment of the instrumented
+                                            applications, read by the
+                                            injector.
+
+alloy.env is read by systemd for alloy.service, through EnvironmentFile=, and
+by nothing else; config.alloy reads it with sys.env(). It is never created
+or removed by a package, and Alloy starts without it.
+
+The packages make Alloy use these files with a drop-in of alloy.service, which
+also keeps CUSTOM_ARGS of /etc/default/alloy and ignores the other settings of
+/etc/alloy and /etc/default/alloy. config.alloy and env.conf are conffiles:
+dpkg keeps the administrator's edits on upgrade and deletes them on purge.
+alloy.env belongs to the administrator and outlives the packages. Installing,
+upgrading or removing the product package has systemd reload alloy.service, but
+does not enable or start Alloy, and a running Alloy keeps its configuration
+until restarted. The Alloy package itself restarts Alloy when it is upgraded,
+even if it was stopped.
+
+
+NATIVE PACKAGES
+---------------
+
+packaging/ has one directory per package, each with its own Makefile and a
+"deb" target that can be run on its own, given SDK_DIST and SDK_ARCH.
+Packages are built with nFPM (https://nfpm.goreleaser.com) in a container,
+which needs no installation.
+
+  * The five language packages contain only the SDK artifacts. They follow the
+    OpenTelemetry packaging architecture for vendor packages, providing the
+    upstream "...-autoinstrumentation1" interface and conflicting with and
+    replacing the upstream packages:
+    https://github.com/open-telemetry/opentelemetry-packaging/blob/main/docs/design/packages-meta-architecture.md
+  * The injector package is upstream's own, built unchanged at a revision
+    pinned in packaging/upstream.mk, with version 0.0.4~grafana1. It needs
+    Go, git and network access.
+  * The Alloy package is the upstream release, downloaded and verified
+    against its SHA256SUMS, so that everything can be installed from the
+    packages built here alone.
+  * grafana-opentelemetry holds only configuration and depends on all of the
+    above. It points injected applications at http://127.0.0.1:14318, where
+    nothing listens until Alloy is started, and makes Alloy use the files of
+    CONFIGURATION.
+
+A package's version is that of its component followed by "-" and REVISION.
+The Python, Ruby and .NET packages carry only the glibc build, so musl
+systems such as Alpine are not covered. Node.js needs 22.15.0 or newer.

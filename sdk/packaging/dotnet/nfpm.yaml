@@ -1,0 +1,40 @@
+name: grafana-otel-dotnet-autoinstrumentation
+arch: ${SDK_ARCH}
+platform: linux
+version: ${DOTNET_VERSION}
+version_schema: none
+release: ${REVISION}
+section: utils
+priority: optional
+maintainer: Grafana Labs <noreply@grafana.com>
+vendor: Grafana Labs
+homepage: https://github.com/grafana/beyla
+license: Apache-2.0
+description: |-
+  Grafana OpenTelemetry .NET auto-instrumentation
+  Grafana's distribution of the OpenTelemetry .NET auto-instrumentation.
+  Install opentelemetry-injector to attach it automatically to .NET
+  applications.
+
+provides:
+  - opentelemetry-dotnet-autoinstrumentation1
+conflicts:
+  - opentelemetry-dotnet-autoinstrumentation
+replaces:
+  - opentelemetry-dotnet-autoinstrumentation
+suggests:
+  - opentelemetry-injector1
+
+contents:
+  - src: ${SDK_DIST}/agents/dotnet/glibc
+    dst: /usr/lib/opentelemetry/dotnet/glibc
+    type: tree
+    expand: true
+  - src: dotnet.conf
+    dst: /etc/opentelemetry/injector/conf.d/dotnet.conf
+    file_info:
+      mode: 0644
+  - src: copyright
+    dst: /usr/share/doc/grafana-otel-dotnet-autoinstrumentation/copyright
+    file_info:
+      mode: 0644

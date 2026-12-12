@@ -1,0 +1,41 @@
+name: grafana-otel-java-autoinstrumentation
+arch: all
+platform: linux
+version: ${JAVA_VERSION}
+version_schema: none
+release: ${REVISION}
+section: utils
+priority: optional
+maintainer: Grafana Labs <noreply@grafana.com>
+vendor: Grafana Labs
+homepage: https://github.com/grafana/grafana-opentelemetry-java
+license: Apache-2.0
+description: |-
+  Grafana OpenTelemetry Java auto-instrumentation agent
+  Grafana's distribution of the OpenTelemetry Java agent. Install
+  opentelemetry-injector to attach it automatically to Java applications;
+  without it, pass -javaagent to the JVM directly.
+
+provides:
+  - opentelemetry-java-autoinstrumentation1
+conflicts:
+  - opentelemetry-java-autoinstrumentation
+replaces:
+  - opentelemetry-java-autoinstrumentation
+suggests:
+  - opentelemetry-injector1
+
+contents:
+  - src: ${SDK_DIST}/agents/jvm/opentelemetry-javaagent.jar
+    dst: /usr/lib/opentelemetry/java/opentelemetry-javaagent.jar
+    expand: true
+    file_info:
+      mode: 0644
+  - src: java.conf
+    dst: /etc/opentelemetry/injector/conf.d/java.conf
+    file_info:
+      mode: 0644
+  - src: copyright
+    dst: /usr/share/doc/grafana-otel-java-autoinstrumentation/copyright
+    file_info:
+      mode: 0644

@@ -10,14 +10,16 @@ OpenTelemetry-based observability solution easily:
     that configures them, or a single bundle package with everything. Alloy
     receives the telemetry of the instrumented applications; the injector
     instruments every application started on the host, without changing it.
+  * On hosts without usable packages: a static installer, one executable that
+    carries the same content as the packages.
   * On Kubernetes: an instrumentation image holding the injector and the
     agents, which copies them into a volume shared with the application pods.
 
   components/   What is distributed: the pinned versions and the build recipes
                 of the injector and of each agent. Alloy is not built here; its
                 upstream release is downloaded by the packaging.
-  packaging/    How it is distributed: the Kubernetes image and the DEB
-                packages.
+  packaging/    How it is distributed: the Kubernetes image, the DEB packages
+                and the static installer.
   Makefile      Builds the components and drives the packaging. The commands
                 below are run in this directory.
 
@@ -33,14 +35,15 @@ Make variables, set on the command line:
     choose a path outside this directory: Docker receives this directory as
     its build context, so output inside it would be sent with every build.
   * OCI_BIN  The container engine, "docker" by default.
-  * REVISION  Revision of the packages, 0 by default.
+  * REVISION  Revision of the packages and the installer, 0 by default.
     Increase it when a package changes without a change in the version of its
     component.
   * SDK_DIST  The directory holding the built SDK components (the output of
-    "make" here, build/beyla-sdk/<SDK_ARCH>/dist by default) that the image and
-    the packages are made from. "make image" and "make deb" set it for you. Set
-    it yourself only when running make inside packaging/ to package components
-    that were built earlier or elsewhere. It must hold components for SDK_ARCH.
+    "make" here, build/beyla-sdk/<SDK_ARCH>/dist by default) that the image,
+    the packages and the installer are made from. "make image", "make deb" and
+    "make installer" set it for you. Set it yourself only when running make
+    inside packaging/ to package components that were built earlier or
+    elsewhere. It must hold components for SDK_ARCH.
   * IMAGE  Tag of the Kubernetes image.
 
     make deb SDK_ARCH=arm64 REVISION=2
@@ -83,15 +86,17 @@ variant, such as "build-image", that builds the components first.
   make image       The Kubernetes instrumentation image, from
                    packaging/docker.
   make deb         The Debian packages and, in the same run, the bundle.
+  make installer   The static installer.
 
-Packages, of all architectures, go to
+Packages and the installer, of all architectures, go to
 build/beyla-sdk/packages.
 
 
 CONFIGURATION
 -------------
 
-The packages are configured through three files, which are the only interface:
+The packages and the static installer are configured through the same three
+files, which are the only interface:
 
   /etc/grafana-opentelemetry/config.alloy   Alloy configuration. Alloy runs
                                             this file.
@@ -115,6 +120,9 @@ upgrading or removing the product package, or the bundle, has systemd reload
 alloy.service, but neither enables or starts Alloy, and a running Alloy keeps
 its configuration until restarted. The Alloy package itself restarts Alloy when
 it is upgraded, even if it was stopped.
+
+The installer's handling of the files is described under PERSONALIZED
+INSTALLER.
 
 
 NATIVE PACKAGES
@@ -151,3 +159,153 @@ which needs no installation.
 A package's version is that of its component followed by "-" and REVISION.
 The Python, Ruby and .NET packages carry only the glibc build, so musl
 systems such as Alpine are not covered. Node.js needs 22.15.0 or newer.
+
+
+STATIC INSTALLER
+----------------
+
+For hosts where the packages cannot be used, packaging/installer builds one
+self-contained executable per architecture with the content of the packages
+embedded. It needs only a container engine to build, and runs as root
+on a systemd and glibc host:
+
+    grafana-opentelemetry-installer install [--start]
+    grafana-opentelemetry-installer status
+    grafana-opentelemetry-installer files        # every file it owns
+    grafana-opentelemetry-installer rollback
+    grafana-opentelemetry-installer uninstall [--purge]
+    grafana-opentelemetry-installer personalize --from DIR --output FILE
+    grafana-opentelemetry-installer payload
+
+It refuses to run when dpkg or rpm report the same software as installed.
+
+Releases are extracted below /opt/grafana-opentelemetry (--prefix selects
+another directory), one directory per release, with a "current" symlink and a
+manifest. The configuration goes to /etc, where the injector reads it, and
+the injector is added to /etc/ld.so.preload without touching other entries.
+Alloy gets a systemd unit that, like the packages, is not enabled or started.
+
+  * Ownership. The installer owns only what the manifest records. It refuses
+    a prefix that holds other files, and neither an upgrade nor "uninstall"
+    removes anything else.
+  * Failure safety. An install, upgrade or rollback either completes or is
+    undone: the files, the symlink, the preload entry and the manifest are
+    restored, systemd is reloaded and Alloy is restarted if it was running.
+  * Upgrades. The previous release is kept for "rollback". A lower REVISION
+    needs --force. Alloy is restarted, but applications are not: a process
+    keeps using the release it started with and picks up the new one when it
+    restarts, because the configuration names each release's real directory,
+    not "current".
+  * Releases in use. A release no longer wanted is kept while any process
+    maps or names files in it, found by scanning /proc, and removed by a
+    later "install" or "uninstall" once unused. Processes in another mount
+    namespace are not seen, so this is best effort for containers that do not
+    share the host's /opt.
+  * Configuration. Files in /etc/grafana-opentelemetry are updated only if
+    unchanged since installed; an edited file is kept and the new default is
+    written next to it as <file>.new. "uninstall" removes the unmodified ones,
+    and all of them and Alloy's data with --purge.
+  * AppArmor. The injector library is preloaded into every process, so a
+    program confined by an AppArmor profile that does not allow reading below
+    the prefix cannot load it: the dynamic linker prints an error on the
+    program's standard error and it runs uninstrumented. This was observed on
+    Ubuntu, whose profiles for hostname, locale, lsblk and systemd-detect-virt
+    deny /opt. Installing with --prefix /usr/lib/grafana-opentelemetry removed
+    these library access denials for those profiles. It does not guarantee
+    compatibility with arbitrary AppArmor policies, which may need a rule of
+    their own, and a profile may still deny what the injector reads from
+    /proc, silently.
+
+
+PERSONALIZED INSTALLER
+----------------------
+
+A personalized installer is the generic executable with a configuration
+payload appended, so that the installed product is configured without the
+customer writing files. The configuration interface is the filesystem; the
+payload only carries the files of CONFIGURATION.
+
+"personalize" creates one from the running installer, which is not modified,
+and a directory holding any of the three files, with mode 0700 because it may
+hold credentials. Personalizing a personalized installer replaces its payload.
+"payload" prints whether there is one, its file names and the length of the
+original executable, never contents.
+
+The payload is a gzip-compressed tar of at most those three files, followed
+by a footer of 52 bytes at the end of the executable, all integers big-endian:
+
+  8 bytes   "GOTELCFG"
+  4 bytes   format version, 1
+  8 bytes   length of the compressed payload
+  32 bytes  SHA-256 of the compressed payload
+
+The original executable is the file minus the payload and the footer, so its
+length is the file size - length - 52, and it can be checked against its
+published checksum without running the file:
+
+    tail -c 52 FILE | xxd
+    head -c <original length> FILE | sha256sum
+
+Without the magic number a file is a generic installer. A footer that is
+present but invalid makes the installer fail before it changes anything, as
+does a payload that has other file names, duplicates or entries that are not
+regular files, or that exceeds a limit: 1 MiB compressed, 1 MiB per file and
+2 MiB of files in all, plus 4 KiB for the tar headers once decompressed.
+"personalize" enforces the same limits on the files it reads. "payload"
+reports the compressed size. Modes come from the installer, never from the
+archive. If damage removes the magic number itself, the file cannot be told
+from a generic installer and installs without the configuration.
+
+Installing a personalized installer writes the files of its payload; omitted
+files are left as they are. A file is in one of three states: still the
+default of the installer, provisioned by a payload, or edited by the
+administrator.
+
+  * A generic install or upgrade updates the default files and keeps the
+    others, writing the new default next to them as <file>.new.
+  * A payload replaces default and provisioned files, so that running a newer
+    personalized installer rotates credentials. It is never written as .new.
+  * If any file of the payload was edited, or exists and was not written by
+    the installer, even with identical content, the whole payload is rejected before anything changes, with
+    the names of the files. After a plain "uninstall" the kept files belong to
+    the administrator, so a later payload is rejected for them too; remove them
+    first, or use "uninstall --purge" while the installer is installed.
+
+The installer creates alloy.env with mode 0600 only when a payload provides
+it. The syntax it accepts is a subset of systemd's, and anything else is rejected, never reinterpreted:
+blank lines, whole-line comments starting with # or ;, and NAME=VALUE with an
+unquoted value (surrounding whitespace is removed, no quotes or backslashes),
+a 'single-quoted' value or a "double-quoted" value with only \\ and \" escapes.
+No line continuations, no text after a closing quote, no expansion.
+
+When an install provisions config.alloy or alloy.env, the installer runs the
+"alloy validate" of the new release on the resulting config.alloy, even if the
+administrator edited it, with the environment of alloy.env, as an
+unprivileged user and without systemd. A rejection is rolled back like any
+other failure, and its output is not shown when alloy.env is present, because
+it might expose credentials; run "alloy validate" as the service user to see
+it. The environment is that of the unit: HOSTNAME is set, and alloy.env may
+override it. Generic installs and upgrades never validate.
+
+"install --start" also enables and starts Alloy, or restarts it if it was
+running. The payload cannot ask for this. The installer records that it
+enabled the unit, and "uninstall" disables it only then; a unit the
+administrator enabled is never disabled, and "rollback" never changes it.
+Without --start nothing is enabled or started, and a running Alloy is
+restarted as before.
+
+"uninstall" keeps provisioned files, with a notice naming alloy.env when it
+holds credentials, and from then on the installer owns none of the
+configuration, even if releases still in use are kept to be removed later;
+"uninstall --purge" removes all three files.
+
+The SHA-256 detects corruption; it does not authenticate the payload. A
+personalized installer is not signed: its authenticity rests on the HTTPS
+delivery. It holds extractable credentials, so keep it private and delete it
+after use. The installer warns when a personalized executable, or the
+installed alloy.env, can be read by other users.
+
+"make test-systemd INSTALLER_OLD=... INSTALLER_NEW=..." in packaging/installer
+runs the installer against real systemd in a privileged container, with two
+installers of different REVISION: provisioning, EnvironmentFile handling,
+--start, rotation, a rejected configuration and uninstall.

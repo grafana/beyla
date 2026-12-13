@@ -1,6 +1,7 @@
 package survey
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"testing"
@@ -109,6 +110,36 @@ func TestSurveyMetadataReassignment(t *testing.T) {
 	require.Equal(t, map[svc.UID]string{updated.UID: present}, points)
 	state.onEvent(processEvent(exec.ProcessEventTerminated, 2, old), now)
 	require.Equal(t, map[svc.UID]string{updated.UID: recentlyAbsent}, points)
+}
+
+func TestSurveyPIDReuseAcrossPods(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		events := make(chan exec.ProcessEvent)
+		points := map[string]string{}
+		go Run(ctx, events, time.Minute,
+			func(a *svc.Attrs, state string) { points[a.Metadata[attr.K8sPodUID]] = state },
+			func(a *svc.Attrs, _ string) { delete(points, a.Metadata[attr.K8sPodUID]) })
+
+		old := svc.Attrs{Metadata: map[attr.Name]string{attr.K8sPodUID: "old"}}
+		next := svc.Attrs{Metadata: map[attr.Name]string{attr.K8sPodUID: "new"}}
+		events <- processEvent(exec.ProcessEventCreated, 1, old)
+		events <- processEvent(exec.ProcessEventCreated, 2, old)
+		events <- processEvent(exec.ProcessEventCreated, 1, next)
+		events <- processEvent(exec.ProcessEventTerminated, 1, next)
+		synctest.Wait()
+		require.Equal(t, map[string]string{"old": present, "new": recentlyAbsent}, points)
+
+		time.Sleep(30 * time.Second)
+		events <- processEvent(exec.ProcessEventTerminated, 2, old)
+		synctest.Wait()
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		require.Equal(t, map[string]string{"old": recentlyAbsent}, points)
+		cancel()
+		synctest.Wait()
+	})
 }
 
 func TestSurveyRetentionBound(t *testing.T) {

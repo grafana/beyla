@@ -1500,6 +1500,18 @@ EOF
   # schemas/obi/groups/ and this injection is permanent.
   cat >"$SCHEMAS_DEST/obi/groups/x_beyla_survey.yaml" <<'EOF'
 file_format: definition/2
+attributes:
+  - key: survey_state
+    type:
+      members:
+        - id: present
+          value: present
+          stability: development
+        - id: recently_absent
+          value: recently_absent
+          stability: development
+    stability: development
+    brief: Whether a surveyed service instance is present or retained after leaving discovery.
 metrics:
   # Beyla-only `survey_info` meta-metric. See scripts/generate-obi-tests.sh
   # (apply_schema_injections) for why this is injected rather than inherited
@@ -1509,12 +1521,13 @@ metrics:
     unit: ""
     stability: development
     brief: >
-      Beyla-only counterpart of `target.info` for surveyed processes: emitted
-      with value 1 to carry the resource attributes of a process that Beyla
-      discovered through `discovery.survey` but did not instrument
-      (pkg/export/otel/metrics_survey.go). Removed again when the process
-      terminates. OBI has no survey feature and therefore no such metric.
+      Beyla-only counterpart of `target.info` for surveyed service instances:
+      emitted with value 1 while at least one process is observed, and
+      optionally retained with its last observed attributes after the last
+      process leaves discovery.
     attributes:
+      - ref: survey_state
+        requirement_level: required
       - ref: service.name
         requirement_level: opt_in
       - ref: service.namespace

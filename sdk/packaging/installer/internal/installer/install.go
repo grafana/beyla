@@ -22,6 +22,11 @@ func Install(host Host, release Release, archive []byte, options InstallOptions)
 	if err := verifyInstallable(host, release); err != nil {
 		return err
 	}
+	unlock, err := lockHost(host, true)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	manifest, err := loadManifest(host)
 	if err != nil {
 		return err
@@ -78,6 +83,11 @@ func Rollback(host Host) error {
 	if err := host.System.RequireRoot(); err != nil {
 		return err
 	}
+	unlock, err := lockHost(host, false)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	manifest, err := loadManifest(host)
 	if err != nil {
 		return err

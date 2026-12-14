@@ -210,6 +210,9 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     so an interrupted install can be repeated). "uninstall" leaves any such
     file in place and says so. There is no override: remove the files, or
     uninstall the other installation.
+  * One operation at a time. Install, rollback and uninstall hold an exclusive
+    lock on /etc for the whole operation, recovery and pruning included, and a
+    second one started meanwhile stops with an error instead of waiting.
   * Failure safety. An install, upgrade or rollback either completes or is
     undone: the files, the symlink, the preload entry and the manifest are
     restored, systemd is reloaded and Alloy is restarted if it was running.

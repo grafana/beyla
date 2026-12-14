@@ -15,6 +15,11 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 	if err := host.System.RequireRoot(); err != nil {
 		return UninstallReport{}, err
 	}
+	unlock, err := lockHost(host, false)
+	if err != nil {
+		return UninstallReport{}, err
+	}
+	defer unlock()
 	manifest, err := loadManifest(host)
 	if err != nil {
 		return UninstallReport{}, err

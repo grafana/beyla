@@ -56,7 +56,8 @@ func Install(host Host, release Release, archive []byte, options InstallOptions)
 		return err
 	}
 	warnAboutAlloyEnvironmentPermissions(host, options.Warnings)
-	return pruneReleases(host, activated)
+	pruneAfterCommit(host, activated, options.Warnings)
+	return nil
 }
 
 type recoveryFailure struct {
@@ -82,7 +83,7 @@ func recordOwnership(host Host, id string) error {
 	return saveManifest(host, manifest.withRelease(id))
 }
 
-func Rollback(host Host) error {
+func Rollback(host Host, warnings io.Writer) error {
 	if err := host.System.RequireRoot(); err != nil {
 		return err
 	}
@@ -105,7 +106,8 @@ func Rollback(host Host) error {
 	if err != nil {
 		return err
 	}
-	return pruneReleases(host, activated)
+	pruneAfterCommit(host, activated, warnings)
+	return nil
 }
 
 func verifyInstallable(host Host, release Release) error {
@@ -350,6 +352,12 @@ func restoreServices(host Host, alloyWasRunning bool) error {
 		failures = append(failures, host.System.RestartAlloy())
 	}
 	return errors.Join(failures...)
+}
+
+func pruneAfterCommit(host Host, manifest Manifest, warnings io.Writer) {
+	if err := pruneReleases(host, manifest); err != nil && warnings != nil {
+		fmt.Fprintf(warnings, "warning: old releases could not be removed and stay recorded; a later install or rollback retries: %v\n", err)
+	}
 }
 
 func pruneReleases(host Host, manifest Manifest) error {

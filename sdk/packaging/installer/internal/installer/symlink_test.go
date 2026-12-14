@@ -52,7 +52,7 @@ func TestUpgradeAndRollbackLeaveAnAdministratorsCurrentNewAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustInstall(t, host, "2", "two")
-	if err := Rollback(host); err != nil {
+	if err := Rollback(host, nil); err != nil {
 		t.Fatal(err)
 	}
 	content, err := os.ReadFile(notes)

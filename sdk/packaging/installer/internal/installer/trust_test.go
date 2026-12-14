@@ -126,7 +126,7 @@ func TestRollbackRefusesAnUntrustedPrefix(t *testing.T) {
 	mustInstall(t, host, "1", "one")
 	mustInstall(t, host, "2", "two")
 	system.untrustedLocation = true
-	if err := Rollback(host); err == nil || !strings.Contains(err.Error(), "is not trusted") {
+	if err := Rollback(host, nil); err == nil || !strings.Contains(err.Error(), "is not trusted") {
 		t.Fatalf("got %v", err)
 	}
 	target, _ := os.Readlink(host.CurrentLink())

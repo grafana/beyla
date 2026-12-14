@@ -227,6 +227,9 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
   * Failure safety. An install, upgrade or rollback either completes or is
     undone: the files, the symlink, the preload entry and the manifest are
     restored, systemd is reloaded and Alloy is restarted if it was running.
+    Removing the releases that are no longer wanted comes after that and is
+    only cleanup: if it fails, the operation still succeeds, a warning says
+    what was left, and the next install or rollback tries again.
   * Upgrades. The previous release is kept for "rollback". A lower REVISION
     needs --force. Alloy is restarted, but applications are not: a process
     keeps using the release it started with and picks up the new one when it

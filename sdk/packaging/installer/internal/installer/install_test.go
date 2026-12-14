@@ -297,7 +297,7 @@ func TestInstallingTheSameReleaseAgainKeepsNoPreviousRelease(t *testing.T) {
 	host, _ := testHost(t)
 	mustInstall(t, host, "1-aaa", "one")
 	mustInstall(t, host, "1-aaa", "one")
-	if err := Rollback(host); err == nil {
+	if err := Rollback(host, nil); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -306,7 +306,7 @@ func TestRollbackPointsCurrentAtThePreviousRelease(t *testing.T) {
 	host, _ := testHost(t)
 	mustInstall(t, host, "1-aaa", "one")
 	mustInstall(t, host, "2-bbb", "two")
-	if err := Rollback(host); err != nil {
+	if err := Rollback(host, nil); err != nil {
 		t.Fatal(err)
 	}
 	assertEqual(t, readHostFile(t, host, DefaultPrefix+"/current/alloy/alloy"), "one")
@@ -316,8 +316,8 @@ func TestRollbackCanBeUndoneByRollingBackAgain(t *testing.T) {
 	host, _ := testHost(t)
 	mustInstall(t, host, "1-aaa", "one")
 	mustInstall(t, host, "2-bbb", "two")
-	Rollback(host)
-	if err := Rollback(host); err != nil {
+	Rollback(host, nil)
+	if err := Rollback(host, nil); err != nil {
 		t.Fatal(err)
 	}
 	assertEqual(t, readHostFile(t, host, DefaultPrefix+"/current/alloy/alloy"), "two")
@@ -326,7 +326,7 @@ func TestRollbackCanBeUndoneByRollingBackAgain(t *testing.T) {
 func TestRollbackRefusesWithoutAPreviousRelease(t *testing.T) {
 	host, _ := testHost(t)
 	mustInstall(t, host, "1-aaa", "one")
-	if err := Rollback(host); err == nil {
+	if err := Rollback(host, nil); err == nil {
 		t.Fatal("expected an error")
 	}
 }

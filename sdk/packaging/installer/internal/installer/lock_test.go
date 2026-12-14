@@ -84,7 +84,7 @@ func TestOperationsRefuseToRunWhileAnotherHoldsTheHost(t *testing.T) {
 	if err := installError(t, host, "2"); err == nil || !strings.Contains(err.Error(), running) {
 		t.Fatalf("install: %v", err)
 	}
-	if err := Rollback(host); err == nil || !strings.Contains(err.Error(), running) {
+	if err := Rollback(host, nil); err == nil || !strings.Contains(err.Error(), running) {
 		t.Fatalf("rollback: %v", err)
 	}
 	if _, err := Uninstall(host, false); err == nil || !strings.Contains(err.Error(), running) {

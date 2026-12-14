@@ -46,7 +46,7 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	case "install":
 		return install(output, host, release, archive, InstallOptions{Force: *force, Start: *start})
 	case "rollback":
-		return Rollback(host)
+		return Rollback(host, output)
 	case "uninstall":
 		return uninstall(output, host, *purge)
 	case "version":

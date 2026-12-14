@@ -167,7 +167,7 @@ func TestFailedRollbackKeepsTheCurrentRelease(t *testing.T) {
 	mustInstall(t, host, "2-bbb", "two")
 	before := snapshotHost(t, host)
 	system.reloadFails = 1
-	if err := Rollback(host); err == nil {
+	if err := Rollback(host, nil); err == nil {
 		t.Fatal("expected an error")
 	}
 	assertHostUnchanged(t, host, before)

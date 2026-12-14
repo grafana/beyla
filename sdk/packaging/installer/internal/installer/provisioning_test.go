@@ -335,7 +335,7 @@ func TestRollbackNeverChangesEnablement(t *testing.T) {
 	host, system := testHost(t)
 	mustInstallWith(t, host, "1-aaa", "one", InstallOptions{Start: true})
 	mustInstall(t, host, "2-bbb", "two")
-	if err := Rollback(host); err != nil {
+	if err := Rollback(host, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !system.enabled || system.disabled != 0 || system.enabledCount != 1 {

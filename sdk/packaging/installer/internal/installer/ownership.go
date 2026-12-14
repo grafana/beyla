@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
-	"unicode"
 )
 
 const injectorLibrarySuffix = "/current/injector/libotelinject.so"
@@ -22,7 +21,7 @@ func verifySingleInstallation(host Host) error {
 
 func otherInstallationEntries(preload, own string) []string {
 	var others []string
-	for _, entry := range strings.FieldsFunc(preload, func(r rune) bool { return unicode.IsSpace(r) || r == ':' }) {
+	for _, entry := range preloadEntries(preload) {
 		if entry != own && strings.HasSuffix(entry, injectorLibrarySuffix) {
 			others = append(others, entry)
 		}

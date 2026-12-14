@@ -2,18 +2,34 @@ package installer
 
 import (
 	"os"
+	"slices"
 	"strings"
+	"unicode"
 )
 
-func containsPreloadEntry(content, entry string) bool {
-	for _, line := range strings.Split(content, "\n") {
-		for _, field := range strings.Fields(line) {
-			if field == entry {
-				return true
-			}
-		}
+func splitPreloadLine(line string) (entries []string, comment string) {
+	code := line
+	if index := strings.IndexByte(line, '#'); index >= 0 {
+		code, comment = line[:index], line[index:]
 	}
-	return false
+	return strings.FieldsFunc(code, isPreloadSeparator), comment
+}
+
+func isPreloadSeparator(character rune) bool {
+	return unicode.IsSpace(character) || character == ':'
+}
+
+func preloadEntries(content string) []string {
+	var all []string
+	for _, line := range strings.Split(content, "\n") {
+		entries, _ := splitPreloadLine(line)
+		all = append(all, entries...)
+	}
+	return all
+}
+
+func containsPreloadEntry(content, entry string) bool {
+	return slices.Contains(preloadEntries(content), entry)
 }
 
 func withPreloadEntry(content, entry string) string {
@@ -29,26 +45,17 @@ func withPreloadEntry(content, entry string) string {
 func withoutPreloadEntry(content, entry string) string {
 	var kept []string
 	for _, line := range strings.Split(content, "\n") {
-		fields := strings.Fields(line)
-		remaining := withoutField(fields, entry)
-		switch {
-		case len(remaining) == len(fields):
+		entries, comment := splitPreloadLine(line)
+		remaining := slices.DeleteFunc(slices.Clone(entries), func(candidate string) bool { return candidate == entry })
+		if len(remaining) == len(entries) {
 			kept = append(kept, line)
-		case len(remaining) > 0:
-			kept = append(kept, strings.Join(remaining, " "))
+			continue
+		}
+		if rebuilt := strings.TrimSpace(strings.Join(append(remaining, comment), " ")); rebuilt != "" {
+			kept = append(kept, rebuilt)
 		}
 	}
 	return strings.Join(kept, "\n")
-}
-
-func withoutField(fields []string, unwanted string) []string {
-	var remaining []string
-	for _, field := range fields {
-		if field != unwanted {
-			remaining = append(remaining, field)
-		}
-	}
-	return remaining
 }
 
 func updatePreloadFile(path string, change func(string) string) error {

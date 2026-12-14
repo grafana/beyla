@@ -193,7 +193,11 @@ linker splits /etc/ld.so.preload at spaces and colons and has no quoting, and
 systemd reads the unit's ExecStart specially, so the installer refuses any
 other prefix before it changes anything. The configuration goes to /etc, where
 the injector reads it, and the injector is added to /etc/ld.so.preload without
-touching other entries.
+touching other entries. --root DIR treats DIR as the root of the host, for
+building an image: the real root, however it is written (/., a symlink to /),
+is the live host, with the checks against installed packages and the systemd
+operations; any other directory is only written to, and must be a name that
+exists or a path without "..".
 Alloy gets a systemd unit that, like the packages, is not enabled or started.
 
   * Ownership. The installer owns only what the manifest records. It refuses

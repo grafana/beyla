@@ -34,7 +34,10 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	if err := validatePrefix(*prefix); err != nil {
 		return err
 	}
-	host := NewHost(*root, *prefix)
+	host, err := NewHost(*root, *prefix)
+	if err != nil {
+		return err
+	}
 	switch command {
 	case "personalize":
 		return personalize(*sourceDirectory, *outputPath)

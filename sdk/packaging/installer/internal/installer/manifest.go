@@ -15,6 +15,7 @@ type Manifest struct {
 	EnabledByInstaller bool              `json:"enabledByInstaller"`
 	EditableFileHashes map[string]string `json:"editableFileHashes"`
 	SharedFileHashes   map[string]string `json:"sharedFileHashes"`
+	NewDefaultHashes   map[string]string `json:"newDefaultHashes"`
 }
 
 func (m Manifest) isInstalled() bool {
@@ -56,7 +57,7 @@ func (m Manifest) withoutReleases(ids []string) Manifest {
 }
 
 func retainingOnly(releases []string) Manifest {
-	return Manifest{EditableFileHashes: map[string]string{}, SharedFileHashes: map[string]string{}, Releases: releases}
+	return Manifest{EditableFileHashes: map[string]string{}, SharedFileHashes: map[string]string{}, NewDefaultHashes: map[string]string{}, Releases: releases}
 }
 
 func (m Manifest) isProvisioned(destination string) bool {
@@ -73,6 +74,7 @@ func (m Manifest) withProvisioned(destination string) Manifest {
 func (m Manifest) withHashesCopied() Manifest {
 	m.EditableFileHashes = copiedHashes(m.EditableFileHashes)
 	m.SharedFileHashes = copiedHashes(m.SharedFileHashes)
+	m.NewDefaultHashes = copiedHashes(m.NewDefaultHashes)
 	return m
 }
 
@@ -85,7 +87,7 @@ func copiedHashes(hashes map[string]string) map[string]string {
 }
 
 func loadManifest(host Host) (Manifest, error) {
-	manifest := Manifest{EditableFileHashes: map[string]string{}, SharedFileHashes: map[string]string{}}
+	manifest := Manifest{EditableFileHashes: map[string]string{}, SharedFileHashes: map[string]string{}, NewDefaultHashes: map[string]string{}}
 	content, err := readFileIfPresent(host.ManifestPath())
 	if err != nil || content == nil {
 		return manifest, err
@@ -96,6 +98,9 @@ func loadManifest(host Host) (Manifest, error) {
 	}
 	if manifest.SharedFileHashes == nil {
 		manifest.SharedFileHashes = map[string]string{}
+	}
+	if manifest.NewDefaultHashes == nil {
+		manifest.NewDefaultHashes = map[string]string{}
 	}
 	return manifest, err
 }

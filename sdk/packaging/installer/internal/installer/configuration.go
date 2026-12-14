@@ -176,7 +176,19 @@ func writeEditableFile(path string, file configurationFile, manifest *Manifest) 
 		manifest.EditableFileHashes[file.destination] = hashOf(file.content)
 		return writeFileAtomically(path, file.content, file.permissions())
 	}
-	return writeFileAtomically(path+newDefaultSuffix, file.content, 0o644)
+	return writeNewDefault(path+newDefaultSuffix, file, manifest)
+}
+
+func writeNewDefault(path string, file configurationFile, manifest *Manifest) error {
+	existing, err := readFileIfPresent(path)
+	if err != nil {
+		return err
+	}
+	if existing != nil && !bytes.Equal(existing, file.content) && !unchangedSinceInstall(existing, manifest.NewDefaultHashes[file.destination]) {
+		return fmt.Errorf("%s was not written by this installer; remove or rename it", file.destination+newDefaultSuffix)
+	}
+	manifest.NewDefaultHashes[file.destination] = hashOf(file.content)
+	return writeFileAtomically(path, file.content, 0o644)
 }
 
 func writeProvisionedFile(path string, file configurationFile, manifest *Manifest, existing []byte) error {
@@ -215,7 +227,9 @@ func removeConfiguration(host Host, files []configurationFile, manifest Manifest
 		if err := removeIfPresent(path); err != nil {
 			return kept, err
 		}
-		if err := removeIfPresent(path + newDefaultSuffix); err != nil {
+		if userHasEdited(path+newDefaultSuffix, manifest.NewDefaultHashes[file.destination]) {
+			kept = append(kept, file.destination+newDefaultSuffix)
+		} else if err := removeIfPresent(path + newDefaultSuffix); err != nil {
 			return kept, err
 		}
 		removeEmptyParents(filepath.Dir(path), host.Path("/etc"))

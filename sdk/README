@@ -244,8 +244,11 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     share the host's /opt.
   * Configuration. Files in /etc/grafana-opentelemetry are updated only if
     unchanged since installed; an edited file is kept and the new default is
-    written next to it as <file>.new. "uninstall" removes the unmodified ones,
-    and all of them and Alloy's data with --purge.
+    written next to it as <file>.new, unless a <file>.new the installer did not
+    write is already there: the install then stops and asks for it to be
+    removed. "uninstall" removes the unmodified ones, and all of them and
+    Alloy's data with --purge, but keeps a <file>.new that changed since the
+    installer wrote it.
   * AppArmor. The injector library is preloaded into every process, so a
     program confined by an AppArmor profile that does not allow reading below
     the prefix cannot load it: the dynamic linker prints an error on the

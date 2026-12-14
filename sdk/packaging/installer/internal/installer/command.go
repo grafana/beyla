@@ -63,6 +63,9 @@ func validatePrefix(prefix string) error {
 	if !filepath.IsAbs(prefix) || filepath.Clean(prefix) == "/" {
 		return fmt.Errorf("prefix must be an absolute directory other than /")
 	}
+	if filepath.Clean(prefix) != prefix {
+		return fmt.Errorf("prefix %q must be written in its shortest form, %q", prefix, filepath.Clean(prefix))
+	}
 	for _, character := range prefix {
 		if !isPrefixCharacter(character) {
 			return fmt.Errorf("prefix %q contains %q; use only letters, digits and / . _ + -", prefix, character)

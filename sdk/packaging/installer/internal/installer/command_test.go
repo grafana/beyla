@@ -145,6 +145,7 @@ func TestPrefixAcceptsOnlyCharactersTheHostFilesCanHold(t *testing.T) {
 		"/opt/my installer", "/opt/tab\tbed", "/opt/new\nline", "/opt/foo:bar",
 		"/opt/'quoted'", `/opt/"quoted"`, `/opt/back\slash`, "/opt/50%", "/opt/$HOME",
 		"/opt/a;b", "/opt/a|b", "/opt/a&b", "/opt/\x00nul", "/opt/caf\u00e9",
+		"/opt/missing/../../tmp/gotel", "/opt/./gotel", "/opt//gotel", "/opt/gotel/", "/opt/..",
 	} {
 		if err := validatePrefix(prefix); err == nil {
 			t.Errorf("%q was accepted", prefix)

@@ -188,7 +188,8 @@ It refuses to run when dpkg or rpm report the same software as installed.
 
 Releases are extracted below /opt/grafana-opentelemetry, one directory per
 release, with a "current" symlink and a manifest. --prefix selects another
-directory. Write it with only letters, digits and / . _ + - : the dynamic
+directory. Write it in its shortest form (no . or .. elements, repeated or trailing
+slashes) with only letters, digits and / . _ + - : the dynamic
 linker splits /etc/ld.so.preload at spaces and colons and has no quoting, and
 systemd reads the unit's ExecStart specially, so the installer refuses any
 other prefix before it changes anything. The configuration goes to /etc, where

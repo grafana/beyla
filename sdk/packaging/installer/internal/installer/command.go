@@ -92,6 +92,9 @@ func uninstall(output io.Writer, host Host, purge bool) error {
 	if len(report.KeptForeignFiles) > 0 {
 		fmt.Fprintf(output, "left in place because this installer did not write them, or they changed since: %v\n", report.KeptForeignFiles)
 	}
+	if report.PurgeSkipped != "" {
+		fmt.Fprintf(output, "the configuration and data were not purged, as they may belong to another installation: %s\n", report.PurgeSkipped)
+	}
 	if report.ServiceLeftAlone {
 		fmt.Fprintln(output, "alloy.service was not stopped or disabled: its unit is not the one this installer wrote")
 	}

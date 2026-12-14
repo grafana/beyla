@@ -43,3 +43,51 @@ func TestUninstallRemovesTheFilesOfAnEarlierReleaseThatTheCurrentOneNoLongerHas(
 	mustUninstall(t, host, false)
 	assertMissing(t, host, "/etc/opentelemetry/injector/conf.d/gone.conf")
 }
+
+func retainedOnlyInstallation(t *testing.T) (Host, *recordingSystem) {
+	host, system := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	system.inUse = map[string]bool{host.ReleasePath("1-aaa"): true}
+	mustUninstall(t, host, false)
+	return host, system
+}
+
+func TestPurgeOfAnOldPrefixLeavesAnotherInstallationAlone(t *testing.T) {
+	host, system := retainedOnlyInstallation(t)
+	other := hostWithPrefix(host, "/opt/other")
+	mustInstall(t, other, "2-bbb", "two")
+	writeHostFile(t, host, "/var/lib/alloy/data", "keep")
+	system.inUse = nil
+	report, err := Uninstall(host, true)
+	if err != nil || report.PurgeSkipped == "" {
+		t.Fatalf("err=%v report=%+v", err, report)
+	}
+	if !fileExists(host.Path(environmentConfig)) || !fileExists(host.Path("/var/lib/alloy/data")) {
+		t.Fatal("the other installation lost its configuration or data")
+	}
+	assertMissing(t, host, host.VersionDirectory("1-aaa"))
+	assertMissing(t, host, host.ManifestPath())
+}
+
+func TestPurgeOfAnOldPrefixLeavesPackagesAlone(t *testing.T) {
+	host, system := retainedOnlyInstallation(t)
+	writeHostFile(t, host, environmentConfig, "packaged\n")
+	system.packages = []string{"alloy"}
+	system.inUse = nil
+	report, err := Uninstall(host, true)
+	if err != nil || report.PurgeSkipped == "" {
+		t.Fatalf("err=%v report=%+v", err, report)
+	}
+	assertEqual(t, readHostFile(t, host, environmentConfig), "packaged\n")
+}
+
+func TestPurgeOfAnOldPrefixStillPurgesWhenNothingReplacedIt(t *testing.T) {
+	host, system := retainedOnlyInstallation(t)
+	writeHostFile(t, host, "/var/lib/alloy/data", "x")
+	system.inUse = nil
+	report, err := Uninstall(host, true)
+	if err != nil || report.PurgeSkipped != "" {
+		t.Fatalf("err=%v report=%+v", err, report)
+	}
+	assertMissing(t, host, "/var/lib/alloy/data")
+}

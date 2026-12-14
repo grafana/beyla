@@ -3,6 +3,7 @@ package installer
 import (
 	"fmt"
 	"os"
+	"strings"
 )
 
 const alloyUnitDestination = "/etc/systemd/system/alloy.service"
@@ -12,6 +13,7 @@ type UninstallReport struct {
 	KeptCredentialFiles []string
 	KeptForeignFiles    []string
 	ServiceLeftAlone    bool
+	PurgeSkipped        string
 }
 
 func Uninstall(host Host, purge bool) (UninstallReport, error) {
@@ -68,13 +70,30 @@ func removeRetainedReleases(host Host, manifest Manifest, purge bool) (Uninstall
 	if len(manifest.Releases) == 0 {
 		return UninstallReport{}, fmt.Errorf("not installed under %s", host.Prefix)
 	}
+	skipped := ""
 	if purge {
-		if err := purgeContractFilesAndAlloyState(host); err != nil {
-			return UninstallReport{}, err
+		if skipped = replacementInstallation(host); skipped == "" {
+			if err := purgeContractFilesAndAlloyState(host); err != nil {
+				return UninstallReport{}, err
+			}
 		}
 	}
 	retained, err := removeInstalledArtifacts(host, manifest)
-	return UninstallReport{RetainedReleases: retained}, err
+	return UninstallReport{RetainedReleases: retained, PurgeSkipped: skipped}, err
+}
+
+func replacementInstallation(host Host) string {
+	if packages := host.System.InstalledPackages(); len(packages) > 0 {
+		return "packages are installed: " + strings.Join(packages, ", ")
+	}
+	content, err := readFileIfPresent(host.PreloadFile())
+	if err != nil {
+		return err.Error()
+	}
+	if others := otherInstallationEntries(string(content), ""); len(others) > 0 {
+		return host.PreloadFile() + " lists another installation: " + strings.Join(others, ", ")
+	}
+	return ""
 }
 
 func purgeContractFilesAndAlloyState(host Host) error {

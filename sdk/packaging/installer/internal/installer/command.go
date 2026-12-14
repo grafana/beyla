@@ -44,6 +44,9 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	case "payload":
 		return printPayload(output)
 	case "install":
+		if *start && host.Root != "/" {
+			return fmt.Errorf("--start cannot be used with --root: a staging root has no service manager")
+		}
 		return install(output, host, release, archive, InstallOptions{Force: *force, Start: *start})
 	case "rollback":
 		return Rollback(host, output)

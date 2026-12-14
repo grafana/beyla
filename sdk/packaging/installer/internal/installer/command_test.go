@@ -164,3 +164,15 @@ func TestInstallRejectsAnUnsupportedPrefixBeforeChangingTheHost(t *testing.T) {
 		t.Fatalf("the host was changed: %v, %v", entries, readErr)
 	}
 }
+
+func TestStartIsRejectedForAStagingRootBeforeChangingIt(t *testing.T) {
+	root := t.TempDir()
+	_, err := installCommand(t, writeExecutable(t, genericExecutable).Name(), root, "--start")
+	if err == nil || !strings.Contains(err.Error(), "--start") {
+		t.Fatalf("got %v", err)
+	}
+	entries, readErr := os.ReadDir(root)
+	if readErr != nil || len(entries) != 0 {
+		t.Fatalf("the root was changed: %v, %v", entries, readErr)
+	}
+}

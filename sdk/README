@@ -329,7 +329,8 @@ it. The environment is that of the unit: HOSTNAME is set, and alloy.env may
 override it. Generic installs and upgrades never validate.
 
 "install --start" also enables and starts Alloy, or restarts it if it was
-running. The payload cannot ask for this. The installer records that it
+running, and is refused with --root, which has no service manager. The
+payload cannot ask for this. The installer records that it
 enabled the unit, and "uninstall" disables it only then; a unit the
 administrator enabled is never disabled, and "rollback" never changes it.
 Without --start nothing is enabled or started, and a running Alloy is

@@ -117,9 +117,6 @@ func removeInstalledArtifacts(host Host, manifest Manifest) ([]string, error) {
 	if err := removeIfPresent(host.CurrentLink()); err != nil {
 		return retained, err
 	}
-	if err := removeIfPresent(host.CurrentLink() + newDefaultSuffix); err != nil {
-		return retained, err
-	}
 	if len(retained) > 0 {
 		return retained, saveManifest(host, retainingOnly(retained))
 	}

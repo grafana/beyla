@@ -44,12 +44,16 @@ func writeFileAtomically(path string, content []byte, mode os.FileMode) error {
 }
 
 func replaceSymlinkAtomically(link, target string) error {
-	temporary := link + ".new"
-	os.Remove(temporary)
-	if err := os.Symlink(target, temporary); err != nil {
+	staging, err := os.MkdirTemp(filepath.Dir(link), ".link-")
+	if err != nil {
 		return err
 	}
-	return os.Rename(temporary, link)
+	defer os.RemoveAll(staging)
+	staged := filepath.Join(staging, filepath.Base(link))
+	if err := os.Symlink(target, staged); err != nil {
+		return err
+	}
+	return os.Rename(staged, link)
 }
 
 func readFileIfPresent(path string) ([]byte, error) {

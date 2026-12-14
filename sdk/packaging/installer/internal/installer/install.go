@@ -205,6 +205,7 @@ type activationRun struct {
 func (r *activationRun) apply() error {
 	r.transaction.undo = append(r.transaction.undo, r.restoreServicesIfChanged)
 	steps := []func() error{
+		r.verifyOwnership,
 		r.preserveState,
 		r.writeConfiguration,
 		r.validateProvisionedConfiguration,
@@ -227,6 +228,13 @@ func (r *activationRun) restoreServicesIfChanged() error {
 		return nil
 	}
 	return restoreServices(r.host, r.alloyWasRunning)
+}
+
+func (r *activationRun) verifyOwnership() error {
+	if err := verifySingleInstallation(r.host); err != nil {
+		return err
+	}
+	return verifySharedFiles(r.host, *r.activated, r.configuration)
 }
 
 func (r *activationRun) preserveState() error {

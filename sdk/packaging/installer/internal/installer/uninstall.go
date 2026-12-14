@@ -8,6 +8,7 @@ import (
 type UninstallReport struct {
 	RetainedReleases    []string
 	KeptCredentialFiles []string
+	KeptForeignFiles    []string
 }
 
 func Uninstall(host Host, purge bool) (UninstallReport, error) {
@@ -35,8 +36,9 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 	if err := stopAndDisableAlloy(host, manifest); err != nil {
 		return UninstallReport{}, err
 	}
-	if err := removeConfiguration(host, configuration, manifest, purge); err != nil {
-		return UninstallReport{}, err
+	foreign, err := removeConfiguration(host, configuration, manifest, purge)
+	if err != nil {
+		return UninstallReport{KeptForeignFiles: foreign}, err
 	}
 	if purge {
 		if err := removeAlloyState(host); err != nil {
@@ -47,7 +49,7 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 		return UninstallReport{}, err
 	}
 	retained, err := removeInstalledArtifacts(host, manifest)
-	return UninstallReport{RetainedReleases: retained, KeptCredentialFiles: keptCredentialFiles(host, purge)}, err
+	return UninstallReport{RetainedReleases: retained, KeptCredentialFiles: keptCredentialFiles(host, purge), KeptForeignFiles: foreign}, err
 }
 
 func removeRetainedReleases(host Host, manifest Manifest, purge bool) (UninstallReport, error) {
@@ -64,7 +66,7 @@ func removeRetainedReleases(host Host, manifest Manifest, purge bool) (Uninstall
 }
 
 func purgeContractFilesAndAlloyState(host Host) error {
-	if err := removeConfiguration(host, withContractFiles(nil), Manifest{}, true); err != nil {
+	if _, err := removeConfiguration(host, withContractFiles(nil), Manifest{}, true); err != nil {
 		return err
 	}
 	return removeAlloyState(host)

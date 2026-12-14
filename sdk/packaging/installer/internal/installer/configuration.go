@@ -158,6 +158,7 @@ func writeConfiguration(host Host, files []configurationFile, manifest *Manifest
 
 func writeConfigurationFile(host Host, file configurationFile, manifest *Manifest) error {
 	if !file.editable {
+		manifest.SharedFileHashes[file.destination] = hashOf(file.content)
 		return writeFileAtomically(host.Path(file.destination), file.content, 0o644)
 	}
 	return writeEditableFile(host.Path(file.destination), file, manifest)
@@ -200,21 +201,26 @@ func hashOf(content []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func removeConfiguration(host Host, files []configurationFile, manifest Manifest, includeEdited bool) error {
+func removeConfiguration(host Host, files []configurationFile, manifest Manifest, includeEdited bool) ([]string, error) {
+	var kept []string
 	for _, file := range files {
 		path := host.Path(file.destination)
 		if file.editable && !includeEdited && (manifest.isProvisioned(file.destination) || userHasEdited(path, manifest.EditableFileHashes[file.destination])) {
 			continue
 		}
+		if !file.editable && userHasEdited(path, manifest.SharedFileHashes[file.destination]) {
+			kept = append(kept, file.destination)
+			continue
+		}
 		if err := removeIfPresent(path); err != nil {
-			return err
+			return kept, err
 		}
 		if err := removeIfPresent(path + newDefaultSuffix); err != nil {
-			return err
+			return kept, err
 		}
 		removeEmptyParents(filepath.Dir(path), host.Path("/etc"))
 	}
-	return nil
+	return kept, nil
 }
 
 func userHasEdited(path, recordedHash string) bool {

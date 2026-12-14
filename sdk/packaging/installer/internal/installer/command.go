@@ -80,6 +80,9 @@ func uninstall(output io.Writer, host Host, purge bool) error {
 	if len(report.RetainedReleases) > 0 {
 		fmt.Fprintf(output, "left in place because running processes still use them: %v\n", report.RetainedReleases)
 	}
+	if len(report.KeptForeignFiles) > 0 {
+		fmt.Fprintf(output, "left in place because this installer did not write them, or they changed since: %v\n", report.KeptForeignFiles)
+	}
 	if len(report.KeptCredentialFiles) > 0 {
 		fmt.Fprintf(output, "kept, and holding credentials; remove with --purge: %v\n", report.KeptCredentialFiles)
 	}

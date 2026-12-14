@@ -198,7 +198,14 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
 
   * Ownership. The installer owns only what the manifest records. It refuses
     a prefix that holds other files, and neither an upgrade nor "uninstall"
-    removes anything else.
+    removes anything else. A host has one installation, whatever its prefix:
+    the installer refuses to run while /etc/ld.so.preload lists another
+    installation's injector, or while a file it would write outside the
+    configuration directory, such as the Alloy unit, exists and is not what it
+    wrote last (a file identical to what it would write now counts as its own,
+    so an interrupted install can be repeated). "uninstall" leaves any such
+    file in place and says so. There is no override: remove the files, or
+    uninstall the other installation.
   * Failure safety. An install, upgrade or rollback either completes or is
     undone: the files, the symlink, the preload entry and the manifest are
     restored, systemd is reloaded and Alloy is restarted if it was running.

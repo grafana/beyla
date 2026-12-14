@@ -270,7 +270,7 @@ func (r *activationRun) validateProvisionedConfiguration() error {
 	}
 	binary := filepath.Join(r.host.VersionDirectory(r.target.ID), "alloy", "alloy")
 	config := r.host.Path(payloadDestination("config.alloy"))
-	return r.host.System.ValidateAlloyConfig(binary, config, plan.environment, plan.credentials)
+	return r.host.System.ValidateAlloyConfig(binary, config, plan.credentials)
 }
 
 func (r *activationRun) switchRelease() error {

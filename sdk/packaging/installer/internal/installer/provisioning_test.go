@@ -189,7 +189,6 @@ func TestValidationRunsOnTheProvisionedConfiguration(t *testing.T) {
 	run := system.validations[0]
 	assertEqual(t, run.binary, host.VersionDirectory("1-aaa")+"/alloy/alloy")
 	assertEqual(t, run.config, host.Path(configAlloyPath))
-	assertEqual(t, strings.Join(run.environment, ","), "GCLOUD_RW_API_KEY=glc_synthetic_secret_value")
 	if !run.hideOutput {
 		t.Fatal("the output was not hidden although credentials are configured")
 	}
@@ -214,12 +213,14 @@ func TestCredentialOnlyProvisioningValidatesTheAdministratorsConfiguration(t *te
 	assertEqual(t, readHostFile(t, host, configAlloyPath), "edited by the administrator\n")
 }
 
-func TestConfigurationOnlyProvisioningValidatesWithTheExistingEnvironment(t *testing.T) {
+func TestConfigurationOnlyProvisioningValidatesAsCredentialedWhenAlloyEnvIsPresent(t *testing.T) {
 	host, system := testHost(t)
 	mustInstallPayload(t, host, "1-aaa", "one", newPayload("alloy.env", secretLine))
 	mustInstallPayload(t, host, "2-bbb", "two", newPayload("config.alloy", "new-config\n"))
 	last := system.validations[len(system.validations)-1]
-	assertEqual(t, strings.Join(last.environment, ","), "GCLOUD_RW_API_KEY=glc_synthetic_secret_value")
+	if !last.hideOutput {
+		t.Fatal("the output was not hidden although alloy.env is present")
+	}
 }
 
 func TestGenericUpgradesAndEnvironmentOnlyPayloadsDoNotValidate(t *testing.T) {

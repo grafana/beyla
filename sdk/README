@@ -324,12 +324,20 @@ No line continuations, no text after a closing quote, no expansion.
 
 When an install provisions config.alloy or alloy.env, the installer runs the
 "alloy validate" of the new release on the resulting config.alloy, even if the
-administrator edited it, with the environment of alloy.env, as an
-unprivileged user and without systemd. A rejection is rolled back like any
-other failure, and its output is not shown when alloy.env is present, because
-it might expose credentials; run "alloy validate" as the service user to see
-it. The environment is that of the unit: HOSTNAME is set, and alloy.env may
-override it. Generic installs and upgrades never validate.
+administrator edited it, as an unprivileged user and without systemd. The
+validator gets an environment built by the installer (a fixed PATH, HOME and
+the HOSTNAME), never the environment of the installer and never the contents of
+alloy.env. That is by design: Alloy's validate is a static check of the
+structure of the file, that is, of its syntax, block and attribute names,
+required attributes, references between components and the literal values
+that components can check. It does not evaluate expressions, so a sys.env()
+call is accepted whatever the variable holds or whether it is set, and it
+cannot tell that a credential, an endpoint or a number taken from the
+environment is wrong. The installer still parses alloy.env, so a file outside
+the syntax above is rejected before anything changes. A rejection is rolled
+back like any other failure, and its output is not shown when alloy.env is
+present, as a precaution; run "alloy validate" as the service user to see it.
+Generic installs and upgrades never validate.
 
 "install --start" also enables and starts Alloy, or restarts it if it was
 running, and is refused with --root, which has no service manager. The

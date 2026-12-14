@@ -42,7 +42,7 @@ type System interface {
 	AlloyIsEnabled() bool
 	EnableAlloy() error
 	DisableAlloy() error
-	ValidateAlloyConfig(binary, config string, environment []string, hideOutput bool) error
+	ValidateAlloyConfig(binary, config string, hideOutput bool) error
 	ReleaseInUse(directory string) bool
 	RequireTrustedLocation(path string) error
 }
@@ -59,7 +59,7 @@ func (NoSystem) StartAlloy() error           { return nil }
 func (NoSystem) AlloyIsEnabled() bool        { return false }
 func (NoSystem) EnableAlloy() error          { return nil }
 func (NoSystem) DisableAlloy() error         { return nil }
-func (NoSystem) ValidateAlloyConfig(string, string, []string, bool) error {
+func (NoSystem) ValidateAlloyConfig(string, string, bool) error {
 	return nil
 }
 func (NoSystem) ReleaseInUse(string) bool { return false }
@@ -139,18 +139,23 @@ func (LinuxSystem) DisableAlloy() error {
 	return exec.Command("systemctl", "disable", "alloy.service").Run()
 }
 
-func (LinuxSystem) ValidateAlloyConfig(binary, config string, environment []string, hideOutput bool) error {
+func (LinuxSystem) ValidateAlloyConfig(binary, config string, hideOutput bool) error {
 	deadline, cancel := context.WithTimeout(context.Background(), validationTimeout)
 	defer cancel()
-	command := exec.CommandContext(deadline, binary, "validate", config)
-	command.Dir = "/"
-	command.Env = validationEnvironment(environment)
+	command := validationCommand(deadline, binary, config)
 	command.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: unprivilegedID, Gid: unprivilegedID, Groups: []uint32{}}}
 	output, err := command.CombinedOutput()
 	if err == nil {
 		return nil
 	}
 	return validationFailure(err, output, hideOutput)
+}
+
+func validationCommand(ctx context.Context, binary, config string) *exec.Cmd {
+	command := exec.CommandContext(ctx, binary, "validate", config)
+	command.Dir = "/"
+	command.Env = validationEnvironment()
+	return command
 }
 
 func validationFailure(err error, output []byte, hideOutput bool) error {
@@ -199,8 +204,7 @@ func containsAny(content []byte, needles [][]byte) bool {
 	return false
 }
 
-func validationEnvironment(fromAlloyEnvironment []string) []string {
+func validationEnvironment() []string {
 	hostname, _ := os.Hostname()
-	base := []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/nonexistent", "HOSTNAME=" + hostname}
-	return append(base, fromAlloyEnvironment...)
+	return []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/nonexistent", "HOSTNAME=" + hostname}
 }

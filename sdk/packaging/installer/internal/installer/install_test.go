@@ -32,10 +32,9 @@ type recordingSystem struct {
 }
 
 type validation struct {
-	binary      string
-	config      string
-	environment []string
-	hideOutput  bool
+	binary     string
+	config     string
+	hideOutput bool
 }
 
 func (s *recordingSystem) RequireTrustedLocation(path string) error {
@@ -71,8 +70,8 @@ func (s *recordingSystem) StartAlloy() error {
 	return nil
 }
 
-func (s *recordingSystem) ValidateAlloyConfig(binary, config string, environment []string, hideOutput bool) error {
-	s.validations = append(s.validations, validation{binary, config, environment, hideOutput})
+func (s *recordingSystem) ValidateAlloyConfig(binary, config string, hideOutput bool) error {
+	s.validations = append(s.validations, validation{binary, config, hideOutput})
 	if s.validateFails {
 		return fmt.Errorf("validation failed")
 	}

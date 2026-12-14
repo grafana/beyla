@@ -1,9 +1,11 @@
 package installer
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -74,19 +76,42 @@ func TestValidationFailureReportsTheExitStatus(t *testing.T) {
 	}
 }
 
-func TestValidationEnvironmentHasTheHostnameOfTheUnit(t *testing.T) {
+func TestValidationEnvironmentIsExplicitAndHoldsNoCredentials(t *testing.T) {
+	t.Setenv("ALLOY_SECRET_FROM_INSTALLER", "leak")
+	t.Setenv("GCLOUD_RW_API_KEY", "leak")
 	hostname, _ := os.Hostname()
-	if !isOneOf("HOSTNAME="+hostname, validationEnvironment(nil)) {
-		t.Fatal("HOSTNAME is missing")
+	expected := []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/nonexistent", "HOSTNAME=" + hostname}
+	assertEqual(t, strings.Join(validationEnvironment(), "\n"), strings.Join(expected, "\n"))
+}
+
+func TestTheValidatorProcessDoesNotInheritTheEnvironmentOfTheInstaller(t *testing.T) {
+	t.Setenv("ALLOY_SECRET_FROM_INSTALLER", "leak")
+	t.Setenv("GCLOUD_RW_API_KEY", "leak")
+	script := filepath.Join(t.TempDir(), "alloy")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nenv\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	command := validationCommand(context.Background(), script, "/config.alloy")
+	output, err := command.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(output), "leak") || strings.Contains(string(output), "SECRET") || strings.Contains(string(output), "GCLOUD") {
+		t.Fatalf("the validator inherited %q", output)
+	}
+	if command.Dir != "/" || len(command.Env) != 3 {
+		t.Fatalf("dir=%q env=%v", command.Dir, command.Env)
 	}
 }
 
-func TestValidationEnvironmentLetsTheAlloyEnvironmentOverrideTheHostname(t *testing.T) {
-	environment := validationEnvironment([]string{"HOSTNAME=from-alloy-env"})
-	command := exec.Command("sh", "-c", "printf %s \"$HOSTNAME\"")
-	command.Env = environment
-	output, err := command.Output()
-	if err != nil || string(output) != "from-alloy-env" {
-		t.Fatalf("got %q, %v", output, err)
+func TestAnAlloyEnvironmentOutsideTheSubsetIsStillRejectedBeforeValidating(t *testing.T) {
+	host, system := testHost(t)
+	err := Install(host, testRelease("1-aaa"), testArchive(t, "one"), InstallOptions{Payload: newPayload("alloy.env", "export A=b\n")})
+	if err == nil || !strings.Contains(err.Error(), alloyEnvironmentName) {
+		t.Fatalf("got %v", err)
 	}
+	if len(system.validations) != 0 {
+		t.Fatal("validated")
+	}
+	assertMissing(t, host, host.ManifestPath())
 }

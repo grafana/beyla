@@ -9,7 +9,6 @@ import (
 
 type provisioningPlan struct {
 	validate    bool
-	environment []string
 	credentials bool
 }
 
@@ -53,7 +52,7 @@ func planValidation(host Host, payload *Payload) (provisioningPlan, error) {
 	}
 	plan := provisioningPlan{validate: true, credentials: present}
 	if present {
-		if plan.environment, err = parseEnvironmentFile(content); err != nil {
+		if _, err = parseEnvironmentFile(content); err != nil {
 			return provisioningPlan{}, fmt.Errorf("%s: %w", alloyEnvironmentName, err)
 		}
 	}

@@ -24,11 +24,11 @@ func parseEnvironmentLine(line string) (string, error) {
 		return "", fmt.Errorf("carriage returns are not supported")
 	}
 	trimmed := strings.Trim(line, " \t")
-	if trimmed == "" || trimmed[0] == '#' || trimmed[0] == ';' {
-		return "", nil
-	}
 	if strings.HasSuffix(trimmed, `\`) {
 		return "", fmt.Errorf("line continuations are not supported")
+	}
+	if trimmed == "" || trimmed[0] == '#' || trimmed[0] == ';' {
+		return "", nil
 	}
 	name, rawValue, found := strings.Cut(trimmed, "=")
 	if !found || !isEnvironmentName(name) {

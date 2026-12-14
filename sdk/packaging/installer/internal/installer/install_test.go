@@ -27,6 +27,8 @@ type recordingSystem struct {
 	disabled      int
 	validateFails bool
 	validations   []validation
+
+	untrustedLocation bool
 }
 
 type validation struct {
@@ -34,6 +36,13 @@ type validation struct {
 	config      string
 	environment []string
 	hideOutput  bool
+}
+
+func (s *recordingSystem) RequireTrustedLocation(path string) error {
+	if s.untrustedLocation {
+		return fmt.Errorf("%s is not trusted", path)
+	}
+	return nil
 }
 
 func (s *recordingSystem) AlloyIsEnabled() bool { return s.enabled }

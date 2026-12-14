@@ -27,6 +27,9 @@ func Install(host Host, release Release, archive []byte, options InstallOptions)
 		return err
 	}
 	defer unlock()
+	if err := host.System.RequireTrustedLocation(host.Prefix); err != nil {
+		return err
+	}
 	manifest, err := loadManifest(host)
 	if err != nil {
 		return err
@@ -88,6 +91,9 @@ func Rollback(host Host) error {
 		return err
 	}
 	defer unlock()
+	if err := host.System.RequireTrustedLocation(host.Prefix); err != nil {
+		return err
+	}
 	manifest, err := loadManifest(host)
 	if err != nil {
 		return err

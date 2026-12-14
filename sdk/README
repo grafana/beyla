@@ -210,6 +210,13 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     so an interrupted install can be repeated). "uninstall" leaves any such
     file in place and says so. There is no override: remove the files, or
     uninstall the other installation.
+  * Trusted prefix. The injector library under the prefix is loaded into every
+    process, so on the live host install and rollback refuse a prefix unless
+    every directory on its path, symbolic links followed, and every symbolic
+    link on it, is owned by root, and no directory can be written by its
+    group or by others. A prefix below /tmp, a user's home directory or a
+    group-writable /usr/local is refused. Staging into another root does not
+    check this.
   * Permissions. Directories the installer creates are 0755 and files get the
     mode the installer gives them, whatever the umask of the user running it,
     so that Alloy's dynamic user and ordinary applications can read what they

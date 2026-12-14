@@ -44,6 +44,7 @@ type System interface {
 	DisableAlloy() error
 	ValidateAlloyConfig(binary, config string, environment []string, hideOutput bool) error
 	ReleaseInUse(directory string) bool
+	RequireTrustedLocation(path string) error
 }
 
 type NoSystem struct{}
@@ -63,6 +64,8 @@ func (NoSystem) ValidateAlloyConfig(string, string, []string, bool) error {
 }
 func (NoSystem) ReleaseInUse(string) bool { return false }
 
+func (NoSystem) RequireTrustedLocation(string) error { return nil }
+
 type LinuxSystem struct{}
 
 func (LinuxSystem) RequireRoot() error {
@@ -70,6 +73,10 @@ func (LinuxSystem) RequireRoot() error {
 		return fmt.Errorf("must run as root")
 	}
 	return nil
+}
+
+func (LinuxSystem) RequireTrustedLocation(path string) error {
+	return trustedPath{root: "/", owner: 0}.require(path)
 }
 
 func (LinuxSystem) InstalledPackages() []string {

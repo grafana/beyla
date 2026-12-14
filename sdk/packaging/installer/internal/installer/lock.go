@@ -10,7 +10,7 @@ import (
 func lockHost(host Host, create bool) (func(), error) {
 	directory := host.Path("/etc")
 	if create {
-		if err := os.MkdirAll(directory, 0o755); err != nil {
+		if err := makeDirectories(directory, 0o755); err != nil {
 			return nil, err
 		}
 	}

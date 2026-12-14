@@ -153,7 +153,7 @@ func ensureVersionDirectory(host Host, manifest Manifest, release Release, archi
 		}
 		return false, nil
 	}
-	if err := os.MkdirAll(host.PrefixDirectory(), 0o755); err != nil {
+	if err := makeDirectories(host.PrefixDirectory(), 0o755); err != nil {
 		return false, err
 	}
 	extraction, err := os.MkdirTemp(host.PrefixDirectory(), ".extract-")

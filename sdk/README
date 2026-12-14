@@ -210,6 +210,10 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     so an interrupted install can be repeated). "uninstall" leaves any such
     file in place and says so. There is no override: remove the files, or
     uninstall the other installation.
+  * Permissions. Directories the installer creates are 0755 and files get the
+    mode the installer gives them, whatever the umask of the user running it,
+    so that Alloy's dynamic user and ordinary applications can read what they
+    need. Directories that already exist keep their mode.
   * One operation at a time. Install, rollback and uninstall hold an exclusive
     lock on /etc for the whole operation, recovery and pruning included, and a
     second one started meanwhile stops with an error instead of waiting.

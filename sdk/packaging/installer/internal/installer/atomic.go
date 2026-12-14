@@ -5,8 +5,24 @@ import (
 	"path/filepath"
 )
 
+func makeDirectories(path string, mode os.FileMode) error {
+	var created []string
+	for directory := path; !fileExists(directory); directory = filepath.Dir(directory) {
+		created = append(created, directory)
+	}
+	if err := os.MkdirAll(path, mode); err != nil {
+		return err
+	}
+	for _, directory := range created {
+		if err := os.Chmod(directory, mode); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func writeFileAtomically(path string, content []byte, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := makeDirectories(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	temporary, err := os.CreateTemp(filepath.Dir(path), ".write-")

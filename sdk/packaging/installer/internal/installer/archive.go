@@ -38,7 +38,7 @@ func extractEntry(reader io.Reader, header *tar.Header, destination string) erro
 	}
 	switch header.Typeflag {
 	case tar.TypeDir:
-		return os.MkdirAll(target, header.FileInfo().Mode().Perm())
+		return makeDirectories(target, header.FileInfo().Mode().Perm())
 	case tar.TypeReg:
 		return extractFile(reader, target, header.FileInfo().Mode().Perm())
 	case tar.TypeSymlink:
@@ -60,7 +60,7 @@ func isInside(directory, path string) bool {
 }
 
 func extractFile(reader io.Reader, target string, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+	if err := makeDirectories(filepath.Dir(target), 0o755); err != nil {
 		return err
 	}
 	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -84,7 +84,7 @@ func extractSymlink(link, linkTarget, destination string) error {
 	if !isInside(destination, filepath.Join(filepath.Dir(link), linkTarget)) {
 		return fmt.Errorf("symlink target escapes the destination")
 	}
-	if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+	if err := makeDirectories(filepath.Dir(link), 0o755); err != nil {
 		return err
 	}
 	return os.Symlink(linkTarget, link)

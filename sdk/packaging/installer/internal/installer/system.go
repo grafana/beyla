@@ -169,14 +169,31 @@ func validationFailure(err error, output []byte, hideOutput bool) error {
 }
 
 func (LinuxSystem) ReleaseInUse(directory string) bool {
-	needle := []byte(directory + "/")
+	needles := releaseNeedles(directory)
 	processes, _ := filepath.Glob("/proc/[0-9]*")
 	for _, process := range processes {
 		for _, name := range []string{"maps", "environ", "cmdline"} {
 			content, err := os.ReadFile(filepath.Join(process, name))
-			if err == nil && bytes.Contains(content, needle) {
+			if err == nil && containsAny(content, needles) {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+func releaseNeedles(directory string) [][]byte {
+	needles := [][]byte{[]byte(directory + "/")}
+	if resolved, err := filepath.EvalSymlinks(directory); err == nil && resolved != directory {
+		needles = append(needles, []byte(resolved+"/"))
+	}
+	return needles
+}
+
+func containsAny(content []byte, needles [][]byte) bool {
+	for _, needle := range needles {
+		if bytes.Contains(content, needle) {
+			return true
 		}
 	}
 	return false

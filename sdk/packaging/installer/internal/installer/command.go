@@ -31,8 +31,8 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	if err := flags.Parse(arguments[1:]); err != nil {
 		return err
 	}
-	if !filepath.IsAbs(*prefix) || filepath.Clean(*prefix) == "/" {
-		return fmt.Errorf("prefix must be an absolute directory other than /")
+	if err := validatePrefix(*prefix); err != nil {
+		return err
 	}
 	host := NewHost(*root, *prefix)
 	switch command {
@@ -54,6 +54,25 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 		return printFiles(output, host)
 	}
 	return usageError()
+}
+
+func validatePrefix(prefix string) error {
+	if !filepath.IsAbs(prefix) || filepath.Clean(prefix) == "/" {
+		return fmt.Errorf("prefix must be an absolute directory other than /")
+	}
+	for _, character := range prefix {
+		if !isPrefixCharacter(character) {
+			return fmt.Errorf("prefix %q contains %q; use only letters, digits and / . _ + -", prefix, character)
+		}
+	}
+	return nil
+}
+
+func isPrefixCharacter(character rune) bool {
+	return character >= 'a' && character <= 'z' ||
+		character >= 'A' && character <= 'Z' ||
+		character >= '0' && character <= '9' ||
+		strings.ContainsRune("/._+-", character)
 }
 
 func uninstall(output io.Writer, host Host, purge bool) error {

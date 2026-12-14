@@ -186,10 +186,14 @@ on a systemd and glibc host:
 
 It refuses to run when dpkg or rpm report the same software as installed.
 
-Releases are extracted below /opt/grafana-opentelemetry (--prefix selects
-another directory), one directory per release, with a "current" symlink and a
-manifest. The configuration goes to /etc, where the injector reads it, and
-the injector is added to /etc/ld.so.preload without touching other entries.
+Releases are extracted below /opt/grafana-opentelemetry, one directory per
+release, with a "current" symlink and a manifest. --prefix selects another
+directory. Write it with only letters, digits and / . _ + - : the dynamic
+linker splits /etc/ld.so.preload at spaces and colons and has no quoting, and
+systemd reads the unit's ExecStart specially, so the installer refuses any
+other prefix before it changes anything. The configuration goes to /etc, where
+the injector reads it, and the injector is added to /etc/ld.so.preload without
+touching other entries.
 Alloy gets a systemd unit that, like the packages, is not enabled or started.
 
   * Ownership. The installer owns only what the manifest records. It refuses

@@ -133,3 +133,33 @@ func TestPayloadCommandReportsTheCompressedSizeOfThePayload(t *testing.T) {
 		t.Fatalf("got %q, %v", report, err)
 	}
 }
+
+func TestPrefixAcceptsOnlyCharactersTheHostFilesCanHold(t *testing.T) {
+	for _, prefix := range []string{DefaultPrefix, "/opt/my-app_1.2+x", "/usr/lib/Grafana", "/a"} {
+		if err := validatePrefix(prefix); err != nil {
+			t.Errorf("%q: %v", prefix, err)
+		}
+	}
+	for _, prefix := range []string{
+		"", "relative/path", "/", "//",
+		"/opt/my installer", "/opt/tab\tbed", "/opt/new\nline", "/opt/foo:bar",
+		"/opt/'quoted'", `/opt/"quoted"`, `/opt/back\slash`, "/opt/50%", "/opt/$HOME",
+		"/opt/a;b", "/opt/a|b", "/opt/a&b", "/opt/\x00nul", "/opt/caf\u00e9",
+	} {
+		if err := validatePrefix(prefix); err == nil {
+			t.Errorf("%q was accepted", prefix)
+		}
+	}
+}
+
+func TestInstallRejectsAnUnsupportedPrefixBeforeChangingTheHost(t *testing.T) {
+	root := t.TempDir()
+	_, err := installCommand(t, writeExecutable(t, genericExecutable).Name(), root, "--prefix", "/opt/my installer")
+	if err == nil || !strings.Contains(err.Error(), "use only letters, digits") {
+		t.Fatalf("got %v", err)
+	}
+	entries, readErr := os.ReadDir(root)
+	if readErr != nil || len(entries) != 0 {
+		t.Fatalf("the host was changed: %v, %v", entries, readErr)
+	}
+}

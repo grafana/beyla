@@ -5,10 +5,13 @@ import (
 	"os"
 )
 
+const alloyUnitDestination = "/etc/systemd/system/alloy.service"
+
 type UninstallReport struct {
 	RetainedReleases    []string
 	KeptCredentialFiles []string
 	KeptForeignFiles    []string
+	ServiceLeftAlone    bool
 }
 
 func Uninstall(host Host, purge bool) (UninstallReport, error) {
@@ -38,12 +41,15 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 	if err := removePreloadEntry(host); err != nil {
 		return UninstallReport{}, err
 	}
-	if err := stopAndDisableAlloy(host, manifest); err != nil {
-		return UninstallReport{}, err
+	serviceIsOurs := alloyUnitIsOurs(host, manifest)
+	if serviceIsOurs {
+		if err := stopAndDisableAlloy(host, manifest); err != nil {
+			return UninstallReport{}, err
+		}
 	}
 	foreign, err := removeConfiguration(host, configuration, manifest, purge)
 	if err != nil {
-		return UninstallReport{KeptForeignFiles: foreign}, err
+		return UninstallReport{KeptForeignFiles: foreign, ServiceLeftAlone: !serviceIsOurs}, err
 	}
 	if purge {
 		if err := removeAlloyState(host); err != nil {
@@ -54,7 +60,12 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 		return UninstallReport{}, err
 	}
 	retained, err := removeInstalledArtifacts(host, manifest)
-	return UninstallReport{RetainedReleases: retained, KeptCredentialFiles: keptCredentialFiles(host, purge), KeptForeignFiles: foreign}, err
+	return UninstallReport{RetainedReleases: retained, KeptCredentialFiles: keptCredentialFiles(host, purge), KeptForeignFiles: foreign, ServiceLeftAlone: !serviceIsOurs}, err
+}
+
+func alloyUnitIsOurs(host Host, manifest Manifest) bool {
+	content, err := readFileIfPresent(host.Path(alloyUnitDestination))
+	return err == nil && unchangedSinceInstall(content, manifest.SharedFileHashes[alloyUnitDestination])
 }
 
 func removeRetainedReleases(host Host, manifest Manifest, purge bool) (UninstallReport, error) {

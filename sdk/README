@@ -339,7 +339,10 @@ restarted as before.
 "uninstall" keeps provisioned files, with a notice naming alloy.env when it
 holds credentials, and from then on the installer owns none of the
 configuration, even if releases still in use are kept to be removed later;
-"uninstall --purge" removes all three files.
+"uninstall --purge" removes all three files. "uninstall" stops and disables
+alloy.service only while its unit is the one the installer wrote; if the
+administrator replaced or removed the unit, the service is left alone and the
+notice says so.
 
 The SHA-256 detects corruption; it does not authenticate the payload. A
 personalized installer is not signed: its authenticity rests on the HTTPS

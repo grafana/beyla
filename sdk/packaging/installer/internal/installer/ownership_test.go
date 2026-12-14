@@ -115,3 +115,35 @@ func TestInstallCompletesAfterTheInstallationDirectoryWasLost(t *testing.T) {
 	assertMissing(t, host, serviceUnit)
 	assertMissing(t, host, preloadEntry)
 }
+
+func TestUninstallLeavesAServiceWhoseUnitIsNotOursRunningAndEnabled(t *testing.T) {
+	host, system := testHost(t)
+	if err := Install(host, testRelease("1"), testArchive(t, "one"), InstallOptions{Start: true}); err != nil {
+		t.Fatal(err)
+	}
+	writeHostFile(t, host, serviceUnit, "ADMIN UNIT\n")
+	report, err := Uninstall(host, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if system.stopped != 0 || system.disabled != 0 || !system.active || !system.enabled {
+		t.Fatalf("stopped=%d disabled=%d active=%v enabled=%v", system.stopped, system.disabled, system.active, system.enabled)
+	}
+	if !report.ServiceLeftAlone {
+		t.Fatal("the service was not reported")
+	}
+	assertEqual(t, readHostFile(t, host, serviceUnit), "ADMIN UNIT\n")
+}
+
+func TestUninstallLeavesAServiceWithoutAUnitOfOursAlone(t *testing.T) {
+	host, system := testHost(t)
+	mustInstall(t, host, "1", "one")
+	system.active = true
+	if err := os.Remove(host.Path(serviceUnit)); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Uninstall(host, false)
+	if err != nil || system.stopped != 0 || !report.ServiceLeftAlone {
+		t.Fatalf("err=%v stopped=%d report=%+v", err, system.stopped, report)
+	}
+}

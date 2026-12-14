@@ -30,11 +30,7 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 	if !manifest.isInstalled() {
 		return removeRetainedReleases(host, manifest, purge)
 	}
-	configuration, err := releaseConfiguration(host, manifest.Current.ID)
-	if err != nil {
-		return UninstallReport{}, err
-	}
-	configuration = withProvisionedPaths(configuration, manifest)
+	configuration := configurationFromManifest(manifest)
 	if purge {
 		configuration = withContractFiles(configuration)
 	}

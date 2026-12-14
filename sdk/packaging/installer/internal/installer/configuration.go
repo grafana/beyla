@@ -7,8 +7,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -88,6 +90,21 @@ func payloadFileMode(name string) os.FileMode {
 		return 0o600
 	}
 	return 0o644
+}
+
+func configurationFromManifest(manifest Manifest) []configurationFile {
+	var files []configurationFile
+	for _, destination := range slices.Sorted(maps.Keys(manifest.SharedFileHashes)) {
+		files = append(files, configurationFile{destination: destination})
+	}
+	editable := slices.Sorted(maps.Keys(manifest.EditableFileHashes))
+	editable = append(editable, slices.Sorted(maps.Keys(manifest.NewDefaultHashes))...)
+	for _, destination := range editable {
+		if !hasDestination(files, destination) {
+			files = append(files, configurationFile{destination: destination, editable: true})
+		}
+	}
+	return withProvisionedPaths(files, manifest)
 }
 
 func withPayloadFiles(files []configurationFile, payload *Payload) []configurationFile {

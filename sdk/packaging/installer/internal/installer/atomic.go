@@ -21,7 +21,15 @@ func makeDirectories(path string, mode os.FileMode) error {
 	return nil
 }
 
+type fileOwner struct {
+	uid, gid int
+}
+
 func writeFileAtomically(path string, content []byte, mode os.FileMode) error {
+	return writeOwnedFileAtomically(path, content, mode, nil)
+}
+
+func writeOwnedFileAtomically(path string, content []byte, mode os.FileMode, owner *fileOwner) error {
 	if err := makeDirectories(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -36,6 +44,11 @@ func writeFileAtomically(path string, content []byte, mode os.FileMode) error {
 	}
 	if err := temporary.Close(); err != nil {
 		return err
+	}
+	if owner != nil {
+		if err := os.Chown(temporary.Name(), owner.uid, owner.gid); err != nil {
+			return err
+		}
 	}
 	if err := os.Chmod(temporary.Name(), mode); err != nil {
 		return err

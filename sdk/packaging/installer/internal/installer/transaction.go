@@ -3,6 +3,7 @@ package installer
 import (
 	"errors"
 	"os"
+	"syscall"
 )
 
 type transaction struct {
@@ -28,14 +29,16 @@ func (t *transaction) preserveFile(path string) error {
 		return err
 	}
 	mode := os.FileMode(0o644)
+	var owner *fileOwner
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
+		owner = ownerOf(info)
 	}
 	t.undo = append(t.undo, func() error {
 		if content == nil {
 			return removeIfPresent(path)
 		}
-		return writeFileAtomically(path, content, mode)
+		return writeOwnedFileAtomically(path, content, mode, owner)
 	})
 	return nil
 }
@@ -48,4 +51,12 @@ func (t *transaction) preserveSymlink(path string) {
 		}
 		return replaceSymlinkAtomically(path, target)
 	})
+}
+
+func ownerOf(info os.FileInfo) *fileOwner {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return nil
+	}
+	return &fileOwner{uid: int(stat.Uid), gid: int(stat.Gid)}
 }

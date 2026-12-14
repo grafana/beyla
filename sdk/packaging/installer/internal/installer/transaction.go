@@ -19,6 +19,10 @@ func (t *transaction) rollback() error {
 }
 
 func (t *transaction) preserveFile(path string) error {
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		t.preserveSymlink(path)
+		return nil
+	}
 	content, err := readFileIfPresent(path)
 	if err != nil {
 		return err

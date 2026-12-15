@@ -4,8 +4,8 @@ WORKDIR /build
 # Keep security updates in the pinned Alpine base's package set.
 # hadolint ignore=DL3018
 RUN apk add --no-cache curl jq
-COPY opentelemetry-operator/version.txt .
-COPY node.js/package.extra.json .
+COPY components/opentelemetry-operator/version.txt .
+COPY components/nodejs/package.extra.json .
 RUN OPERATOR_VERSION=$(cat version.txt) && \
     curl -sSfL "https://raw.githubusercontent.com/open-telemetry/opentelemetry-operator/v${OPERATOR_VERSION}/autoinstrumentation/nodejs/package.json" -o package-operator.json && \
     jq -s '.[0] + {dependencies: (.[0].dependencies + .[1].dependencies)}' \
@@ -16,10 +16,10 @@ FROM docker.io/library/node:26@sha256:7cac8c49096be811e6fd4b965ace0998580f863837
 
 WORKDIR /operator-build
 COPY --from=prepare-nodejs-deps /build/package.json .
-COPY node.js/tsconfig.json .
+COPY components/nodejs/tsconfig.json .
 
 RUN npm install
-COPY node.js/*.js .
+COPY components/nodejs/*.js .
 # Resolve the package export instead of relying on its internal build/src or dist layout.
 # Keep the resolved entrypoint and its sibling bundles together because the
 # injector wrapper patches the same utils module used by auto-instrumentation.

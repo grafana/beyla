@@ -11,6 +11,11 @@ import (
 )
 
 func extractArchive(compressed io.Reader, destination string) error {
+	root, err := os.OpenRoot(destination)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
 	decompressed, err := gzip.NewReader(compressed)
 	if err != nil {
 		return err
@@ -25,45 +30,49 @@ func extractArchive(compressed io.Reader, destination string) error {
 		if err != nil {
 			return err
 		}
-		if err := extractEntry(reader, header, destination); err != nil {
+		if err := extractEntry(reader, header, root); err != nil {
 			return fmt.Errorf("%s: %w", header.Name, err)
 		}
 	}
 }
 
-func extractEntry(reader io.Reader, header *tar.Header, destination string) error {
-	target, err := pathInside(destination, header.Name)
-	if err != nil {
-		return err
-	}
+func extractEntry(reader io.Reader, header *tar.Header, root *os.Root) error {
+	name := filepath.Clean(header.Name)
 	switch header.Typeflag {
 	case tar.TypeDir:
-		return makeDirectories(target, header.FileInfo().Mode().Perm())
+		return makeRootDirectories(root, name, header.FileInfo().Mode().Perm())
 	case tar.TypeReg:
-		return extractFile(reader, target, header.FileInfo().Mode().Perm())
+		return extractFile(reader, root, name, header.FileInfo().Mode().Perm())
 	case tar.TypeSymlink:
-		return extractSymlink(target, header.Linkname, destination)
+		return extractSymlink(root, name, header.Linkname)
 	}
 	return fmt.Errorf("unsupported entry type %c", header.Typeflag)
 }
 
-func pathInside(directory, name string) (string, error) {
-	target := filepath.Join(directory, name)
-	if !isInside(directory, target) {
-		return "", fmt.Errorf("escapes the destination")
+func makeRootDirectories(root *os.Root, name string, mode os.FileMode) error {
+	var created []string
+	for directory := name; directory != "."; directory = filepath.Dir(directory) {
+		if _, err := root.Lstat(directory); err == nil {
+			break
+		}
+		created = append(created, directory)
 	}
-	return target, nil
-}
-
-func isInside(directory, path string) bool {
-	return path == directory || strings.HasPrefix(path, directory+string(filepath.Separator))
-}
-
-func extractFile(reader io.Reader, target string, mode os.FileMode) error {
-	if err := makeDirectories(filepath.Dir(target), 0o755); err != nil {
+	if err := root.MkdirAll(name, mode); err != nil {
 		return err
 	}
-	file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	for _, directory := range created {
+		if err := root.Chmod(directory, mode); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func extractFile(reader io.Reader, root *os.Root, name string, mode os.FileMode) error {
+	if err := makeRootDirectories(root, filepath.Dir(name), 0o755); err != nil {
+		return err
+	}
+	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
@@ -74,18 +83,18 @@ func extractFile(reader io.Reader, target string, mode os.FileMode) error {
 	if err := file.Close(); err != nil {
 		return err
 	}
-	return os.Chmod(target, mode)
+	return root.Chmod(name, mode)
 }
 
-func extractSymlink(link, linkTarget, destination string) error {
+func extractSymlink(root *os.Root, name, linkTarget string) error {
 	if filepath.IsAbs(linkTarget) {
 		return fmt.Errorf("absolute symlink target %s", linkTarget)
 	}
-	if !isInside(destination, filepath.Join(filepath.Dir(link), linkTarget)) {
+	if resolved := filepath.Join(filepath.Dir(name), linkTarget); resolved == ".." || strings.HasPrefix(resolved, "../") {
 		return fmt.Errorf("symlink target escapes the destination")
 	}
-	if err := makeDirectories(filepath.Dir(link), 0o755); err != nil {
+	if err := makeRootDirectories(root, filepath.Dir(name), 0o755); err != nil {
 		return err
 	}
-	return os.Symlink(linkTarget, link)
+	return root.Symlink(linkTarget, name)
 }

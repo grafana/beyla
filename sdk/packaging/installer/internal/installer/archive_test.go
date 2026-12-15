@@ -95,3 +95,22 @@ func assertMode(t *testing.T, path string, expected os.FileMode) {
 		t.Fatalf("%s: got %v, want %v", path, info.Mode().Perm(), expected)
 	}
 }
+
+func TestExtractionCannotWriteThroughASymlinkChainOutOfTheDestination(t *testing.T) {
+	parent := t.TempDir()
+	destination := filepath.Join(parent, "extraction")
+	if err := os.Mkdir(destination, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	archive := buildArchive(t,
+		archiveEntry{name: "s", typeflag: tar.TypeSymlink, linkname: ".", mode: 0o777},
+		archiveEntry{name: "s/escape", typeflag: tar.TypeSymlink, linkname: "..", mode: 0o777},
+		archiveEntry{name: "escape/file", content: "x", mode: 0o644},
+	)
+	if err := extractArchive(bytes.NewReader(archive), destination); err == nil {
+		t.Fatal("expected an error")
+	}
+	if fileExists(filepath.Join(parent, "file")) {
+		t.Fatal("a file was written outside the destination")
+	}
+}

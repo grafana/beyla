@@ -344,11 +344,10 @@ present, as a precaution; run "alloy validate" as the service user to see it.
 Generic installs and upgrades never validate.
 
 "install --start" also enables and starts Alloy, or restarts it if it was
-running. The payload cannot ask for this. The installer records that it
-enabled the unit, and "uninstall" disables it only then; a unit the
-administrator enabled is never disabled, and "rollback" never changes it.
-Without --start nothing is enabled or started, and a running Alloy is
-restarted as before.
+running. The payload cannot ask for this. "uninstall" stops and disables the
+unit together with removing it, whoever enabled it, and "rollback" never
+changes it. Without --start nothing is enabled or started, and a running
+Alloy is restarted as before.
 
 "uninstall" keeps provisioned files, with a notice naming alloy.env when it
 holds credentials, and from then on the installer owns none of the

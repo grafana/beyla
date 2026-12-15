@@ -327,7 +327,6 @@ func (r *activationRun) enableAlloy() error {
 		return fmt.Errorf("enabling alloy: %w", err)
 	}
 	r.transaction.undo = append(r.transaction.undo, r.host.System.DisableAlloy)
-	r.activated.EnabledByInstaller = true
 	return nil
 }
 

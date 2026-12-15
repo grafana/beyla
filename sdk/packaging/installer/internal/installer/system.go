@@ -116,6 +116,9 @@ func (LinuxSystem) AlloyIsActive() bool {
 }
 
 func (LinuxSystem) StopAlloy() error {
+	if !commandExists("systemctl") {
+		return nil
+	}
 	return exec.Command("systemctl", "stop", "alloy.service").Run()
 }
 
@@ -136,6 +139,9 @@ func (LinuxSystem) EnableAlloy() error {
 }
 
 func (LinuxSystem) DisableAlloy() error {
+	if !commandExists("systemctl") {
+		return nil
+	}
 	return exec.Command("systemctl", "disable", "alloy.service").Run()
 }
 

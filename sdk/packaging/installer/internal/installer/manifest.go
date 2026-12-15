@@ -12,7 +12,6 @@ type Manifest struct {
 	Previous           ReleaseRef        `json:"previous"`
 	Releases           []string          `json:"releases"`
 	Provisioned        []string          `json:"provisioned"`
-	EnabledByInstaller bool              `json:"enabledByInstaller"`
 	EditableFileHashes map[string]string `json:"editableFileHashes"`
 	SharedFileHashes   map[string]string `json:"sharedFileHashes"`
 	NewDefaultHashes   map[string]string `json:"newDefaultHashes"`

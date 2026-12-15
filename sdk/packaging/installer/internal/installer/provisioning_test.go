@@ -275,10 +275,6 @@ func TestStartEnablesAndStartsAlloy(t *testing.T) {
 	if !system.enabled || !system.active || system.started != 1 {
 		t.Fatalf("enabled=%v active=%v started=%d", system.enabled, system.active, system.started)
 	}
-	manifest, _ := loadManifest(host)
-	if !manifest.EnabledByInstaller {
-		t.Fatal("the enablement was not recorded")
-	}
 }
 
 func TestInstallWithoutStartNeverEnablesOrStartsAlloy(t *testing.T) {
@@ -299,36 +295,36 @@ func TestStartRestartsARunningAlloyOnceAndDoesNotStartItAgain(t *testing.T) {
 	}
 }
 
-func TestAdministratorEnablementIsNeverRecordedOrUndone(t *testing.T) {
+func TestUninstallStopsAndDisablesTheUnitItRemoves(t *testing.T) {
 	host, system := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
 	system.enabled = true
-	mustInstallWith(t, host, "1-aaa", "one", InstallOptions{Start: true})
-	manifest, _ := loadManifest(host)
-	if manifest.EnabledByInstaller {
-		t.Fatal("recorded the administrator's enablement")
-	}
-	mustUninstall(t, host, false)
-	if system.disabled != 0 || !system.enabled {
-		t.Fatal("disabled a unit the installer did not enable")
-	}
-}
-
-func TestUninstallDisablesTheUnitTheInstallerEnabled(t *testing.T) {
-	host, system := testHost(t)
-	mustInstallWith(t, host, "1-aaa", "one", InstallOptions{Start: true})
+	system.active = true
 	mustUninstall(t, host, false)
 	if system.enabled || system.disabled != 1 || system.stopped != 1 {
 		t.Fatalf("enabled=%v disabled=%d stopped=%d", system.enabled, system.disabled, system.stopped)
 	}
 }
 
-func TestEnablementOwnershipSurvivesLaterInstallsWithoutStart(t *testing.T) {
+func TestUninstallStopsAUnitThatIsNotReportedActive(t *testing.T) {
 	host, system := testHost(t)
-	mustInstallWith(t, host, "1-aaa", "one", InstallOptions{Start: true})
-	mustInstall(t, host, "2-bbb", "two")
+	mustInstall(t, host, "1-aaa", "one")
+	system.active = false
 	mustUninstall(t, host, false)
-	if system.disabled != 1 {
-		t.Fatalf("disabled %d times", system.disabled)
+	if system.stopped != 1 {
+		t.Fatalf("stopped %d times", system.stopped)
+	}
+}
+
+func TestUninstallFailsWhenTheServiceCannotBeStopped(t *testing.T) {
+	host, system := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	system.stopFails = true
+	if _, err := Uninstall(host, false); err == nil {
+		t.Fatal("expected an error")
+	}
+	if !fileExists(host.Path(serviceUnit)) || !fileExists(host.ManifestPath()) || system.disabled != 0 {
+		t.Fatal("uninstall went on after the stop failed")
 	}
 }
 
@@ -505,7 +501,7 @@ func TestRetainedReleasesKeepNoConfigurationOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(manifest.Provisioned) != 0 || len(manifest.EditableFileHashes) != 0 || manifest.EnabledByInstaller || manifest.isInstalled() || !manifest.owns("1-aaa") {
+	if len(manifest.Provisioned) != 0 || len(manifest.EditableFileHashes) != 0 || manifest.isInstalled() || !manifest.owns("1-aaa") {
 		t.Fatalf("got %+v", manifest)
 	}
 }

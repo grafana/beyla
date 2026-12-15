@@ -22,6 +22,7 @@ type recordingSystem struct {
 	enabled       bool
 	enableFails   bool
 	startFails    bool
+	stopFails     bool
 	started       int
 	enabledCount  int
 	disabled      int
@@ -99,7 +100,13 @@ func (s *recordingSystem) RestartAlloy() error {
 	}
 	return nil
 }
-func (s *recordingSystem) StopAlloy() error { s.stopped++; return nil }
+func (s *recordingSystem) StopAlloy() error {
+	s.stopped++
+	if s.stopFails {
+		return fmt.Errorf("stop failed")
+	}
+	return nil
+}
 
 func testRelease(id string) Release {
 	return Release{Revision: strings.SplitN(id, "-", 2)[0], ID: id, Architecture: "arm64"}

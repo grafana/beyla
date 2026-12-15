@@ -38,8 +38,6 @@ service_environment() {
 service_has() { grep -qxF -- "$1" < <(service_environment); }
 service_lacks() { ! grep -qF -- "$1" < <(service_environment); }
 
-host_has_symlink() { in_host "test -L $1"; }
-
 build_image() {
   printf 'FROM ubuntu:24.04\nRUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv python3 >/dev/null\nSTOPSIGNAL SIGRTMIN+3\nCMD ["/sbin/init"]\n' |
     "$OCI_BIN" build -q -t "$IMAGE" - >/dev/null
@@ -121,12 +119,12 @@ main() {
 
   in_host '/root/generic-new uninstall'
   check "uninstall keeps the release that the injected shell still runs under" in_host 'ls /opt/grafana-opentelemetry | grep -q "^[0-9]"'
-  check "uninstall clears the configuration ownership of the retained manifest" in_host 'grep -q "\"provisioned\": null" /opt/grafana-opentelemetry/manifest.json && grep -q "\"enabledByInstaller\": false" /opt/grafana-opentelemetry/manifest.json && grep -q "\"editableFileHashes\": {}" /opt/grafana-opentelemetry/manifest.json'
+  check "uninstall clears the configuration ownership of the retained manifest" in_host 'grep -q "\"provisioned\": null" /opt/grafana-opentelemetry/manifest.json && grep -q "\"editableFileHashes\": {}" /opt/grafana-opentelemetry/manifest.json'
   check "uninstall keeps the credentials without --purge" in_host 'test -f /etc/grafana-opentelemetry/alloy.env'
   in_host '/root/generic-new uninstall --purge'
   check "a later purge, from a process that is not injected, removes the retained release" bash -c "! $OCI_BIN exec $NAME test -e /opt/grafana-opentelemetry"
   check "a later purge removes the configuration and the credentials" bash -c "! $OCI_BIN exec $NAME test -e /etc/grafana-opentelemetry"
-  check "uninstall disables the unit the installer enabled" bash -c "! $OCI_BIN exec $NAME test -L /etc/systemd/system/multi-user.target.wants/alloy.service"
+  check "uninstall disables the unit it removes" bash -c "! $OCI_BIN exec $NAME test -L /etc/systemd/system/multi-user.target.wants/alloy.service"
   in_host 'rm -rf /etc/grafana-opentelemetry'
 
   in_host '/root/generic-new install'
@@ -134,7 +132,7 @@ main() {
   in_host '/root/generic-new personalize --from /root/first --output /root/personalized-first-new'
   in_host '/root/personalized-first-new install --start'
   in_host '/root/generic-new uninstall --purge'
-  check "uninstall never disables a unit the administrator enabled" host_has_symlink /etc/systemd/system/multi-user.target.wants/alloy.service
+  check "uninstall disables the unit it removes, whoever enabled it" bash -c "! $OCI_BIN exec $NAME test -L /etc/systemd/system/multi-user.target.wants/alloy.service"
 
   if [ "$failures" -ne 0 ]; then
     echo "$failures check(s) failed"

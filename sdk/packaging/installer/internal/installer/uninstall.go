@@ -41,7 +41,7 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 	}
 	serviceIsOurs := alloyUnitIsOurs(host, manifest)
 	if serviceIsOurs {
-		if err := stopAndDisableAlloy(host, manifest); err != nil {
+		if err := stopAndDisableAlloy(host); err != nil {
 			return UninstallReport{}, err
 		}
 	}
@@ -103,16 +103,11 @@ func purgeContractFilesAndAlloyState(host Host) error {
 	return removeAlloyState(host)
 }
 
-func stopAndDisableAlloy(host Host, manifest Manifest) error {
-	if host.System.AlloyIsActive() {
-		if err := host.System.StopAlloy(); err != nil {
-			return err
-		}
+func stopAndDisableAlloy(host Host) error {
+	if err := host.System.StopAlloy(); err != nil {
+		return err
 	}
-	if manifest.EnabledByInstaller {
-		return host.System.DisableAlloy()
-	}
-	return nil
+	return host.System.DisableAlloy()
 }
 
 func keptCredentialFiles(host Host, purge bool) []string {

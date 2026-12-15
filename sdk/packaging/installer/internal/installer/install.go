@@ -264,7 +264,7 @@ func (r *activationRun) preserveState() error {
 }
 
 func (r *activationRun) writeConfiguration() error {
-	return writeConfiguration(r.host, r.configuration, r.activated)
+	return writeConfiguration(r.host, r.configuration, r.activated, r.request.options.Warnings)
 }
 
 func (r *activationRun) validateProvisionedConfiguration() error {

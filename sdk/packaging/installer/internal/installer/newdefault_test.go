@@ -1,24 +1,61 @@
 package installer
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 )
 
 const environmentConfig = "/etc/grafana-opentelemetry/env.conf"
 
-func TestUpgradeRefusesToReplaceANewDefaultTheAdministratorWrote(t *testing.T) {
+func TestUpgradeKeepsANewDefaultTheAdministratorWroteAndSaysSo(t *testing.T) {
 	host, _ := testHost(t)
 	mustInstall(t, host, "1-aaa", "one")
 	writeHostFile(t, host, environmentConfig, "edited\n")
 	writeHostFile(t, host, environmentConfig+".new", "ADMIN NOTES\n")
-	err := installError(t, host, "2-bbb")
-	if err == nil || !strings.Contains(err.Error(), environmentConfig+".new") {
-		t.Fatalf("got %v", err)
+	var warnings bytes.Buffer
+	if err := Install(host, testRelease("2-bbb"), testArchive(t, "two"), InstallOptions{Warnings: &warnings}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(warnings.String(), environmentConfig+".new") {
+		t.Fatalf("got %q", warnings.String())
 	}
 	assertEqual(t, readHostFile(t, host, environmentConfig+".new"), "ADMIN NOTES\n")
 	assertEqual(t, readHostFile(t, host, environmentConfig), "edited\n")
-	assertEqual(t, readManifest(t, host).Current.ID, "1-aaa")
+	assertEqual(t, readManifest(t, host).Current.ID, "2-bbb")
+}
+
+func TestUpgradeKeepsALinkedNewDefaultTheAdministratorCreated(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	writeHostFile(t, host, environmentConfig, "edited\n")
+	replaceWithLink(t, host, environmentConfig+".new", "/nowhere/env.conf.new")
+	mustInstall(t, host, "2-bbb", "two")
+	assertStillALink(t, host, environmentConfig+".new", "/nowhere/env.conf.new")
+}
+
+func TestPlainUninstallRemovesTheNewDefaultItWroteAndKeepsTheEditedFile(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	writeHostFile(t, host, environmentConfig, "edited\n")
+	mustInstall(t, host, "2-bbb", "two")
+	mustUninstall(t, host, false)
+	assertEqual(t, readHostFile(t, host, environmentConfig), "edited\n")
+	assertMissing(t, host, environmentConfig+".new")
+}
+
+func TestAFreshInstallAfterAPlainUninstallFindsNoForeignNewDefault(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	writeHostFile(t, host, environmentConfig, "edited\n")
+	mustInstall(t, host, "2-bbb", "two")
+	mustUninstall(t, host, false)
+	var warnings bytes.Buffer
+	if err := Install(host, testRelease("3-ccc"), testArchive(t, "three"), InstallOptions{Warnings: &warnings}); err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, warnings.String(), "")
+	assertEqual(t, readHostFile(t, host, environmentConfig+".new"), "OTEL_EXPORTER_OTLP_ENDPOINT=default-three\n")
 }
 
 func TestUpgradeReplacesTheNewDefaultItWrote(t *testing.T) {

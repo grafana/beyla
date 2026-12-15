@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -164,24 +165,24 @@ func hasDestination(files []configurationFile, destination string) bool {
 	return false
 }
 
-func writeConfiguration(host Host, files []configurationFile, manifest *Manifest) error {
+func writeConfiguration(host Host, files []configurationFile, manifest *Manifest, warnings io.Writer) error {
 	for _, file := range files {
-		if err := writeConfigurationFile(host, file, manifest); err != nil {
+		if err := writeConfigurationFile(host, file, manifest, warnings); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func writeConfigurationFile(host Host, file configurationFile, manifest *Manifest) error {
+func writeConfigurationFile(host Host, file configurationFile, manifest *Manifest, warnings io.Writer) error {
 	if !file.editable {
 		manifest.SharedFileHashes[file.destination] = hashOf(file.content)
 		return writeFileAtomically(host.Path(file.destination), file.content, 0o644)
 	}
-	return writeEditableFile(host.Path(file.destination), file, manifest)
+	return writeEditableFile(host.Path(file.destination), file, manifest, warnings)
 }
 
-func writeEditableFile(path string, file configurationFile, manifest *Manifest) error {
+func writeEditableFile(path string, file configurationFile, manifest *Manifest, warnings io.Writer) error {
 	existing, err := readFileIfPresent(path)
 	if err != nil {
 		return err
@@ -190,22 +191,25 @@ func writeEditableFile(path string, file configurationFile, manifest *Manifest) 
 		return writeProvisionedFile(path, file, manifest, existing)
 	}
 	if isSymlink(path) {
-		return writeNewDefault(path+newDefaultSuffix, file, manifest)
+		return writeNewDefault(path+newDefaultSuffix, file, manifest, warnings)
 	}
 	if existing == nil || bytes.Equal(existing, file.content) || (installerWrote(existing, *manifest, file.destination) && !manifest.isProvisioned(file.destination)) {
 		manifest.EditableFileHashes[file.destination] = hashOf(file.content)
 		return writeFileAtomically(path, file.content, file.permissions())
 	}
-	return writeNewDefault(path+newDefaultSuffix, file, manifest)
+	return writeNewDefault(path+newDefaultSuffix, file, manifest, warnings)
 }
 
-func writeNewDefault(path string, file configurationFile, manifest *Manifest) error {
+func writeNewDefault(path string, file configurationFile, manifest *Manifest, warnings io.Writer) error {
 	existing, err := readFileIfPresent(path)
 	if err != nil {
 		return err
 	}
-	if existing != nil && !bytes.Equal(existing, file.content) && !unchangedSinceInstall(existing, manifest.NewDefaultHashes[file.destination]) {
-		return fmt.Errorf("%s was not written by this installer; remove or rename it", file.destination+newDefaultSuffix)
+	if isSymlink(path) || existing != nil && !bytes.Equal(existing, file.content) && !unchangedSinceInstall(existing, manifest.NewDefaultHashes[file.destination]) {
+		if warnings != nil {
+			fmt.Fprintf(warnings, "warning: %s was not written by this installer and is kept, so the new default of %s was not written\n", file.destination+newDefaultSuffix, file.destination)
+		}
+		return nil
 	}
 	manifest.NewDefaultHashes[file.destination] = hashOf(file.content)
 	return writeFileAtomically(path, file.content, 0o644)
@@ -237,6 +241,13 @@ func removeConfiguration(host Host, files []configurationFile, manifest Manifest
 	var kept []string
 	for _, file := range files {
 		path := host.Path(file.destination)
+		foreignNewDefault, err := removeNewDefault(path+newDefaultSuffix, manifest.NewDefaultHashes[file.destination])
+		if err != nil {
+			return kept, err
+		}
+		if foreignNewDefault {
+			kept = append(kept, file.destination+newDefaultSuffix)
+		}
 		if file.editable && !includeEdited && (manifest.isProvisioned(file.destination) || userHasEdited(path, manifest.EditableFileHashes[file.destination])) {
 			continue
 		}
@@ -247,14 +258,16 @@ func removeConfiguration(host Host, files []configurationFile, manifest Manifest
 		if err := removeIfPresent(path); err != nil {
 			return kept, err
 		}
-		if userHasEdited(path+newDefaultSuffix, manifest.NewDefaultHashes[file.destination]) {
-			kept = append(kept, file.destination+newDefaultSuffix)
-		} else if err := removeIfPresent(path + newDefaultSuffix); err != nil {
-			return kept, err
-		}
 		removeEmptyParents(filepath.Dir(path), host.Path("/etc"))
 	}
 	return kept, nil
+}
+
+func removeNewDefault(path, recordedHash string) (bool, error) {
+	if userHasEdited(path, recordedHash) {
+		return true, nil
+	}
+	return false, removeIfPresent(path)
 }
 
 func userHasEdited(path, recordedHash string) bool {

@@ -33,7 +33,7 @@ func interruptedDuringActivation(t *testing.T, host Host, id, marker string) {
 		t.Fatal(err)
 	}
 	discarded := manifest.withHashesCopied()
-	if err := writeConfiguration(host, configuration, &discarded); err != nil {
+	if err := writeConfiguration(host, configuration, &discarded, nil); err != nil {
 		t.Fatal(err)
 	}
 }

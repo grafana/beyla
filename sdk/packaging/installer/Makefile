@@ -21,8 +21,9 @@ installer:
 	$(OCI_BIN) build --target installer \
 		--build-context sdk=$(abspath $(SDK_DIST)) --build-context configuration=$(abspath ../grafana-opentelemetry) \
 		--build-arg SDK_ARCH=$(SDK_ARCH) --build-arg REVISION=$(REVISION) --build-arg ALLOY_VERSION=$(ALLOY_VERSION) \
-		--output type=local,dest=$(abspath $(BUILD_ROOT)) .
-	mv $(BUILD_ROOT)/grafana-opentelemetry-installer $(BUILD_ROOT)/grafana-opentelemetry-installer_$(REVISION)_linux_$(SDK_ARCH)
+		--output type=local,dest=$(abspath $(BUILD_ROOT))/staging-$(SDK_ARCH) .
+	mv $(BUILD_ROOT)/staging-$(SDK_ARCH)/grafana-opentelemetry-installer $(BUILD_ROOT)/grafana-opentelemetry-installer_$(REVISION)_linux_$(SDK_ARCH)
+	rmdir $(BUILD_ROOT)/staging-$(SDK_ARCH)
 
 test:
 	cd internal/installer && go test ./...

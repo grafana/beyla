@@ -192,7 +192,9 @@ directory. Write it in its shortest form (no . or .. elements, repeated or trail
 slashes) with only letters, digits and / . _ + - : the dynamic
 linker splits /etc/ld.so.preload at spaces and colons and has no quoting, and
 systemd reads the unit's ExecStart specially, so the installer refuses any
-other prefix before it changes anything. The configuration goes to /etc, where
+other prefix before it changes anything, and it refuses a prefix that is, lies
+below or contains a directory the installer manages: /etc/grafana-opentelemetry,
+/etc/systemd/system, /var/lib/alloy and /var/lib/private/alloy. The configuration goes to /etc, where
 the injector reads it, and the injector is added to /etc/ld.so.preload without
 touching other entries.
 Alloy gets a systemd unit that, like the packages, is not enabled or started.
@@ -209,13 +211,20 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     uninstall the other installation. A symbolic link where the installer
     manages a file is always the administrator's, readable target or not: an
     install writes the new default of a configuration file beside it and
-    stops for anything else, and "uninstall" keeps and reports it.
+    stops for anything else, and "uninstall" keeps and reports it. A symbolic
+    /etc/ld.so.preload is never replaced or deleted: the installer stops and
+    says to edit its target. When systemd already loads alloy.service from a
+    file the installer did not write, such as one under /usr/lib/systemd/system,
+    install stops; this relies on systemctl, so a host without systemd is not
+    checked.
   * Trusted prefix. The injector library under the prefix is loaded into every
     process, so on the live host install and rollback refuse a prefix unless
     every directory on its path, symbolic links followed, and every symbolic
     link on it, is owned by root, and no directory can be written by its
     group or by others. A prefix below /tmp, a user's home directory or a
-    group-writable /usr/local is refused.
+    group-writable /usr/local is refused. "uninstall" requires the same, and
+    refuses a manifest that names a release which is not a plain directory name
+    below the prefix.
   * Permissions. Directories the installer creates are 0755 and files get the
     mode the installer gives them, whatever the umask of the user running it,
     so that Alloy's dynamic user and ordinary applications can read what they
@@ -364,6 +373,11 @@ administrator replaced or removed the unit, the service is left alone and the
 notice says so. "uninstall --purge" of a prefix that only keeps releases still
 in use removes the removable parts of it but not the configuration or Alloy's
 data when packages or another installation are present, as they may be theirs.
+"uninstall --purge" also keeps /var/lib/alloy when the unit is not the
+installer's, since that service may use it. If "uninstall" fails, for example
+because the service cannot be stopped, the preload entry has been removed
+before the files, so no process is pointed at a deleted library; run it again
+once the cause is gone.
 
 The SHA-256 detects corruption; it does not authenticate the payload. A
 personalized installer is not signed: its authenticity rests on the HTTPS

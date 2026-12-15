@@ -30,6 +30,7 @@ type recordingSystem struct {
 	validations   []validation
 
 	untrustedLocation bool
+	loadedUnit        string
 }
 
 type validation struct {
@@ -46,6 +47,8 @@ func (s *recordingSystem) RequireTrustedLocation(path string) error {
 }
 
 func (s *recordingSystem) AlloyIsEnabled() bool { return s.enabled }
+
+func (s *recordingSystem) LoadedAlloyUnit() string { return s.loadedUnit }
 
 func (s *recordingSystem) EnableAlloy() error {
 	if s.enableFails {

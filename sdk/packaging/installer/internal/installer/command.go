@@ -62,12 +62,36 @@ func validatePrefix(prefix string) error {
 	if filepath.Clean(prefix) != prefix {
 		return fmt.Errorf("prefix %q must be written in its shortest form, %q", prefix, filepath.Clean(prefix))
 	}
+	if managed := overlappingManagedDirectory(prefix); managed != "" {
+		return fmt.Errorf("prefix %q overlaps %s, which the installer manages; choose another directory", prefix, managed)
+	}
 	for _, character := range prefix {
 		if !isPrefixCharacter(character) {
 			return fmt.Errorf("prefix %q contains %q; use only letters, digits and / . _ + -", prefix, character)
 		}
 	}
 	return nil
+}
+
+var managedPaths = []string{
+	"/etc/grafana-opentelemetry",
+	"/etc/systemd/system",
+	"/etc/ld.so.preload",
+	"/var/lib/alloy",
+	"/var/lib/private/alloy",
+}
+
+func overlappingManagedDirectory(prefix string) string {
+	for _, managed := range managedPaths {
+		if isWithin(prefix, managed) || isWithin(managed, prefix) {
+			return managed
+		}
+	}
+	return ""
+}
+
+func isWithin(path, directory string) bool {
+	return path == directory || strings.HasPrefix(path, directory+"/")
 }
 
 func isPrefixCharacter(character rune) bool {
@@ -86,7 +110,7 @@ func uninstall(output io.Writer, host Host, purge bool) error {
 		fmt.Fprintf(output, "left in place because this installer did not write them, or they changed since: %v\n", report.KeptForeignFiles)
 	}
 	if report.PurgeSkipped != "" {
-		fmt.Fprintf(output, "the configuration and data were not purged, as they may belong to another installation: %s\n", report.PurgeSkipped)
+		fmt.Fprintf(output, "not everything was purged, as it may belong to another installation: %s\n", report.PurgeSkipped)
 	}
 	if report.ServiceLeftAlone {
 		fmt.Fprintln(output, "alloy.service was not stopped or disabled: its unit is not the one this installer wrote")

@@ -25,6 +25,9 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 		return UninstallReport{}, err
 	}
 	defer unlock()
+	if err := host.System.RequireTrustedLocation(host.Prefix); err != nil {
+		return UninstallReport{}, err
+	}
 	manifest, err := loadManifest(host)
 	if err != nil {
 		return UninstallReport{}, err
@@ -49,20 +52,27 @@ func Uninstall(host Host, purge bool) (UninstallReport, error) {
 	if err != nil {
 		return UninstallReport{KeptForeignFiles: foreign, ServiceLeftAlone: !serviceIsOurs}, err
 	}
-	if purge {
+	purgeSkipped := ""
+	if purge && serviceIsOurs {
 		if err := removeAlloyState(host); err != nil {
 			return UninstallReport{}, err
 		}
+	} else if purge {
+		purgeSkipped = "/var/lib/alloy was kept, because alloy.service is not the installer's and may use it"
 	}
 	if err := host.System.ReloadServiceManager(); err != nil {
 		return UninstallReport{}, err
 	}
 	retained, err := removeInstalledArtifacts(host, manifest)
-	return UninstallReport{RetainedReleases: retained, KeptCredentialFiles: keptCredentialFiles(host, purge), KeptForeignFiles: foreign, ServiceLeftAlone: !serviceIsOurs}, err
+	return UninstallReport{RetainedReleases: retained, KeptCredentialFiles: keptCredentialFiles(host, purge), KeptForeignFiles: foreign, ServiceLeftAlone: !serviceIsOurs, PurgeSkipped: purgeSkipped}, err
 }
 
 func alloyUnitIsOurs(host Host, manifest Manifest) bool {
-	content, err := readFileIfPresent(host.Path(alloyUnitDestination))
+	path := host.Path(alloyUnitDestination)
+	if isSymlink(path) {
+		return false
+	}
+	content, err := readFileIfPresent(path)
 	return err == nil && unchangedSinceInstall(content, manifest.SharedFileHashes[alloyUnitDestination])
 }
 

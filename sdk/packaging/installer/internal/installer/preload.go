@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -66,6 +67,9 @@ func updatePreloadFile(path string, change func(string) string) error {
 	updated := change(string(current))
 	if updated == string(current) {
 		return nil
+	}
+	if isSymlink(path) {
+		return fmt.Errorf("%s is a symbolic link and is left as it is; add or remove the injector entry in its target yourself", path)
 	}
 	if strings.TrimSpace(updated) == "" {
 		return os.Remove(path)

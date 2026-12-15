@@ -1,6 +1,9 @@
 package installer
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"fmt"
+)
 
 type ReleaseRef struct {
 	ID       string `json:"id"`
@@ -91,7 +94,12 @@ func loadManifest(host Host) (Manifest, error) {
 	if err != nil || content == nil {
 		return manifest, err
 	}
-	err = json.Unmarshal(content, &manifest)
+	if err = json.Unmarshal(content, &manifest); err != nil {
+		return manifest, err
+	}
+	if err = manifest.requireSafeReleaseIDs(); err != nil {
+		return Manifest{}, err
+	}
 	if manifest.EditableFileHashes == nil {
 		manifest.EditableFileHashes = map[string]string{}
 	}
@@ -101,7 +109,17 @@ func loadManifest(host Host) (Manifest, error) {
 	if manifest.NewDefaultHashes == nil {
 		manifest.NewDefaultHashes = map[string]string{}
 	}
-	return manifest, err
+	return manifest, nil
+}
+
+func (m Manifest) requireSafeReleaseIDs() error {
+	ids := append([]string{m.Previous.ID, m.Current.ID}, m.Releases...)
+	for _, id := range ids {
+		if id != "" && !isSafeReleaseID(id) {
+			return fmt.Errorf("the manifest names the release %q, which is not a valid release id; it was not written by this installer", id)
+		}
+	}
+	return nil
 }
 
 func saveManifest(host Host, manifest Manifest) error {

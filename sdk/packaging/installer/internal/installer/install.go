@@ -37,6 +37,9 @@ func Install(host Host, release Release, archive []byte, options InstallOptions)
 	if err := verifyPrefixOwnership(host); err != nil {
 		return err
 	}
+	if err := verifyNoForeignUnit(host); err != nil {
+		return err
+	}
 	if isDowngrade(manifest.Current, releaseRef(release)) && !options.Force {
 		return fmt.Errorf("revision %s is installed, %s would be a downgrade; use --force", manifest.Current.Revision, release.Revision)
 	}

@@ -3,6 +3,7 @@ package installer
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -15,6 +16,16 @@ func verifySingleInstallation(host Host) error {
 	}
 	if others := otherInstallationEntries(string(content), host.InjectorLibraryPath()); len(others) > 0 {
 		return fmt.Errorf("%s lists another installation: %s; only one installation per host is supported, uninstall it first", host.PreloadFile(), strings.Join(others, ", "))
+	}
+	return nil
+}
+
+func verifyNoForeignUnit(host Host) error {
+	if _, err := os.Lstat(host.Path(alloyUnitDestination)); err == nil {
+		return nil
+	}
+	if fragment := host.System.LoadedAlloyUnit(); fragment != "" {
+		return fmt.Errorf("systemd already loads alloy.service from %s, which this installer did not write; remove that service first", fragment)
 	}
 	return nil
 }

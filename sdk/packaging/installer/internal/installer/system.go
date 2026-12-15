@@ -40,6 +40,7 @@ type System interface {
 	RestartAlloy() error
 	StartAlloy() error
 	AlloyIsEnabled() bool
+	LoadedAlloyUnit() string
 	EnableAlloy() error
 	DisableAlloy() error
 	ValidateAlloyConfig(binary, config string, hideOutput bool) error
@@ -57,6 +58,7 @@ func (NoSystem) StopAlloy() error            { return nil }
 func (NoSystem) RestartAlloy() error         { return nil }
 func (NoSystem) StartAlloy() error           { return nil }
 func (NoSystem) AlloyIsEnabled() bool        { return false }
+func (NoSystem) LoadedAlloyUnit() string     { return "" }
 func (NoSystem) EnableAlloy() error          { return nil }
 func (NoSystem) DisableAlloy() error         { return nil }
 func (NoSystem) ValidateAlloyConfig(string, string, bool) error {
@@ -132,6 +134,30 @@ func (LinuxSystem) StartAlloy() error {
 
 func (LinuxSystem) AlloyIsEnabled() bool {
 	return commandExists("systemctl") && exec.Command("systemctl", "is-enabled", "--quiet", "alloy.service").Run() == nil
+}
+
+func (LinuxSystem) LoadedAlloyUnit() string {
+	if !commandExists("systemctl") {
+		return ""
+	}
+	output, err := exec.Command("systemctl", "show", "alloy.service", "-p", "LoadState", "-p", "FragmentPath").Output()
+	if err != nil {
+		return ""
+	}
+	return loadedFragmentPath(string(output))
+}
+
+func loadedFragmentPath(output string) string {
+	properties := map[string]string{}
+	for _, line := range strings.Split(output, "\n") {
+		if name, value, found := strings.Cut(line, "="); found {
+			properties[name] = value
+		}
+	}
+	if properties["LoadState"] != "loaded" {
+		return ""
+	}
+	return properties["FragmentPath"]
 }
 
 func (LinuxSystem) EnableAlloy() error {

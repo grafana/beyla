@@ -36,6 +36,8 @@ const (
 	// race ahead of it; polling lets the status converge instead of crashing.
 	ownPodLookupTimeout      = 90 * time.Second
 	ownPodLookupPollInterval = time.Second
+
+	stateConfigMapLabelSelector = "app.kubernetes.io/managed-by=beyla,app.kubernetes.io/component=injector-state"
 )
 
 // overridable for testing
@@ -44,7 +46,8 @@ var saNamespacePath = "/var/run/secrets/kubernetes.io/serviceaccount/namespace"
 // StateConfigMapWriter creates/updates a per-node ConfigMap holding the SDK
 // injection criteria and the deployments matched for restart. The ConfigMap is
 // owned by the Beyla DaemonSet so it is garbage-collected when Beyla is
-// uninstalled from the cluster.
+// uninstalled from the cluster. ConfigMaps of Nodes removed from the cluster
+// are deleted by CleanupOrphans.
 type StateConfigMapWriter struct {
 	logger     *slog.Logger
 	kubeClient kubernetes.Interface
@@ -66,8 +69,13 @@ func NewStateConfigMapWriter(ctxInfo *global.ContextInfo, ownPod *corev1.Pod) (*
 	}, nil
 }
 
-func (w *StateConfigMapWriter) Init(ctx context.Context) error {
+func (w *StateConfigMapWriter) Init(_ context.Context) error {
 	w.owner = w.findDaemonSetOwner()
+	if w.owner == nil {
+		// SDK injection mode requires Beyla to run as a DaemonSet: the state
+		// ConfigMaps are named after it and owned by it.
+		return fmt.Errorf("pod %s/%s is not owned by a DaemonSet", w.ownPod.Namespace, w.ownPod.Name)
+	}
 	return nil
 }
 
@@ -132,6 +140,90 @@ func (w *StateConfigMapWriter) Write(
 	}
 	w.logger.Debug("updated injector state ConfigMap",
 		"name", name, "namespace", w.ownPod.Namespace, "eligible", len(eligible))
+	return nil
+}
+
+// CleanupOrphans deletes the state ConfigMaps of the same DaemonSet whose Node
+// no longer exists. The DaemonSet owner reference only garbage-collects them
+// when Beyla is uninstalled, so without this a removed Node leaves its
+// ConfigMap behind forever.
+//
+// To keep the API load linear in the number of nodes, the ConfigMaps are
+// arranged in a ring sorted by node name and each Beyla pod only checks its
+// successors: it walks forward from its own node, deleting the ConfigMaps of
+// absent nodes, and stops at the first node that still exists (whose pod, or
+// one of its predecessors, is responsible for the rest of the ring).
+func (w *StateConfigMapWriter) CleanupOrphans(ctx context.Context) error {
+	siblings, err := w.siblingStateConfigMaps(ctx)
+	if err != nil || len(siblings) == 0 {
+		return err
+	}
+	// first successor of the own node in the ring
+	ownNode := w.ownPod.Spec.NodeName
+	start := sort.Search(len(siblings), func(i int) bool {
+		return siblings[i].Annotations[configmap.SelectorAnnotation] > ownNode
+	})
+
+	nodes := w.kubeClient.CoreV1().Nodes()
+	for i := range siblings {
+		cm := siblings[(start+i)%len(siblings)]
+		node := cm.Annotations[configmap.SelectorAnnotation]
+		_, err := nodes.Get(ctx, node, metav1.GetOptions{})
+		if err == nil {
+			return nil
+		}
+		if !apierrors.IsNotFound(err) {
+			return fmt.Errorf("get Node %s: %w", node, err)
+		}
+		if err := w.deleteOrphan(ctx, cm); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// siblingStateConfigMaps returns the state ConfigMaps that Beyla pods on other
+// nodes wrote, sorted by node name. It assumes a single Beyla DaemonSet per
+// namespace, so the ConfigMaps are not filtered by owner.
+func (w *StateConfigMapWriter) siblingStateConfigMaps(ctx context.Context) ([]*corev1.ConfigMap, error) {
+	ns := w.ownPod.Namespace
+	list, err := w.kubeClient.CoreV1().ConfigMaps(ns).List(ctx,
+		metav1.ListOptions{LabelSelector: stateConfigMapLabelSelector})
+	if err != nil {
+		return nil, fmt.Errorf("list injector state ConfigMaps in %s: %w", ns, err)
+	}
+	siblings := make([]*corev1.ConfigMap, 0, len(list.Items))
+	for i := range list.Items {
+		cm := &list.Items[i]
+		node := cm.Annotations[configmap.SelectorAnnotation]
+		if node == "" || node == w.ownPod.Spec.NodeName {
+			continue
+		}
+		siblings = append(siblings, cm)
+	}
+	sort.Slice(siblings, func(i, j int) bool {
+		return siblings[i].Annotations[configmap.SelectorAnnotation] <
+			siblings[j].Annotations[configmap.SelectorAnnotation]
+	})
+	return siblings, nil
+}
+
+func (w *StateConfigMapWriter) deleteOrphan(ctx context.Context, cm *corev1.ConfigMap) error {
+	// Preconditions avoid deleting a ConfigMap that a pod on a re-joined
+	// Node with the same name has rewritten since we listed it.
+	uid, rv := cm.UID, cm.ResourceVersion
+	err := w.kubeClient.CoreV1().ConfigMaps(cm.Namespace).Delete(ctx, cm.Name, metav1.DeleteOptions{
+		Preconditions: &metav1.Preconditions{UID: &uid, ResourceVersion: &rv},
+	})
+	switch {
+	case err == nil:
+		w.logger.Info("deleted injector state ConfigMap of absent Node", "name", cm.Name,
+			"namespace", cm.Namespace, "node", cm.Annotations[configmap.SelectorAnnotation])
+	case apierrors.IsNotFound(err), apierrors.IsConflict(err):
+		// already deleted by another pod, or rewritten in the meantime
+	default:
+		return fmt.Errorf("delete ConfigMap %s/%s: %w", cm.Namespace, cm.Name, err)
+	}
 	return nil
 }
 

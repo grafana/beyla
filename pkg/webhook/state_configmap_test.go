@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/fake"
 
@@ -705,4 +706,106 @@ func TestRulesFromDiscoveryInstrument(t *testing.T) {
 		require.Len(t, got, 3)
 	})
 
+}
+
+func makeStateConfigMap(ns, node string, ownerUID types.UID) *corev1.ConfigMap {
+	return &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      stateConfigMapName("beyla", node),
+			Namespace: ns,
+			UID:       types.UID("cm-uid-" + node),
+			Labels: map[string]string{
+				"app.kubernetes.io/managed-by": "beyla",
+				"app.kubernetes.io/component":  "injector-state",
+			},
+			Annotations:     map[string]string{configmap.SelectorAnnotation: node},
+			OwnerReferences: []metav1.OwnerReference{{Kind: "DaemonSet", Name: "beyla", UID: ownerUID}},
+		},
+	}
+}
+
+func makeNode(name string) *corev1.Node {
+	return &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name}}
+}
+
+func remainingStateConfigMapNodes(t *testing.T, client *fake.Clientset, ns string) []string {
+	t.Helper()
+	list, err := client.CoreV1().ConfigMaps(ns).List(t.Context(), metav1.ListOptions{})
+	require.NoError(t, err)
+	nodes := make([]string, 0, len(list.Items))
+	for i := range list.Items {
+		nodes = append(nodes, list.Items[i].Annotations[configmap.SelectorAnnotation])
+	}
+	return nodes
+}
+
+func TestCleanupOrphans(t *testing.T) {
+	const ns = "beyla-system"
+	dsUID := types.UID("ds-uid")
+	dsOwnerRef := metav1.OwnerReference{APIVersion: "apps/v1", Kind: "DaemonSet", Name: "beyla", UID: dsUID}
+
+	newWriter := func(t *testing.T, ownNode string, objs ...runtime.Object) (*StateConfigMapWriter, *fake.Clientset) {
+		t.Helper()
+		pod := makePod("beyla-"+ownNode, ns, ownNode, "abc123", []metav1.OwnerReference{dsOwnerRef})
+		client := fake.NewSimpleClientset(objs...)
+		w := newTestWriter(client, pod)
+		require.NoError(t, w.Init(t.Context()))
+		return w, client
+	}
+
+	// Nodes b, c and e were removed from the cluster
+	objs := []runtime.Object{
+		makeNode("a"), makeNode("d"),
+		makeStateConfigMap(ns, "a", dsUID),
+		makeStateConfigMap(ns, "b", dsUID),
+		makeStateConfigMap(ns, "c", dsUID),
+		makeStateConfigMap(ns, "d", dsUID),
+		makeStateConfigMap(ns, "e", dsUID),
+	}
+
+	t.Run("deletes successors of absent nodes until an existing node", func(t *testing.T) {
+		w, client := newWriter(t, "a", objs...)
+		require.NoError(t, w.CleanupOrphans(t.Context()))
+		// e is d's responsibility
+		assert.ElementsMatch(t, []string{"a", "d", "e"}, remainingStateConfigMapNodes(t, client, ns))
+	})
+
+	t.Run("wraps around the ring", func(t *testing.T) {
+		w, client := newWriter(t, "d", objs...)
+		require.NoError(t, w.CleanupOrphans(t.Context()))
+		// stops at a, so b and c are a's responsibility
+		assert.ElementsMatch(t, []string{"a", "b", "c", "d"}, remainingStateConfigMapNodes(t, client, ns))
+	})
+
+	t.Run("all pods together remove every orphan", func(t *testing.T) {
+		wa, client := newWriter(t, "a", objs...)
+		wd := newTestWriter(client, makePod("beyla-d", ns, "d", "abc123", []metav1.OwnerReference{dsOwnerRef}))
+		require.NoError(t, wd.Init(t.Context()))
+		require.NoError(t, wa.CleanupOrphans(t.Context()))
+		require.NoError(t, wd.CleanupOrphans(t.Context()))
+		assert.ElementsMatch(t, []string{"a", "d"}, remainingStateConfigMapNodes(t, client, ns))
+	})
+
+	t.Run("works before the own ConfigMap has been written", func(t *testing.T) {
+		w, client := newWriter(t, "c2", makeNode("c2"), makeNode("a"),
+			makeStateConfigMap(ns, "a", dsUID), makeStateConfigMap(ns, "d", dsUID))
+		require.NoError(t, w.CleanupOrphans(t.Context()))
+		assert.ElementsMatch(t, []string{"a"}, remainingStateConfigMapNodes(t, client, ns))
+	})
+
+	t.Run("ignores ConfigMaps without node or of the own node", func(t *testing.T) {
+		noNode := makeStateConfigMap(ns, "y", dsUID)
+		noNode.Annotations = nil
+		// the own node is gone too (e.g. being drained): never delete the own CM
+		w, client := newWriter(t, "z", noNode, makeStateConfigMap(ns, "z", dsUID))
+		require.NoError(t, w.CleanupOrphans(t.Context()))
+		assert.ElementsMatch(t, []string{"", "z"}, remainingStateConfigMapNodes(t, client, ns))
+	})
+}
+
+func TestStateConfigMapWriter_NoDaemonSetOwner(t *testing.T) {
+	pod := makePod("beyla-xyz", "beyla-system", "node-1", "abc123", nil)
+	w := newTestWriter(fake.NewSimpleClientset(pod), pod)
+
+	require.Error(t, w.Init(t.Context()))
 }

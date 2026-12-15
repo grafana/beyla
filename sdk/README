@@ -206,7 +206,10 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     wrote last (a file identical to what it would write now counts as its own,
     so an interrupted install can be repeated). "uninstall" leaves any such
     file in place and says so. There is no override: remove the files, or
-    uninstall the other installation.
+    uninstall the other installation. A symbolic link where the installer
+    manages a file is always the administrator's, readable target or not: an
+    install writes the new default of a configuration file beside it and
+    stops for anything else, and "uninstall" keeps and reports it.
   * Trusted prefix. The injector library under the prefix is loaded into every
     process, so on the live host install and rollback refuse a prefix unless
     every directory on its path, symbolic links followed, and every symbolic

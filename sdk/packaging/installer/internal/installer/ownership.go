@@ -39,7 +39,7 @@ func verifySharedFiles(host Host, manifest Manifest, files []configurationFile) 
 		if err != nil {
 			return err
 		}
-		if existing != nil && !bytes.Equal(existing, file.content) && !unchangedSinceInstall(existing, manifest.SharedFileHashes[file.destination]) {
+		if isSymlink(host.Path(file.destination)) || existing != nil && !bytes.Equal(existing, file.content) && !unchangedSinceInstall(existing, manifest.SharedFileHashes[file.destination]) {
 			foreign = append(foreign, file.destination)
 		}
 	}

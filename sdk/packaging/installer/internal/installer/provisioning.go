@@ -30,7 +30,7 @@ func rejectConflictingFiles(host Host, manifest Manifest, payload *Payload) erro
 		if err != nil {
 			return err
 		}
-		if existing != nil && !installerWrote(existing, manifest, destination) {
+		if isSymlink(host.Path(destination)) || existing != nil && !installerWrote(existing, manifest, destination) {
 			conflicting = append(conflicting, name)
 		}
 	}

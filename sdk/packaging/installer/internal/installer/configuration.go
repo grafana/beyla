@@ -189,6 +189,9 @@ func writeEditableFile(path string, file configurationFile, manifest *Manifest) 
 	if file.provisioned {
 		return writeProvisionedFile(path, file, manifest, existing)
 	}
+	if isSymlink(path) {
+		return writeNewDefault(path+newDefaultSuffix, file, manifest)
+	}
 	if existing == nil || bytes.Equal(existing, file.content) || (installerWrote(existing, *manifest, file.destination) && !manifest.isProvisioned(file.destination)) {
 		manifest.EditableFileHashes[file.destination] = hashOf(file.content)
 		return writeFileAtomically(path, file.content, file.permissions())
@@ -255,8 +258,16 @@ func removeConfiguration(host Host, files []configurationFile, manifest Manifest
 }
 
 func userHasEdited(path, recordedHash string) bool {
+	if isSymlink(path) {
+		return true
+	}
 	content, err := readFileIfPresent(path)
 	return err == nil && content != nil && !unchangedSinceInstall(content, recordedHash)
+}
+
+func isSymlink(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode()&os.ModeSymlink != 0
 }
 
 func removeIfPresent(path string) error {

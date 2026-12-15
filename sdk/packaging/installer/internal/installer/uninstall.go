@@ -104,6 +104,9 @@ func replacementInstallation(host Host) string {
 	if packages := host.System.InstalledPackages(); len(packages) > 0 {
 		return "packages are installed: " + strings.Join(packages, ", ")
 	}
+	if fragment := host.System.LoadedAlloyUnit(); fragment != "" {
+		return "systemd loads alloy.service from " + fragment
+	}
 	content, err := readFileIfPresent(host.PreloadFile())
 	if err != nil {
 		return err.Error()
@@ -144,13 +147,18 @@ func removeAlloyState(host Host) error {
 	return nil
 }
 
+func serviceUnitRunsFrom(host Host, id string) bool {
+	content, _ := readFileIfPresent(host.Path(alloyUnitDestination))
+	return strings.Contains(string(content), host.ReleasePath(id)+"/")
+}
+
 func removeInstalledArtifacts(host Host, manifest Manifest) ([]string, error) {
 	if err := removeInterruptedExtractions(host); err != nil {
 		return nil, err
 	}
 	var retained []string
 	for _, id := range manifest.Releases {
-		if host.System.ReleaseInUse(host.ReleasePath(id)) {
+		if host.System.ReleaseInUse(host.ReleasePath(id)) || serviceUnitRunsFrom(host, id) {
 			retained = append(retained, id)
 		} else if err := os.RemoveAll(host.VersionDirectory(id)); err != nil {
 			return retained, err

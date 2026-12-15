@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -30,10 +31,16 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	if err := flags.Parse(arguments[1:]); err != nil {
 		return err
 	}
+	if flags.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q; options go after the command", flags.Arg(0))
+	}
 	if err := validatePrefix(*prefix); err != nil {
 		return err
 	}
 	host := NewHost(*prefix)
+	if err := verifyPrefixLocation(host); err != nil {
+		return err
+	}
 	switch command {
 	case "personalize":
 		return personalize(*sourceDirectory, *outputPath)
@@ -62,7 +69,7 @@ func validatePrefix(prefix string) error {
 	if filepath.Clean(prefix) != prefix {
 		return fmt.Errorf("prefix %q must be written in its shortest form, %q", prefix, filepath.Clean(prefix))
 	}
-	if managed := overlappingManagedDirectory(prefix); managed != "" {
+	if managed := overlappingManagedDirectory(prefix, managedPaths); managed != "" {
 		return fmt.Errorf("prefix %q overlaps %s, which the installer manages; choose another directory", prefix, managed)
 	}
 	for _, character := range prefix {
@@ -81,7 +88,7 @@ var managedPaths = []string{
 	"/var/lib/private/alloy",
 }
 
-func overlappingManagedDirectory(prefix string) string {
+func overlappingManagedDirectory(prefix string, managedPaths []string) string {
 	for _, managed := range managedPaths {
 		if isWithin(prefix, managed) || isWithin(managed, prefix) {
 			return managed
@@ -104,7 +111,7 @@ func isPrefixCharacter(character rune) bool {
 func uninstall(output io.Writer, host Host, purge bool) error {
 	report, err := Uninstall(host, purge)
 	if len(report.RetainedReleases) > 0 {
-		fmt.Fprintf(output, "left in place because running processes still use them: %v\n", report.RetainedReleases)
+		fmt.Fprintf(output, "left in place because running processes or the Alloy service still use them: %v\n", report.RetainedReleases)
 	}
 	if len(report.KeptForeignFiles) > 0 {
 		fmt.Fprintf(output, "left in place because this installer did not write them, or they changed since: %v\n", report.KeptForeignFiles)
@@ -213,4 +220,47 @@ func printPayload(output io.Writer) error {
 	compressedSize := self.info.Size() - self.originalLength - payloadFooterSize
 	_, err = fmt.Fprintf(output, "payload version %d, %d bytes compressed: %s\noriginal executable length: %d\n", payloadVersion, compressedSize, strings.Join(self.payload.names(), " "), self.originalLength)
 	return err
+}
+
+func verifyPrefixLocation(host Host) error {
+	if err := requirePlainPrefix(host); err != nil {
+		return err
+	}
+	if managed := overlappingManagedDirectory(host.Prefix, resolvedManagedPaths(host)); managed != "" {
+		return fmt.Errorf("prefix %q overlaps %s, which the installer manages; choose another directory", host.Prefix, managed)
+	}
+	return nil
+}
+
+func requirePlainPrefix(host Host) error {
+	current, shown := host.Root, ""
+	for _, element := range strings.Split(strings.Trim(host.Prefix, "/"), "/") {
+		current, shown = filepath.Join(current, element), shown+"/"+element
+		info, err := os.Lstat(current)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%s is a symbolic link; the prefix must not contain symbolic links", shown)
+		}
+	}
+	return nil
+}
+
+func resolvedManagedPaths(host Host) []string {
+	root, err := filepath.EvalSymlinks(host.Root)
+	if err != nil {
+		return managedPaths
+	}
+	resolved := slices.Clone(managedPaths)
+	for _, managed := range managedPaths {
+		target, err := filepath.EvalSymlinks(host.Path(managed))
+		if relative, relErr := filepath.Rel(root, target); err == nil && relErr == nil {
+			resolved = append(resolved, "/"+relative)
+		}
+	}
+	return resolved
 }

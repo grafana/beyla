@@ -180,3 +180,140 @@ func TestAFailedUninstallNeverLeavesAPreloadEntryForAMissingLibrary(t *testing.T
 	mustUninstall(t, host, false)
 	assertMissing(t, host, host.Prefix)
 }
+
+func TestInstallRejectsLeftoverArgumentsBeforeChangingTheHost(t *testing.T) {
+	root := t.TempDir()
+	_, err := installCommand(t, writeExecutable(t, genericExecutable).Name(), root, "typo", "--prefix", "/opt/other")
+	if err == nil || !strings.Contains(err.Error(), `unexpected argument "typo"`) {
+		t.Fatalf("got %v", err)
+	}
+	entries, _ := os.ReadDir(root)
+	if len(entries) != 0 {
+		t.Fatalf("the host was changed: %v", entries)
+	}
+}
+
+func TestRollbackRefusesAServiceSystemdLoadsFromElsewhere(t *testing.T) {
+	host, system := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	mustInstall(t, host, "2-bbb", "two")
+	if err := os.Remove(host.Path(serviceUnit)); err != nil {
+		t.Fatal(err)
+	}
+	system.loadedUnit = "/usr/lib/systemd/system/alloy.service"
+	if err := Rollback(host, nil); err == nil || !strings.Contains(err.Error(), "/usr/lib/systemd/system/alloy.service") {
+		t.Fatalf("got %v", err)
+	}
+	assertMissing(t, host, serviceUnit)
+	target, _ := os.Readlink(host.CurrentLink())
+	assertEqual(t, target, "2-bbb")
+}
+
+func TestAManifestListingAnEmptyReleaseIsNotTrusted(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	manifest := readManifest(t, host)
+	manifest.Releases = append(manifest.Releases, "")
+	if err := saveManifest(host, manifest); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Uninstall(host, false); err == nil || !strings.Contains(err.Error(), "empty release") {
+		t.Fatalf("got %v", err)
+	}
+	if !fileExists(host.VersionDirectory("1-aaa")) {
+		t.Fatal("the prefix was damaged")
+	}
+}
+
+func TestALaterPurgeKeepsTheStateOfAServiceThatReplacedOurs(t *testing.T) {
+	host, system := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	system.inUse = map[string]bool{host.ReleasePath("1-aaa"): true}
+	report, err := Uninstall(host, false)
+	if err != nil || len(report.RetainedReleases) != 1 {
+		t.Fatalf("%+v, %v", report, err)
+	}
+	writeHostFile(t, host, "/var/lib/alloy/data", "live")
+	system.loadedUnit = "/usr/lib/systemd/system/alloy.service"
+	report, err = Uninstall(host, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertEqual(t, readHostFile(t, host, "/var/lib/alloy/data"), "live")
+	if !strings.Contains(report.PurgeSkipped, "/usr/lib/systemd/system/alloy.service") {
+		t.Fatalf("got %+v", report)
+	}
+}
+
+func TestAFailedStartStillStopsTheService(t *testing.T) {
+	host, system := testHost(t)
+	system.startFails = true
+	if err := installWithOptions(t, host, "1-aaa", "one", InstallOptions{Start: true}); err == nil {
+		t.Fatal("expected an error")
+	}
+	if system.stopped != 1 {
+		t.Fatalf("stopped=%d", system.stopped)
+	}
+}
+
+func TestUninstallKeepsAReleaseTheServiceUnitStillRunsFrom(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	unit := readHostFile(t, host, serviceUnit)
+	writeHostFile(t, host, serviceUnit, unit+"# changed by the administrator\n")
+	report, err := Uninstall(host, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.RetainedReleases) != 1 || !fileExists(host.VersionDirectory("1-aaa")) {
+		t.Fatalf("%+v", report)
+	}
+}
+
+func TestUninstallRemovesAReleaseNothingStillRunsFrom(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	mustUninstall(t, host, false)
+	assertMissing(t, host, host.Prefix)
+}
+
+func TestThePrefixMayNotContainSymbolicLinks(t *testing.T) {
+	host, _ := testHost(t)
+	state := host.Path("/var/lib/alloy")
+	if err := os.MkdirAll(state, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(host.Path("/opt"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(state, host.Path("/opt/otel")); err != nil {
+		t.Fatal(err)
+	}
+	for _, prefix := range []string{"/opt/otel", "/opt/otel/inner"} {
+		host.Prefix = prefix
+		if err := verifyPrefixLocation(host); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+			t.Errorf("%s: got %v", prefix, err)
+		}
+	}
+	host.Prefix = "/opt/plain"
+	if err := verifyPrefixLocation(host); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestThePrefixMayNotLieInsideAManagedDirectoryReachedThroughALink(t *testing.T) {
+	host, _ := testHost(t)
+	if err := os.MkdirAll(host.Path("/srv/state"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(host.Path("/var/lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(host.Path("/srv/state"), host.Path("/var/lib/alloy")); err != nil {
+		t.Fatal(err)
+	}
+	host.Prefix = "/srv/state/otel"
+	if err := verifyPrefixLocation(host); err == nil || !strings.Contains(err.Error(), "overlaps") {
+		t.Fatalf("got %v", err)
+	}
+}

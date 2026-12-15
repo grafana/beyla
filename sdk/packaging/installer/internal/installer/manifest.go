@@ -3,6 +3,7 @@ package installer
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 type ReleaseRef struct {
@@ -113,6 +114,9 @@ func loadManifest(host Host) (Manifest, error) {
 }
 
 func (m Manifest) requireSafeReleaseIDs() error {
+	if slices.Contains(m.Releases, "") {
+		return fmt.Errorf("the manifest lists an empty release; it was not written by this installer")
+	}
 	ids := append([]string{m.Previous.ID, m.Current.ID}, m.Releases...)
 	for _, id := range ids {
 		if id != "" && !isSafeReleaseID(id) {

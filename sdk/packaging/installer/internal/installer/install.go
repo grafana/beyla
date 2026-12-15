@@ -101,6 +101,9 @@ func Rollback(host Host, warnings io.Writer) error {
 	if err := host.System.RequireTrustedLocation(host.Prefix); err != nil {
 		return err
 	}
+	if err := verifyNoForeignUnit(host); err != nil {
+		return err
+	}
 	manifest, err := loadManifest(host)
 	if err != nil {
 		return err
@@ -315,10 +318,10 @@ func (r *activationRun) startAlloy() error {
 	if r.alloyWasRunning {
 		return nil
 	}
+	r.transaction.undo = append(r.transaction.undo, r.host.System.StopAlloy)
 	if err := r.host.System.StartAlloy(); err != nil {
 		return fmt.Errorf("starting alloy: %w", err)
 	}
-	r.transaction.undo = append(r.transaction.undo, r.host.System.StopAlloy)
 	return nil
 }
 

@@ -194,11 +194,7 @@ linker splits /etc/ld.so.preload at spaces and colons and has no quoting, and
 systemd reads the unit's ExecStart specially, so the installer refuses any
 other prefix before it changes anything. The configuration goes to /etc, where
 the injector reads it, and the injector is added to /etc/ld.so.preload without
-touching other entries. --root DIR treats DIR as the root of the host, for
-building an image: the real root, however it is written (/., a symlink to /),
-is the live host, with the checks against installed packages and the systemd
-operations; any other directory is only written to, and must be a name that
-exists or a path without "..".
+touching other entries.
 Alloy gets a systemd unit that, like the packages, is not enabled or started.
 
   * Ownership. The installer owns only what the manifest records. It refuses
@@ -216,8 +212,7 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     every directory on its path, symbolic links followed, and every symbolic
     link on it, is owned by root, and no directory can be written by its
     group or by others. A prefix below /tmp, a user's home directory or a
-    group-writable /usr/local is refused. Staging into another root does not
-    check this.
+    group-writable /usr/local is refused.
   * Permissions. Directories the installer creates are 0755 and files get the
     mode the installer gives them, whatever the umask of the user running it,
     so that Alloy's dynamic user and ordinary applications can read what they
@@ -340,8 +335,7 @@ present, as a precaution; run "alloy validate" as the service user to see it.
 Generic installs and upgrades never validate.
 
 "install --start" also enables and starts Alloy, or restarts it if it was
-running, and is refused with --root, which has no service manager. The
-payload cannot ask for this. The installer records that it
+running. The payload cannot ask for this. The installer records that it
 enabled the unit, and "uninstall" disables it only then; a unit the
 administrator enabled is never disabled, and "rollback" never changes it.
 Without --start nothing is enabled or started, and a running Alloy is

@@ -20,7 +20,6 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 		return usageError()
 	}
 	command, flags := arguments[0], flag.NewFlagSet(arguments[0], flag.ContinueOnError)
-	root := flags.String("root", "/", "directory to treat as the root of the host")
 	prefix := flags.String("prefix", DefaultPrefix, "installation directory")
 	purge := flags.Bool("purge", false, "uninstall: also remove edited configuration and data")
 	force := flags.Bool("force", false, "install: allow a downgrade")
@@ -34,19 +33,13 @@ func Run(arguments []string, archive, releaseJSON []byte, output io.Writer) erro
 	if err := validatePrefix(*prefix); err != nil {
 		return err
 	}
-	host, err := NewHost(*root, *prefix)
-	if err != nil {
-		return err
-	}
+	host := NewHost(*prefix)
 	switch command {
 	case "personalize":
 		return personalize(*sourceDirectory, *outputPath)
 	case "payload":
 		return printPayload(output)
 	case "install":
-		if *start && host.Root != "/" {
-			return fmt.Errorf("--start cannot be used with --root: a staging root has no service manager")
-		}
 		return install(output, host, release, archive, InstallOptions{Force: *force, Start: *start})
 	case "rollback":
 		return Rollback(host, output)
@@ -105,7 +98,7 @@ func uninstall(output io.Writer, host Host, purge bool) error {
 }
 
 func usageError() error {
-	return fmt.Errorf("usage: installer install|rollback|uninstall|files|version|status|payload|personalize [--prefix DIR] [--root DIR] [--purge] [--force] [--start] [--from DIR --output FILE]")
+	return fmt.Errorf("usage: installer install|rollback|uninstall|files|version|status|payload|personalize [--prefix DIR] [--purge] [--force] [--start] [--from DIR --output FILE]")
 }
 
 func printVersion(output io.Writer, release Release) error {

@@ -69,10 +69,12 @@ func installCommand(t *testing.T, executablePath, root string, extra ...string) 
 	t.Helper()
 	previous := selfExecutable
 	selfExecutable = executablePath
-	t.Cleanup(func() { selfExecutable = previous })
+	previousRoot := hostRoot
+	hostRoot = root
+	t.Cleanup(func() { selfExecutable, hostRoot = previous, previousRoot })
 	release := fmt.Sprintf(`{"revision":"1","id":"1-aaa","architecture":%q}`, runtime.GOARCH)
 	var output bytes.Buffer
-	err := Run(append([]string{"install", "--root", root}, extra...), testArchive(t, "one"), []byte(release), &output)
+	err := Run(append([]string{"install"}, extra...), testArchive(t, "one"), []byte(release), &output)
 	return output.String(), err
 }
 
@@ -162,17 +164,5 @@ func TestInstallRejectsAnUnsupportedPrefixBeforeChangingTheHost(t *testing.T) {
 	entries, readErr := os.ReadDir(root)
 	if readErr != nil || len(entries) != 0 {
 		t.Fatalf("the host was changed: %v, %v", entries, readErr)
-	}
-}
-
-func TestStartIsRejectedForAStagingRootBeforeChangingIt(t *testing.T) {
-	root := t.TempDir()
-	_, err := installCommand(t, writeExecutable(t, genericExecutable).Name(), root, "--start")
-	if err == nil || !strings.Contains(err.Error(), "--start") {
-		t.Fatalf("got %v", err)
-	}
-	entries, readErr := os.ReadDir(root)
-	if readErr != nil || len(entries) != 0 {
-		t.Fatalf("the root was changed: %v, %v", entries, readErr)
 	}
 }

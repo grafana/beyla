@@ -200,3 +200,52 @@ func TestRemovingInterruptedExtractionsRequiresTheManifestOfTheInstaller(t *test
 	}
 	assertEqual(t, readHostFile(t, host, DefaultPrefix+"/.extract-123456/user-file"), "keep")
 }
+
+func interruptedAfterActivation(t *testing.T, host Host) {
+	t.Helper()
+	interruptedAfterExtraction(t, host, "1-aaa", "one")
+	if err := replaceSymlinkAtomically(host.CurrentLink(), "1-aaa"); err != nil {
+		t.Fatal(err)
+	}
+	if err := addPreloadEntry(host); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUninstallRefusesAFirstInstallInterruptedAfterItWasActivated(t *testing.T) {
+	host, _ := testHost(t)
+	interruptedAfterActivation(t, host)
+	_, err := Uninstall(host, true)
+	if err == nil || !strings.Contains(err.Error(), "run the same install again") {
+		t.Fatalf("got %v", err)
+	}
+	if !fileExists(host.CurrentLink()) || !fileExists(host.VersionDirectory("1-aaa")) || !fileExists(host.PreloadFile()) {
+		t.Fatal("uninstall removed part of an activated installation")
+	}
+}
+
+func TestUninstallRefusesWhenOnlyTheCurrentLinkOrOnlyThePreloadEntryRemains(t *testing.T) {
+	for _, partial := range []string{"current", "preload"} {
+		host, _ := testHost(t)
+		interruptedAfterExtraction(t, host, "1-aaa", "one")
+		if partial == "current" {
+			if err := replaceSymlinkAtomically(host.CurrentLink(), "1-aaa"); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := addPreloadEntry(host); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Uninstall(host, false); err == nil {
+			t.Errorf("%s: uninstall went on", partial)
+		}
+	}
+}
+
+func TestTheInterruptedInstallCanBeCompletedAndThenUninstalled(t *testing.T) {
+	host, _ := testHost(t)
+	interruptedAfterActivation(t, host)
+	mustInstall(t, host, "1-aaa", "one")
+	mustUninstall(t, host, false)
+	assertMissing(t, host, host.PrefixDirectory())
+	assertMissing(t, host, host.PreloadFile())
+}

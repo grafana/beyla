@@ -70,6 +70,9 @@ func removeRetainedReleases(host Host, manifest Manifest, purge bool) (Uninstall
 	if len(manifest.Releases) == 0 {
 		return UninstallReport{}, fmt.Errorf("not installed under %s", host.Prefix)
 	}
+	if installWasInterruptedAfterActivation(host) {
+		return UninstallReport{}, fmt.Errorf("an install under %s was interrupted after it had been activated; run the same install again to complete it, then uninstall", host.Prefix)
+	}
 	skipped := ""
 	if purge {
 		if skipped = replacementInstallation(host); skipped == "" {
@@ -80,6 +83,11 @@ func removeRetainedReleases(host Host, manifest Manifest, purge bool) (Uninstall
 	}
 	retained, err := removeInstalledArtifacts(host, manifest)
 	return UninstallReport{RetainedReleases: retained, PurgeSkipped: skipped}, err
+}
+
+func installWasInterruptedAfterActivation(host Host) bool {
+	content, _ := readFileIfPresent(host.PreloadFile())
+	return fileExists(host.CurrentLink()) || containsPreloadEntry(string(content), host.InjectorLibraryPath())
 }
 
 func replacementInstallation(host Host) string {

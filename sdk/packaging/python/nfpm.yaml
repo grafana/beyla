@@ -1,0 +1,41 @@
+name: grafana-otel-python-autoinstrumentation
+arch: ${SDK_ARCH}
+platform: linux
+version: ${PYTHON_SDK_VERSION}
+version_schema: none
+release: ${REVISION}
+section: utils
+priority: optional
+maintainer: Grafana Labs <noreply@grafana.com>
+vendor: Grafana Labs
+homepage: https://github.com/grafana/beyla
+license: Apache-2.0
+description: |-
+  Grafana OpenTelemetry Python auto-instrumentation
+  Grafana's distribution of the OpenTelemetry Python auto-instrumentation.
+  Install opentelemetry-injector to attach it automatically to Python
+  applications; without it, put the glibc directory of the package on
+  PYTHONPATH.
+
+provides:
+  - opentelemetry-python-autoinstrumentation1
+conflicts:
+  - opentelemetry-python-autoinstrumentation
+replaces:
+  - opentelemetry-python-autoinstrumentation
+suggests:
+  - opentelemetry-injector1
+
+contents:
+  - src: ${SDK_DIST}/agents/python/glibc
+    dst: /usr/lib/opentelemetry/python/glibc
+    type: tree
+    expand: true
+  - src: python.conf
+    dst: /etc/opentelemetry/injector/conf.d/python.conf
+    file_info:
+      mode: 0644
+  - src: copyright
+    dst: /usr/share/doc/grafana-otel-python-autoinstrumentation/copyright
+    file_info:
+      mode: 0644

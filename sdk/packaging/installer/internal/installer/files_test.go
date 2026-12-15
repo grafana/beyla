@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"os"
 	"slices"
 	"sort"
 	"strings"
@@ -105,4 +106,25 @@ func TestFilesRefuseWhenNothingIsInstalled(t *testing.T) {
 	if _, err := InstalledFiles(host); err == nil {
 		t.Fatal("expected an error")
 	}
+}
+
+func TestFilesListWhatTheManifestOwnsEvenIfTheCurrentReleaseNoLongerHasIt(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	manifest := readManifest(t, host)
+	manifest.SharedFileHashes["/etc/opentelemetry/injector/conf.d/gone.conf"] = hashOf([]byte("gone\n"))
+	if err := saveManifest(host, manifest); err != nil {
+		t.Fatal(err)
+	}
+	writeHostFile(t, host, "/etc/opentelemetry/injector/conf.d/gone.conf", "gone\n")
+	assertListed(t, installedFiles(t, host), "/etc/opentelemetry/injector/conf.d/gone.conf")
+}
+
+func TestFilesDoNotNeedTheEtcTreeOfTheCurrentRelease(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	if err := os.RemoveAll(host.VersionDirectory("1-aaa") + "/etc"); err != nil {
+		t.Fatal(err)
+	}
+	assertListed(t, installedFiles(t, host), serviceUnit)
 }

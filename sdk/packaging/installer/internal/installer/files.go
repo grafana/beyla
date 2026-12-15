@@ -24,11 +24,7 @@ func InstalledFiles(host Host) ([]string, error) {
 		}
 		files = append(files, releaseFiles...)
 	}
-	configurationPaths, err := configurationFilePaths(host, manifest)
-	if err != nil {
-		return nil, err
-	}
-	return sortedWithoutRoot(host, append(files, configurationPaths...)), nil
+	return sortedWithoutRoot(host, append(files, configurationFilePaths(host, manifest)...)), nil
 }
 
 func installedReleaseIDs(host Host, manifest Manifest) []string {
@@ -52,21 +48,16 @@ func releaseDirectoryFiles(host Host, id string) ([]string, error) {
 	return files, err
 }
 
-func configurationFilePaths(host Host, manifest Manifest) ([]string, error) {
-	configuration, err := releaseConfiguration(host, manifest.Current.ID)
-	if err != nil {
-		return nil, err
-	}
-	configuration = withProvisionedPaths(configuration, manifest)
+func configurationFilePaths(host Host, manifest Manifest) []string {
 	var paths []string
-	for _, file := range configuration {
+	for _, file := range configurationFromManifest(manifest) {
 		path := host.Path(file.destination)
 		paths = append(paths, path)
 		if fileExists(path + newDefaultSuffix) {
 			paths = append(paths, path+newDefaultSuffix)
 		}
 	}
-	return paths, nil
+	return paths
 }
 
 func sortedWithoutRoot(host Host, paths []string) []string {

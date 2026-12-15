@@ -227,6 +227,15 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
     Removing the releases that are no longer wanted comes after that and is
     only cleanup: if it fails, the operation still succeeds, a warning says
     what was left, and the next install or rollback tries again.
+    A process killed in the middle of an install, or a power loss, cannot be
+    undone that way. The installer records the release in the manifest before
+    it extracts it, so running the same install again completes it, removes
+    any extraction directory left behind inside the installer's own prefix and
+    prunes a release that was extracted but never activated. Run the same
+    release again before installing another one: after an interruption
+    during activation, files already rewritten for the interrupted release
+    are not yet recorded as the installer's, and a different release stops
+    with an error naming them.
   * Upgrades. The previous release is kept for "rollback". A lower REVISION
     needs --force. Alloy is restarted, but applications are not: a process
     keeps using the release it started with and picks up the new one when it

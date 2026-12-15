@@ -132,6 +132,9 @@ func removeAlloyState(host Host) error {
 }
 
 func removeInstalledArtifacts(host Host, manifest Manifest) ([]string, error) {
+	if err := removeInterruptedExtractions(host); err != nil {
+		return nil, err
+	}
 	var retained []string
 	for _, id := range manifest.Releases {
 		if host.System.ReleaseInUse(host.ReleasePath(id)) {

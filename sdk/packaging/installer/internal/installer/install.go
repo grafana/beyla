@@ -44,14 +44,17 @@ func Install(host Host, release Release, archive []byte, options InstallOptions)
 	if err != nil {
 		return err
 	}
-	created, err := ensureVersionDirectory(host, manifest, release, archive)
+	if err := removeInterruptedExtractions(host); err != nil {
+		return err
+	}
+	created, intent, err := ensureVersionDirectory(host, manifest, release, archive)
 	if err != nil {
 		return err
 	}
 	activated, err := activateAndRecord(host, manifest, releaseRef(release), activation{options: options, provisioning: provisioning})
 	if err != nil {
 		if created {
-			err = settleFailedRelease(host, release.ID, err)
+			err = settleFailedRelease(host, release.ID, err, intent)
 		}
 		return err
 	}
@@ -67,10 +70,10 @@ type recoveryFailure struct {
 func (f *recoveryFailure) Error() string { return "recovery failed: " + f.err.Error() }
 func (f *recoveryFailure) Unwrap() error { return f.err }
 
-func settleFailedRelease(host Host, id string, failure error) error {
+func settleFailedRelease(host Host, id string, failure error, intent releaseIntent) error {
 	var recovery *recoveryFailure
 	if !errors.As(failure, &recovery) && !host.System.ReleaseInUse(host.ReleasePath(id)) {
-		return errors.Join(failure, os.RemoveAll(host.VersionDirectory(id)))
+		return errors.Join(failure, os.RemoveAll(host.VersionDirectory(id)), intent.forget(host))
 	}
 	return errors.Join(failure, recordOwnership(host, id))
 }
@@ -153,25 +156,26 @@ func isDowngrade(current, target ReleaseRef) bool {
 	return currentErr == nil && targetErr == nil && targetNumber < currentNumber
 }
 
-func ensureVersionDirectory(host Host, manifest Manifest, release Release, archive []byte) (bool, error) {
+func ensureVersionDirectory(host Host, manifest Manifest, release Release, archive []byte) (bool, releaseIntent, error) {
 	versionDirectory := host.VersionDirectory(release.ID)
 	if fileExists(versionDirectory) {
 		if !manifest.owns(release.ID) {
-			return false, fmt.Errorf("%s exists and was not created by this installer", versionDirectory)
+			return false, releaseIntent{}, fmt.Errorf("%s exists and was not created by this installer", versionDirectory)
 		}
-		return false, nil
+		return false, releaseIntent{}, nil
 	}
-	if err := makeDirectories(host.PrefixDirectory(), 0o755); err != nil {
-		return false, err
+	intent, err := recordReleaseIntent(host, manifest, release.ID)
+	if err != nil {
+		return false, intent, errors.Join(err, intent.forget(host))
 	}
 	extraction, err := os.MkdirTemp(host.PrefixDirectory(), ".extract-")
 	if err != nil {
-		return false, err
+		return false, intent, errors.Join(err, intent.forget(host))
 	}
 	if err := extractIntoPlace(extraction, versionDirectory, archive); err != nil {
-		return false, errors.Join(err, os.RemoveAll(extraction))
+		return false, intent, errors.Join(err, os.RemoveAll(extraction), intent.forget(host))
 	}
-	return true, nil
+	return true, intent, nil
 }
 
 func extractIntoPlace(extraction, versionDirectory string, archive []byte) error {

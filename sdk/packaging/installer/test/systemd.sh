@@ -38,6 +38,10 @@ service_environment() {
 service_has() { grep -qxF -- "$1" < <(service_environment); }
 service_lacks() { ! grep -qF -- "$1" < <(service_environment); }
 
+INJECTOR=/opt/grafana-opentelemetry/current/injector/libotelinject.so
+preload_has() { in_host "grep -qxF -- '$1' /etc/ld.so.preload"; }
+preload_lacks() { ! in_host "grep -qxF -- '$1' /etc/ld.so.preload 2>/dev/null"; }
+
 build_image() {
   printf 'FROM ubuntu:24.04\nRUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv python3 >/dev/null\nSTOPSIGNAL SIGRTMIN+3\nCMD ["/sbin/init"]\n' |
     "$OCI_BIN" build -q -t "$IMAGE" - >/dev/null
@@ -76,11 +80,19 @@ main() {
   start_host
   write_configuration
 
+  unrelated=$(in_host "sed -n '/^[[:space:]]*libm\.so\.6 /s/.*=> //p' <(ldconfig -p) | head -1")
+  in_host "printf '%s\n' '$unrelated' >/etc/ld.so.preload"
+
   in_host '/root/generic-old install'
+  check "install adds the injector to /etc/ld.so.preload" preload_has "$INJECTOR"
+  check "install keeps the unrelated preload entry" preload_has "$unrelated"
   check "the installed unit passes systemd-analyze verify" in_host 'systemd-analyze verify /etc/systemd/system/alloy.service'
   check "a generic install does not enable Alloy" bash -c "! $OCI_BIN exec $NAME systemctl is-enabled --quiet alloy.service"
   check "a generic install does not start Alloy" bash -c "! $OCI_BIN exec $NAME systemctl is-active --quiet alloy.service"
   in_host '/root/generic-old uninstall --purge'
+  check "uninstall removes the injector from /etc/ld.so.preload" preload_lacks "$INJECTOR"
+  check "uninstall keeps the unrelated preload entry" preload_has "$unrelated"
+  in_host 'rm -f /etc/ld.so.preload'
 
   in_host '/root/generic-old personalize --from /root/first --output /root/personalized-first'
   in_host '/root/generic-new personalize --from /root/rotated --output /root/personalized-rotated'
@@ -89,6 +101,7 @@ main() {
   check "the personalized executable is private" in_host '[ "$(stat -c %a /root/personalized-first)" = 700 ]'
 
   in_host '/root/personalized-first install --start'
+  check "install without other entries creates /etc/ld.so.preload with the injector" preload_has "$INJECTOR"
   check "install --start leaves Alloy active" in_host 'systemctl is-active --quiet alloy.service'
   check "install --start enables Alloy" in_host 'systemctl is-enabled --quiet alloy.service'
   # shellcheck disable=SC2016
@@ -118,6 +131,8 @@ main() {
   check "a rejected configuration leaves the running service on the rotated credentials" service_has "GCLOUD_RW_API_KEY=rotated_value"
 
   in_host '/root/generic-new uninstall'
+  check "uninstall removes the injector from /etc/ld.so.preload" preload_lacks "$INJECTOR"
+  check "uninstall removes /etc/ld.so.preload when no entries remain" bash -c "! $OCI_BIN exec $NAME test -e /etc/ld.so.preload"
   check "uninstall keeps the release that the injected shell still runs under" in_host 'ls /opt/grafana-opentelemetry | grep -q "^[0-9]"'
   check "uninstall clears the configuration ownership of the retained manifest" in_host 'grep -q "\"provisioned\": null" /opt/grafana-opentelemetry/manifest.json && grep -q "\"editableFileHashes\": {}" /opt/grafana-opentelemetry/manifest.json'
   check "uninstall keeps the credentials without --purge" in_host 'test -f /etc/grafana-opentelemetry/alloy.env'

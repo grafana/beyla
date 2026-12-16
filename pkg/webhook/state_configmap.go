@@ -13,6 +13,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
 
 	"go.opentelemetry.io/obi/pkg/appolly/services"
@@ -143,16 +144,18 @@ func (w *StateConfigMapWriter) Write(
 	return nil
 }
 
-// CleanupOrphans deletes the state ConfigMaps of the same DaemonSet whose Node
-// no longer exists. The DaemonSet owner reference only garbage-collects them
-// when Beyla is uninstalled, so without this a removed Node leaves its
+// CleanupOrphans deletes the injector state ConfigMaps in this namespace whose
+// Node no longer exists. The DaemonSet owner reference only garbage-collects
+// them when Beyla is uninstalled, so without this a removed Node leaves its
 // ConfigMap behind forever.
 //
 // To keep the API load linear in the number of nodes, the ConfigMaps are
 // arranged in a ring sorted by node name and each Beyla pod only checks its
 // successors: it walks forward from its own node, deleting the ConfigMaps of
-// absent nodes, and stops at the first node that still exists (whose pod, or
-// one of its predecessors, is responsible for the rest of the ring).
+// absent nodes, and stops at the first node with a ready Beyla pod, which is
+// responsible for the rest of the ring. Existing nodes without a ready Beyla
+// pod (e.g. after a nodeSelector or taint change, or a crash-looping pod) are
+// skipped: their ConfigMap is kept, but it does not stop the walk.
 func (w *StateConfigMapWriter) CleanupOrphans(ctx context.Context) error {
 	siblings, err := w.siblingStateConfigMaps(ctx)
 	if err != nil || len(siblings) == 0 {
@@ -169,17 +172,62 @@ func (w *StateConfigMapWriter) CleanupOrphans(ctx context.Context) error {
 		cm := siblings[(start+i)%len(siblings)]
 		node := cm.Annotations[configmap.SelectorAnnotation]
 		_, err := nodes.Get(ctx, node, metav1.GetOptions{})
-		if err == nil {
-			return nil
-		}
-		if !apierrors.IsNotFound(err) {
+		switch {
+		case err == nil:
+			ready, err := w.hasReadyBeylaPod(ctx, node)
+			if err != nil {
+				return err
+			}
+			if ready {
+				return nil
+			}
+		case apierrors.IsNotFound(err):
+			if err := w.deleteOrphan(ctx, cm); err != nil {
+				return err
+			}
+		default:
 			return fmt.Errorf("get Node %s: %w", node, err)
-		}
-		if err := w.deleteOrphan(ctx, cm); err != nil {
-			return err
 		}
 	}
 	return nil
+}
+
+// hasReadyBeylaPod reports whether a ready pod of this Beyla DaemonSet runs on
+// the given node, so it will take care of cleaning up its own successors.
+func (w *StateConfigMapWriter) hasReadyBeylaPod(ctx context.Context, node string) (bool, error) {
+	ns := w.ownPod.Namespace
+	pods, err := w.kubeClient.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{
+		FieldSelector: "spec.nodeName=" + node,
+	})
+	if err != nil {
+		return false, fmt.Errorf("list Beyla pods on Node %s: %w", node, err)
+	}
+	for i := range pods.Items {
+		pod := &pods.Items[i]
+		if pod.Spec.NodeName == node && pod.DeletionTimestamp == nil &&
+			isOwnedBy(pod, w.owner.UID) && isPodReady(pod) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func isOwnedBy(pod *corev1.Pod, uid types.UID) bool {
+	for i := range pod.OwnerReferences {
+		if pod.OwnerReferences[i].UID == uid {
+			return true
+		}
+	}
+	return false
+}
+
+func isPodReady(pod *corev1.Pod) bool {
+	for i := range pod.Status.Conditions {
+		if c := &pod.Status.Conditions[i]; c.Type == corev1.PodReady {
+			return c.Status == corev1.ConditionTrue
+		}
+	}
+	return false
 }
 
 // siblingStateConfigMaps returns the state ConfigMaps that Beyla pods on other

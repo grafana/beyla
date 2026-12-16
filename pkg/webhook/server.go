@@ -60,6 +60,8 @@ const (
 	rebuildDeploymentsDebounceDelay = 10 * time.Second
 	debounceTickInterval            = time.Second
 	maxEligibleDeployments          = 10_000
+	orphanStateCleanupInterval      = 5 * time.Minute
+	orphanStateCleanupJitter        = 0.2
 )
 
 // NewServer creates a new webhook server
@@ -164,6 +166,7 @@ func (s *Server) Start(ctx context.Context) error {
 
 	if s.stateWriter != nil {
 		go s.runStateConfigMapWriter(ctx)
+		go s.runOrphanStateCleanup(ctx)
 		go s.runEligibleDeploymentsRebuilder(ctx)
 	}
 
@@ -306,6 +309,16 @@ func (s *Server) runStateConfigMapWriter(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// runOrphanStateCleanup periodically removes the state ConfigMaps left behind
+// by Nodes that were removed from the cluster.
+func (s *Server) runOrphanStateCleanup(ctx context.Context) {
+	wait.JitterUntilWithContext(ctx, func(ctx context.Context) {
+		if err := s.stateWriter.CleanupOrphans(ctx); err != nil {
+			s.logger.Warn("failed to clean up orphan injector state ConfigMaps", "error", err)
+		}
+	}, orphanStateCleanupInterval, orphanStateCleanupJitter, true)
 }
 
 // requestRebuildEligibleDeployments marks the eligible deployments map as

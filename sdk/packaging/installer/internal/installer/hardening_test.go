@@ -317,3 +317,29 @@ func TestThePrefixMayNotLieInsideAManagedDirectoryReachedThroughALink(t *testing
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestTheManifestIsPrivateAfterEveryOperation(t *testing.T) {
+	host, _ := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	assertMode(t, host.ManifestPath(), 0o600)
+	if err := os.Chmod(host.ManifestPath(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustInstall(t, host, "2-bbb", "two")
+	assertMode(t, host.ManifestPath(), 0o600)
+	if err := os.Chmod(host.ManifestPath(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Rollback(host, nil); err != nil {
+		t.Fatal(err)
+	}
+	assertMode(t, host.ManifestPath(), 0o600)
+}
+
+func TestTheManifestOfRetainedReleasesIsPrivate(t *testing.T) {
+	host, system := testHost(t)
+	mustInstall(t, host, "1-aaa", "one")
+	system.inUse = map[string]bool{host.ReleasePath("1-aaa"): true}
+	mustUninstall(t, host, false)
+	assertMode(t, host.ManifestPath(), 0o600)
+}

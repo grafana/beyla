@@ -131,7 +131,7 @@ func saveManifest(host Host, manifest Manifest) error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomically(host.ManifestPath(), content, 0o644)
+	return writeFileAtomically(host.ManifestPath(), content, 0o600)
 }
 
 func releaseRef(release Release) ReleaseRef {

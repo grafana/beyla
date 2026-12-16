@@ -229,7 +229,8 @@ Alloy gets a systemd unit that, like the packages, is not enabled or started.
   * Permissions. Directories the installer creates are 0755 and files get the
     mode the installer gives them, whatever the umask of the user running it,
     so that Alloy's dynamic user and ordinary applications can read what they
-    need. Directories that already exist keep their mode.
+    need. Directories that already exist keep their mode. The manifest is
+    0600, so "status" and "files" need root too.
   * One operation at a time. Install, rollback and uninstall hold an exclusive
     lock on /etc for the whole operation, recovery and pruning included, and a
     second one started meanwhile stops with an error instead of waiting.

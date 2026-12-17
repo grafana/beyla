@@ -621,7 +621,7 @@ itest-coverage-data:
 	grep -vE $(EXCLUDE_COVERAGE_FILES) $(TEST_OUTPUT)/itest-covdata.all.txt > $(TEST_OUTPUT)/itest-covdata.txt || true
 
 OATS_DIR := internal/testgenerated/oats
-OATS_SUITES := sql mongo redis kafka http memcached ai nats amqp
+OATS_SUITES := sql mongo redis kafka http memcached ai nats amqp iso8583
 OATS_TOOLS_DIR := $(PROJECT_DIR)/.tools/oats
 OATS_BIN := $(OATS_TOOLS_DIR)/oats
 GCX_BIN := $(OATS_TOOLS_DIR)/gcx

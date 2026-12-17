@@ -683,6 +683,22 @@ ensure_multiexec_collector_memory() {
   done
 }
 
+disable_multiexec_rust_task_tracking() {
+  # Beyla enables Rust task tracking by default; OBI does not, so OBI's CI never
+  # runs the multiexec suites with it. With it on, reqwest::blocking called from
+  # spawn_blocking loses its parent and the nested-trace tests fail. Match OBI's
+  # setup until the upstream fix lands, then drop this step.
+  for file in "$OBI_DEST/docker-compose-multiexec.yml" "$OBI_DEST/docker-compose-multiexec-host.yml"; do
+    [[ -f "$file" ]] || continue
+    grep -q 'BEYLA_RUST_ENABLED' "$file" && continue
+    sed_i -e 's|^      GOCOVERDIR: "/coverage"$|&\n      BEYLA_RUST_ENABLED: "false"|' "$file"
+    if ! grep -q 'BEYLA_RUST_ENABLED: "false"' "$file"; then
+      echo "  ERROR: could not disable Rust task tracking in $file" >&2
+      exit 1
+    fi
+  done
+}
+
 stamp_obi_revision_into_multiexec_compose() {
   # Cache-busting stamp for the VM integration "docker-images" cache.
   #
@@ -1623,6 +1639,7 @@ generate() {
   adjust_docker_compose_paths
   ensure_multiexec_local_image_reuse
   ensure_multiexec_collector_memory
+  disable_multiexec_rust_task_tracking
   split_docker_build_contexts
   apply_behavioral_transforms "$jobs"
   restore_weaver_registry_mount_paths       # ← restore /obi-registry after BEHAVIORAL_TRANSFORMS

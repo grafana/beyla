@@ -394,6 +394,7 @@ network:
 		Discovery: servicesextra.BeylaDiscoveryConfig{
 			ExcludeOTelInstrumentedServices: true,
 			InferGoServiceNamespace:         true,
+			InferJavaServiceNamespace:       true,
 			MinProcessAge:                   5 * time.Second,
 			ProcessContextPollInterval:      time.Second,
 			Services: services.RegexDefinitionCriteria{{Metadata: map[string]*services.RegexpAttr{

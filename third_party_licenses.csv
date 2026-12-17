@@ -35,13 +35,11 @@ github.com/blang/semver/v4,https://github.com/grafana/beyla/blob/HEAD/vendor/git
 github.com/brunoscheufler/aws-ecs-metadata-go,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/brunoscheufler/aws-ecs-metadata-go/LICENSE,MIT
 github.com/buger/jsonparser,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/buger/jsonparser/LICENSE,MIT
 github.com/caarlos0/env/v11,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/caarlos0/env/v11/LICENSE.md,MIT
-github.com/cenkalti/backoff/v5,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/cenkalti/backoff/v5/LICENSE,MIT
 github.com/cenkalti/backoff/v7,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/cenkalti/backoff/v7/LICENSE,MIT
 github.com/cespare/xxhash/v2,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/cespare/xxhash/v2/LICENSE.txt,MIT
 github.com/cilium/ebpf,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/cilium/ebpf/LICENSE,MIT
 github.com/containerd/errdefs,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/containerd/errdefs/LICENSE,Apache-2.0
 github.com/containerd/errdefs/pkg,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/containerd/errdefs/pkg/LICENSE,Apache-2.0
-github.com/containers/common/pkg/cgroupv2,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/containers/common/LICENSE,Apache-2.0
 github.com/davecgh/go-spew/spew,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/davecgh/go-spew/LICENSE,ISC
 github.com/distribution/reference,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/distribution/reference/LICENSE,Apache-2.0
 github.com/docker/go-connections,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/docker/go-connections/LICENSE,Apache-2.0
@@ -90,6 +88,7 @@ github.com/grpc-ecosystem/grpc-gateway/v2,https://github.com/grafana/beyla/blob/
 github.com/hashicorp/go-version,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/hashicorp/go-version/LICENSE,MPL-2.0
 github.com/hashicorp/golang-lru/v2,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/hashicorp/golang-lru/v2/LICENSE,MPL-2.0
 github.com/hashicorp/golang-lru/v2/simplelru,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/hashicorp/golang-lru/v2/simplelru/LICENSE_list,BSD-3-Clause
+github.com/hetznercloud/hcloud-go/v2/hcloud,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/hetznercloud/hcloud-go/v2/LICENSE,MIT
 github.com/ianlancetaylor/demangle,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/ianlancetaylor/demangle/LICENSE,BSD-3-Clause
 github.com/invopop/jsonschema,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/invopop/jsonschema/COPYING,MIT
 github.com/json-iterator/go,https://github.com/grafana/beyla/blob/HEAD/vendor/github.com/json-iterator/go/LICENSE,MIT

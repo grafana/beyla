@@ -593,7 +593,7 @@ When the `span_name` cardinality surpasses this limit, the `span_name` is be rep
 ### Destination names per source
 
 `dst_names_per_source` bounds the `dst.name` values of each source, a workload name and namespace or an address, in each network and stats metric of the OTLP and Prometheus exporters.
-Once a source reaches the limit, its new destination names are reported as `~other`. A name stops counting when the exporter has not reported it for twice its metrics TTL.
+After a source reaches the limit, its new destination names are reported as `~other`. A name stops counting when the exporter has not reported it for twice its metrics TTL.
 The default, `0`, disables the limit. It only matters when the `dst.name` attribute is selected.
 
 ### Unresolved host names

@@ -360,6 +360,7 @@ debug:
 
 .PHONY: dev
 dev: generate
+	@$(MAKE) java-ensure-built
 	@$(MAKE) compile-for-coverage
 
 # Generated binary can provide coverage stats according to https://go.dev/blog/integration-test-coverage
@@ -390,6 +391,18 @@ java-docker-build:
 	mkdir -p $(JAVA_AGENT_EMBED_DIR)
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
 	$(OCI_BIN) build --output type=local,dest=$(JAVA_AGENT_EMBED_DIR) --target=export -f javaagent.Dockerfile .
+
+# OBI commits a text placeholder for the agent, which go mod vendor copies into vendor.
+# CI sets JAVA_AGENT_PREBUILT to the agent its build-java-agent job produced.
+.PHONY: java-ensure-built
+java-ensure-built:
+	@if [ ! -s "$(JAVA_AGENT_EMBED_DIR)/$(JAVA_AGENT)" ] || grep -qFx 'OBI_JAVA_AGENT_PLACEHOLDER' "$(JAVA_AGENT_EMBED_DIR)/$(JAVA_AGENT)"; then \
+		if [ -n "$(JAVA_AGENT_PREBUILT)" ]; then \
+			cp "$(JAVA_AGENT_PREBUILT)" "$(JAVA_AGENT_EMBED_DIR)/$(JAVA_AGENT)"; \
+		else \
+			$(MAKE) java-docker-build; \
+		fi; \
+	fi
 
 .PHONY: java-test
 java-test:
@@ -496,6 +509,7 @@ dev-image-build: vendor-obi
 
 .PHONY: prepare-integration-test
 prepare-integration-test: vendor-obi
+	@$(MAKE) java-ensure-built
 	@echo "### Removing resources from previous integration tests, if any"
 	rm -rf $(TEST_OUTPUT)/* || true
 	$(MAKE) cleanup-integration-test
@@ -639,6 +653,7 @@ oats-build-finalizer: vendor-obi
 
 .PHONY: oats-prereq
 oats-prereq: vendor-obi oats-install-tools oats-build-finalizer
+	@$(MAKE) java-ensure-built
 	mkdir -p $(TEST_OUTPUT)/run
 	DOCKER_BUILDKIT=1 $(OCI_BIN) build -t hatest-obi -f internal/test/beyla_extensions/components/beyla/Dockerfile .
 

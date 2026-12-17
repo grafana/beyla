@@ -30,10 +30,30 @@ jobs:
         scripts/generate-dir-matrix.sh
         scripts/generate-obi-tests.sh
         .github/workflows/pull_request_oats_test.yml
+        .github/actions/build-java-agent/**
+        javaagent.Dockerfile
         .obi-src
         .obi-src/**
     permissions:
       contents: read
+
+  build-java-agent:
+    needs: scope
+    if: needs.scope.outputs.applicable == 'true'
+    name: Build Java agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/build-java-agent
+        with:
+          artifact-name: oats-java-agent-${{ github.run_id }}
 
   test-matrix:
     needs: [scope]
@@ -80,7 +100,7 @@ jobs:
         run: make oats-test-finalizer
 
   test:
-    needs: [scope, test-matrix]
+    needs: [scope, test-matrix, build-java-agent]
     if: needs.scope.outputs.applicable == 'true'
     name: ${{ matrix.basename }}
     runs-on: ubuntu-latest
@@ -165,8 +185,15 @@ jobs:
           restore-keys: |
             go-build-oats-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: Download Java agent
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: oats-java-agent-${{ github.run_id }}
+          path: ${{ runner.temp }}/java-agent
+
       - name: Run oats tests
         env:
+          JAVA_AGENT_PREBUILT: ${{ runner.temp }}/java-agent/obi-java-agent.jar
           MATRIX_BASENAME: ${{ matrix.basename }}
           TESTCASE_TIMEOUT: 5m
         run: make "oats-test-${MATRIX_BASENAME}"

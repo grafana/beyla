@@ -1,3 +1,4 @@
+# Generate the embedded agent first with make java-docker-build.
 # Development version of the beyla Dockerfile that compiles for coverage
 # and allows retrieving coverage files.
 # The production-ready minimal image is in the project root's dockerfile.
@@ -19,6 +20,8 @@ COPY go.sum go.sum
 COPY Makefile Makefile
 COPY internal/test/beyla_extensions/components/beyla/beyla_wrapper.sh /beyla_wrapper.sh
 
+RUN test "$(head -c 2 vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded/obi-java-agent.jar)" = PK || \
+    { echo "Run make java-docker-build before building the Beyla test image" >&2; exit 1; }
 # The Java-agent variant changes the embedded JAR but can reuse other Go packages.
 RUN --mount=type=cache,id=beyla-go-build,target=/root/.cache/go-build \
     make compile-for-coverage

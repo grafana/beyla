@@ -1,50 +1,4 @@
-# Build JNI native library using Go image (has gcc + apt; installs cross-compiler)
-FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS jni-builder
-ARG BUILDARCH=amd64
-COPY --from=gradle:9.9.3-jdk21-noble@sha256:8d5c983ac1aaaec78139dfc35232e6c99764c3c50e1fb6324f8c71c6ee61e68c /opt/java/openjdk/include /opt/java/include
-WORKDIR /build
-COPY .obi-src/pkg/internal/java/agent/src/main/c/ src/main/c/
-COPY .obi-src/pkg/internal/java/agent/Makefile.jni Makefile.jni
-
-# Keep the cross-compiler packages at current Debian security revisions; pinning
-# archive versions would make later builds fail once the versions are removed.
-# hadolint ignore=DL3008
-RUN apt-get update && \
-    case "$BUILDARCH" in \
-      amd64) apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross ;; \
-      arm64) apt-get install -y --no-install-recommends gcc-x86-64-linux-gnu libc6-dev-amd64-cross ;; \
-    esac
-
-RUN case "$BUILDARCH" in \
-      amd64) SLUG=linux-amd64 ;; \
-      arm64) SLUG=linux-aarch64 ;; \
-    esac && \
-    make -f Makefile.jni CC=gcc JAVA_HOME=/opt/java JNI_HEADERS_DIR=src/main/c BUILD_DIR="build/jni/$SLUG" TARGET_DIR="target/classes/native/$SLUG"
-
-# Preserve the native-library layer so the cross compile can use its BuildKit
-# cache independently.
-# hadolint ignore=DL3059
-RUN case "$BUILDARCH" in \
-      amd64) CC=aarch64-linux-gnu-gcc; SLUG=linux-aarch64 ;; \
-      arm64) CC=x86_64-linux-gnu-gcc;  SLUG=linux-amd64 ;; \
-    esac && \
-    make -f Makefile.jni CC="$CC" JAVA_HOME=/opt/java JNI_HEADERS_DIR=src/main/c BUILD_DIR="build/jni/$SLUG" TARGET_DIR="target/classes/native/$SLUG"
-
-# Build the Java OBI agent
-FROM gradle:9.9.3-jdk21-noble@sha256:8d5c983ac1aaaec78139dfc35232e6c99764c3c50e1fb6324f8c71c6ee61e68c AS javaagent-builder
-
-WORKDIR /build
-
-# Copy build files
-COPY .obi-src/pkg/internal/java .
-
-# Pre-built native library from jni-builder stage
-COPY --from=jni-builder /build/target/classes/native/linux-amd64/libobijni.so  agent/target/classes/native/linux-amd64/libobijni.so
-COPY --from=jni-builder /build/target/classes/native/linux-aarch64/libobijni.so agent/target/classes/native/linux-aarch64/libobijni.so
-
-# Build the project (skip native lib compilation, already done above)
-RUN gradle build -x buildNativeLib-amd64 -x buildNativeLib-aarch64 --no-daemon
-
+# Generate the embedded agent first with make java-docker-build.
 # Development version of the beyla Dockerfile that compiles for coverage
 # and allows retrieving coverage files.
 # The production-ready minimal image is in the project root's dockerfile.
@@ -59,7 +13,6 @@ WORKDIR /src
 # Copy the go manifests and source
 COPY .git/ .git/
 COPY vendor/ vendor/
-COPY --from=javaagent-builder /build/build/obi-java-agent.jar vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded/obi-java-agent.jar
 COPY cmd/ cmd/
 COPY pkg/ pkg/
 COPY go.mod go.mod
@@ -67,7 +20,9 @@ COPY go.sum go.sum
 COPY Makefile Makefile
 COPY internal/test/beyla_extensions/components/beyla/beyla_wrapper.sh /beyla_wrapper.sh
 
-# Reuse Go package results from the standard image build; only the embedded JAR differs.
+RUN test "$(head -c 2 vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded/obi-java-agent.jar)" = PK || \
+    { echo "Run make java-docker-build before building the Beyla test image" >&2; exit 1; }
+# Reuse Go package results from the standard image build.
 RUN --mount=type=cache,id=beyla-go-build,target=/root/.cache/go-build \
     make compile-for-coverage
 

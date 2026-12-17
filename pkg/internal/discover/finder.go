@@ -219,7 +219,7 @@ func (pf *ProcessFinder) connectSurveySubPipeline(ctx context.Context, swi *swar
 
 	surveyEvents := msg2.QueueFromConfig[exec.ProcessEvent](
 		pf.cfg.AsOBI(), "surveyEvents")
-	swi.Add(SurveyEventGenerator(&pf.cfg.Attributes.Kubernetes, pf.ctxInfo.K8sInformer, surveyExecutableTypes, surveyEvents),
+	swi.Add(SurveyEventGenerator(&pf.cfg.Attributes.Kubernetes, pf.ctxInfo.K8sInformer, obiCfg.ResourceDetectors, surveyExecutableTypes, surveyEvents),
 		swarm.WithID("SurveyEventGenerator"))
 	if !pf.ctxInfo.K8sInformer.IsKubeEnabled() {
 		hostEvents := msg2.QueueFromConfig[exec.ProcessEvent](obiCfg, "surveyHostEvents")

@@ -308,6 +308,7 @@ func buildCommonContextInfo(
 		EBPFReverseDNS:          global.NewEBPFReverseDNS(ctx, &obiCfg.EBPF, &obiCfg.NetworkFlows.ReverseDNS, &obiCfg.Stats.ReverseDNS),
 		CriteriaUpdates:         config.CriteriaUpdates(),
 	}
+	ctxInfo.ExternalSpanExport = ctxInfo.OverrideAppExportQueue != nil
 
 	// Node metadata must be resolved before the internal-metrics reporter is
 	// created, so the reporter's OTLP resource carries host metadata (host.id,
@@ -315,10 +316,11 @@ func buildCommonContextInfo(
 	// its metrics reporter — and the reporter is wired back in afterwards.
 	ctxInfo.K8sInformer = kube.NewMetadataProvider(kubernetesMetadataConfig(config, resourceLabels, templ), imetrics.NoopReporter{})
 
-	ctxInfo.NodeMeta = meta.NewNodeMeta(
+	ctxInfo.NodeMeta = meta.NewNodeMetaWithDetectors(
 		ctx,
 		config.Attributes.HostID.Override,
 		ctxInfo.K8sInformer,
+		config.ResourceDetectors,
 		config.Attributes.MetadataRetry,
 	)
 
@@ -382,5 +384,8 @@ func attributeGroups(config *beyla.Config, ctxInfo *global.ContextInfo) {
 	}
 	if config.NetworkFlows.GeoIP.Enabled() {
 		ctxInfo.MetricAttributeGroups.Add(attributes.GroupNetGeoIP)
+	}
+	if config.Stats.GeoIP.Enabled() {
+		ctxInfo.MetricAttributeGroups.Add(attributes.GroupStatsGeoIP)
 	}
 }

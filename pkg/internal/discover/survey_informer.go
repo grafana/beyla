@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/ebpf"
 	"go.opentelemetry.io/obi/pkg/kube"
 	"go.opentelemetry.io/obi/pkg/metadata"
+	"go.opentelemetry.io/obi/pkg/pipe/global"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
 	"go.opentelemetry.io/obi/pkg/transform"
@@ -22,6 +23,7 @@ import (
 func SurveyEventGenerator(
 	cfg *transform.KubernetesDecorator,
 	k8sInformer *kube.MetadataProvider,
+	detectors metadata.ResourceDetectors,
 	input *msg.Queue[[]obiDiscover.Event[ebpf.Instrumentable]],
 	output *msg.Queue[exec.ProcessEvent],
 ) swarm.InstanceFunc {
@@ -38,7 +40,7 @@ func SurveyEventGenerator(
 			} else {
 				m.store = store
 			}
-			m.clusterName = transform.KubeClusterName(ctx, cfg, k8sInformer)
+			m.clusterName = transform.KubeClusterNameWithDetectors(ctx, cfg, &global.ContextInfo{K8sInformer: k8sInformer}, detectors)
 
 		}
 		return m.run, nil

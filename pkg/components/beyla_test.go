@@ -197,3 +197,24 @@ grafana:
 	assert.True(t, isCommon,
 		"Endpoint should be marked as common (used for both metrics and traces)")
 }
+
+func TestAttributeGroupsForStatsGeoIP(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		config string
+		want   bool
+	}{
+		{name: "disabled", config: "stats:\n  cidrs: [10.0.0.0/8]\n"},
+		{name: "ipinfo", config: "stats:\n  geo_ip:\n    ipinfo:\n      path: /ipinfo.mmdb\n", want: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := beyla.LoadConfig(strings.NewReader(tt.config))
+			require.NoError(t, err)
+
+			ctxInfo := &global.ContextInfo{}
+			attributeGroups(cfg, ctxInfo)
+
+			assert.Equal(t, tt.want, ctxInfo.MetricAttributeGroups.Has(attributes.GroupStatsGeoIP))
+		})
+	}
+}

@@ -34,6 +34,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/kube"
 	"go.opentelemetry.io/obi/pkg/kube/kubecache/informer"
 	"go.opentelemetry.io/obi/pkg/metadata"
+	"go.opentelemetry.io/obi/pkg/pipe/global"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm/swarms"
@@ -61,15 +62,16 @@ func log() *slog.Logger { return slog.With("component", "k8s.MetadataDecorator")
 func MetadataDecoratorProvider[T any](
 	ctx context.Context,
 	cfg *transform.KubernetesDecorator,
-	provider *metadata.MetadataProvider,
+	ctxInfo *global.ContextInfo,
+	detectors metadata.ResourceDetectors,
 	attrs func(T) *pipe.CommonAttrs,
 	input, output *msg.Queue[[]T],
 ) swarm.InstanceFunc {
 	return func(_ context.Context) (swarm.RunFunc, error) {
-		if !provider.K8sInformer.IsKubeEnabled() {
+		if !ctxInfo.K8sInformer.IsKubeEnabled() {
 			return swarm.Bypass(input, output)
 		}
-		nt, err := newDecorator(ctx, cfg, provider)
+		nt, err := newDecorator(ctx, cfg, ctxInfo, detectors)
 		if err != nil {
 			return nil, fmt.Errorf("instantiating k8s.MetadataDecorator: %w", err)
 		}
@@ -103,6 +105,7 @@ type decorator struct {
 	log              *slog.Logger
 	alreadyLoggedIPs *simplelru.LRU[string, struct{}]
 	store            *kube.Store
+	processes        *processPods
 	clusterName      string
 }
 
@@ -113,14 +116,57 @@ func (n *decorator) transform(a *pipe.CommonAttrs) bool {
 	if n.clusterName != "" {
 		a.Metadata[attr.K8sClusterName] = n.clusterName
 	}
-	srcOk := n.decorate(a, attrPrefixSrc, a.SrcAddr.IP().String())
+	srcOk := n.decorateSrc(a)
 	dstOk := n.decorate(a, attrPrefixDst, a.DstAddr.IP().String())
 	return srcOk && dstOk
 }
 
+// decorateSrc labels a socket of a hostNetwork pod with its pod, when the tracer knows the
+// socket's process.
+func (n *decorator) decorateSrc(a *pipe.CommonAttrs) bool {
+	ip := a.SrcAddr.IP().String()
+	byIP := n.store.ObjectMetaByIP(ip)
+	if pod, containerName := n.hostNetworkPod(a, byIP); pod != nil {
+		serviceName, serviceNamespace := n.store.ServiceNameNamespaceForMetadata(pod.Meta, containerName)
+		n.apply(a, attrPrefixSrc, pod.Meta, serviceName, serviceNamespace)
+		return true
+	}
+	return n.decorateObject(a, attrPrefixSrc, ip, byIP)
+}
+
+// hostNetworkPod returns the pod and container name of the socket's process when it is a hostNetwork pod and the
+// socket has a host address: its Node's, or one the informer doesn't know, such as the CNI
+// gateway address the kernel picks to reach a pod on the same node. Another pod's process can
+// be recorded on a host socket, as in softirq, so that socket keeps what its IP gives.
+func (n *decorator) hostNetworkPod(a *pipe.CommonAttrs, byIP *ikube.CachedObjMeta) (*ikube.CachedObjMeta, string) {
+	if a.SrcCgroupID == 0 && a.SrcPID == 0 {
+		return nil, ""
+	}
+	if byIP != nil && byIP.Meta.Kind != "Node" {
+		return nil, ""
+	}
+
+	pod, containerName := n.processLookup().pod(a.SrcCgroupID, a.SrcPID, a.SrcStartNs)
+	if pod == nil || !pod.Meta.GetPod().GetHostNetwork() {
+		return nil, ""
+	}
+	return pod, containerName
+}
+
+// processLookup is created on the first item that carries a process: network flows never do.
+func (n *decorator) processLookup() *processPods {
+	if n.processes == nil {
+		n.processes = newProcessPods(n.store)
+	}
+	return n.processes
+}
+
 // decorate the item with Kube metadata. Returns false if there is no metadata found for such IP
 func (n *decorator) decorate(a *pipe.CommonAttrs, prefix, ip string) bool {
-	cachedObj := n.store.ObjectMetaByIP(ip)
+	return n.decorateObject(a, prefix, ip, n.store.ObjectMetaByIP(ip))
+}
+
+func (n *decorator) decorateObject(a *pipe.CommonAttrs, prefix, ip string, cachedObj *ikube.CachedObjMeta) bool {
 	if cachedObj == nil {
 		if n.log.Enabled(context.TODO(), slog.LevelDebug) {
 			// avoid spoofing the debug logs with the same message for each item whose IP can't be decorated
@@ -131,7 +177,16 @@ func (n *decorator) decorate(a *pipe.CommonAttrs, prefix, ip string) bool {
 		}
 		return false
 	}
-	meta := cachedObj.Meta
+
+	var serviceName, serviceNamespace string
+	if cachedObj.Meta.Pod != nil {
+		serviceName, serviceNamespace, _ = n.store.ServiceNameNamespaceForIP(ip)
+	}
+	n.apply(a, prefix, cachedObj.Meta, serviceName, serviceNamespace)
+	return true
+}
+
+func (n *decorator) apply(a *pipe.CommonAttrs, prefix string, meta *informer.ObjectMeta, serviceName, serviceNamespace string) {
 	ownerName, ownerKind := meta.Name, meta.Kind
 	if owner := ikube.TopOwner(meta.Pod); owner != nil {
 		ownerName, ownerKind = owner.Name, owner.Kind
@@ -143,10 +198,9 @@ func (n *decorator) decorate(a *pipe.CommonAttrs, prefix, ip string) bool {
 	a.Metadata[attr.Name(prefix+attrSuffixOwnerName)] = ownerName
 	a.Metadata[attr.Name(prefix+attrSuffixOwnerType)] = ownerKind
 
-	// Only resolve service name/namespace for Pods. Nodes and other non-pod
+	// Only Pods get a service name/namespace. Nodes and other non-pod
 	// objects don't represent services and would incorrectly use the object name.
 	if meta.Pod != nil {
-		serviceName, serviceNamespace, _ := n.store.ServiceNameNamespaceForIP(ip)
 		if prefix == attrPrefixSrc {
 			a.Metadata[attr.ServiceName] = serviceName
 			a.Metadata[attr.ServiceNamespace] = serviceNamespace
@@ -168,7 +222,6 @@ func (n *decorator) decorate(a *pipe.CommonAttrs, prefix, ip string) bool {
 			a.SrcName = meta.Name
 		}
 	}
-	return true
 }
 
 func (n *decorator) nodeLabels(a *pipe.CommonAttrs, prefix string, meta *informer.ObjectMeta) {
@@ -197,14 +250,19 @@ func (n *decorator) nodeLabels(a *pipe.CommonAttrs, prefix string, meta *informe
 }
 
 // newDecorator create a new transform
-func newDecorator(ctx context.Context, cfg *transform.KubernetesDecorator, provider *metadata.MetadataProvider) (*decorator, error) {
-	store, err := provider.K8sInformer.Get(ctx)
+func newDecorator(
+	ctx context.Context,
+	cfg *transform.KubernetesDecorator,
+	ctxInfo *global.ContextInfo,
+	detectors metadata.ResourceDetectors,
+) (*decorator, error) {
+	store, err := ctxInfo.K8sInformer.Get(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("instantiating k8s.MetadataDecorator: %w", err)
 	}
 	nt := decorator{
 		log:         log(),
-		clusterName: transform.KubeClusterNameWithMetadataProvider(ctx, cfg, provider),
+		clusterName: transform.KubeClusterNameWithDetectors(ctx, cfg, ctxInfo, detectors),
 		store:       store,
 	}
 	if nt.log.Enabled(ctx, slog.LevelDebug) {

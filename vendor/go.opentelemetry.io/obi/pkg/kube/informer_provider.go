@@ -64,6 +64,8 @@ type MetadataProvider struct {
 	store    *Store
 	informer meta.Notifier
 
+	// Separate from mt because Get holds mt while it looks up the node name.
+	namesMu       sync.Mutex
 	localNodeName string
 	clusterName   string
 
@@ -160,32 +162,41 @@ func (mp *MetadataProvider) getInformer(ctx context.Context) (meta.Notifier, err
 }
 
 func (mp *MetadataProvider) CurrentNodeName(ctx context.Context) (string, error) {
-	if mp.localNodeName != "" {
-		return mp.localNodeName, nil
-	}
-
-	if nn, err := mp.fetchNodeName(ctx); err != nil {
-		return "", err
-	} else {
-		mp.localNodeName = nn
-	}
-	return mp.localNodeName, nil
+	return mp.cachedName(&mp.localNodeName, func() (string, error) {
+		return mp.fetchNodeName(ctx)
+	})
 }
 
 func (mp *MetadataProvider) ClusterName(ctx context.Context) (string, error) {
-	if mp.clusterName != "" {
-		return mp.clusterName, nil
+	return mp.cachedName(&mp.clusterName, func() (string, error) {
+		nodeName, err := mp.CurrentNodeName(ctx)
+		if err != nil {
+			return "", fmt.Errorf("can't get node name before getting Cluster name: %w", err)
+		}
+		return mp.fetchClusterNameFromNodeLabels(ctx, nodeName)
+	})
+}
+
+// cachedName keeps only a successful fetch. namesMu is not held while fetching,
+// so a stalled request blocks only its own caller.
+func (mp *MetadataProvider) cachedName(name *string, fetch func() (string, error)) (string, error) {
+	mp.namesMu.Lock()
+	cached := *name
+	mp.namesMu.Unlock()
+	if cached != "" {
+		return cached, nil
 	}
-	// make sure that node name has been fetched and cached previously
-	if _, err := mp.CurrentNodeName(ctx); err != nil {
-		return "", fmt.Errorf("can't get node name before getting Cluster name: %w", err)
-	}
-	if cn, err := mp.fetchClusterNameFromNodeLabels(ctx); err != nil {
+
+	fetched, err := fetch()
+	if err != nil {
 		return "", err
-	} else {
-		mp.clusterName = cn
 	}
-	return mp.clusterName, nil
+
+	mp.namesMu.Lock()
+	*name = fetched
+	mp.namesMu.Unlock()
+
+	return fetched, nil
 }
 
 func (mp *MetadataProvider) fetchNodeName(ctx context.Context) (string, error) {
@@ -213,19 +224,19 @@ func (mp *MetadataProvider) fetchNodeName(ctx context.Context) (string, error) {
 	return pods.Items[0].Spec.NodeName, nil
 }
 
-func (mp *MetadataProvider) fetchClusterNameFromNodeLabels(ctx context.Context) (string, error) {
+func (mp *MetadataProvider) fetchClusterNameFromNodeLabels(ctx context.Context, nodeName string) (string, error) {
 	kubeClient, err := mp.KubeClient()
 	if err != nil {
 		return "", fmt.Errorf("can't get kubernetes client: %w", err)
 	}
 	nodes, err := kubeClient.CoreV1().Nodes().List(ctx, metav1.ListOptions{
-		FieldSelector: "metadata.name=" + mp.localNodeName,
+		FieldSelector: "metadata.name=" + nodeName,
 	})
 	if err != nil {
-		return "", fmt.Errorf("fetchClusterNameFromNodeLabels getting node %s: %w", mp.localNodeName, err)
+		return "", fmt.Errorf("fetchClusterNameFromNodeLabels getting node %s: %w", nodeName, err)
 	}
 	if len(nodes.Items) == 0 {
-		return "", fmt.Errorf("fetchClusterNameFromNodeLabels can't find node %s", mp.localNodeName)
+		return "", fmt.Errorf("fetchClusterNameFromNodeLabels can't find node %s", nodeName)
 	}
 	node := nodes.Items[0]
 	for _, label := range clusterNameNodeLabels {

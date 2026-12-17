@@ -14,6 +14,8 @@ type NameResolverConfig struct {
 	CacheTTL time.Duration           `yaml:"cache_expiry" env:"OTEL_EBPF_NAME_RESOLVER_CACHE_TTL" validate:"gt=0"`
 	GCE      GCENameResolverConfig   `yaml:"gce"`
 	Azure    AzureNameResolverConfig `yaml:"azure"`
+
+	UseV2CloudSources bool `yaml:"-" env:"-" jsonschema:"-" validate:"-"`
 }
 
 type GCENameResolverConfig struct {

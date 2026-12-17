@@ -32,12 +32,6 @@ const flushInterval = 3 * time.Second
 // rate and leaving records pending for two intervals instead of one.
 const readerStalledAfter = flushInterval / 2
 
-const maxShutdownDrain = 2 * time.Second
-
-func shutdownDrainTimeout(shutdownTimeout time.Duration) time.Duration {
-	return min(maxShutdownDrain, shutdownTimeout/4)
-}
-
 // ringBufReader interface extracts the used methods from ringbuf.Reader for proper
 // dependency injection during tests
 type ringBufReader interface {
@@ -111,7 +105,7 @@ func SharedRingbuf[T any](
 	logger *slog.Logger,
 	metrics imetrics.Reporter,
 ) func(context.Context, []io.Closer, *msg.Queue[[]T]) {
-	return sharedRingbuf(eventContext, cfg, maxShutdownDrain, ringbuffer, ignoreContext(parse), filter, logger, metrics)
+	return sharedRingbuf(eventContext, cfg, shutdown.MaxDrain, ringbuffer, ignoreContext(parse), filter, logger, metrics)
 }
 
 func SharedRingbufWithDrainContext[T any](
@@ -124,7 +118,7 @@ func SharedRingbufWithDrainContext[T any](
 	logger *slog.Logger,
 	metrics imetrics.Reporter,
 ) func(context.Context, []io.Closer, *msg.Queue[[]T]) {
-	return sharedRingbuf(eventContext, cfg, shutdownDrainTimeout(shutdownTimeout), ringbuffer, parse, filter, logger, metrics)
+	return sharedRingbuf(eventContext, cfg, shutdown.DrainTimeout(shutdownTimeout), ringbuffer, parse, filter, logger, metrics)
 }
 
 func sharedRingbuf[T any](
@@ -168,7 +162,7 @@ func ForwardRingbuf[T any](
 	metrics imetrics.Reporter,
 	closers ...io.Closer,
 ) func(context.Context, *msg.Queue[[]T]) {
-	return forwardRingbuf(cfg, maxShutdownDrain, ringbuffer, ignoreContext(parse), filter, logger, metrics, closers...)
+	return forwardRingbuf(cfg, shutdown.MaxDrain, ringbuffer, ignoreContext(parse), filter, logger, metrics, closers...)
 }
 
 func ForwardRingbufWithDrainContext[T any](
@@ -181,7 +175,7 @@ func ForwardRingbufWithDrainContext[T any](
 	metrics imetrics.Reporter,
 	closers ...io.Closer,
 ) func(context.Context, *msg.Queue[[]T]) {
-	return forwardRingbuf(cfg, shutdownDrainTimeout(shutdownTimeout), ringbuffer, parse, filter, logger, metrics, closers...)
+	return forwardRingbuf(cfg, shutdown.DrainTimeout(shutdownTimeout), ringbuffer, parse, filter, logger, metrics, closers...)
 }
 
 func forwardRingbuf[T any](
@@ -259,14 +253,7 @@ func (rbf *ringBufForwarder[T]) readAndForward(ctx context.Context, out *msg.Que
 }
 
 func (rbf *ringBufForwarder[T]) drainContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	drainCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	stop := context.AfterFunc(ctx, func() {
-		time.AfterFunc(rbf.drainTimeout, cancel)
-	})
-	return drainCtx, func() {
-		stop()
-		cancel()
-	}
+	return shutdown.DrainContext(ctx, rbf.drainTimeout)
 }
 
 func (rbf *ringBufForwarder[T]) flushOnAvailableBytes(ctx context.Context, eventsReader ringBufReader) {

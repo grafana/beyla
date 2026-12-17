@@ -130,7 +130,7 @@ func isOpensearchResponse(resp *http.Response) bool {
 	return strings.Contains(headerValue, expectedValue)
 }
 
-// extractOperationName is a generic function used to extract the operation name
+// extractElasticsearchOperationName is a generic function used to extract the operation name
 // that is the endpoint identifier provided in the request
 // we can have different operations where the name of the operation is found in
 // the last or second to last part of the url

@@ -195,7 +195,9 @@ type PodInfo struct {
 	Containers   []*ContainerInfo       `protobuf:"bytes,5,rep,name=containers,proto3" json:"containers,omitempty"`
 	Owners       []*Owner               `protobuf:"bytes,6,rep,name=owners,proto3" json:"owners,omitempty"`
 	// The Pod phase is Succeeded or Failed. Its IP may already belong to another Pod.
-	Finished      bool `protobuf:"varint,7,opt,name=finished,proto3" json:"finished,omitempty"`
+	Finished bool `protobuf:"varint,7,opt,name=finished,proto3" json:"finished,omitempty"`
+	// The Pod shares its Node's network namespace and IP.
+	HostNetwork   bool `protobuf:"varint,8,opt,name=host_network,json=hostNetwork,proto3" json:"host_network,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -275,6 +277,13 @@ func (x *PodInfo) GetOwners() []*Owner {
 func (x *PodInfo) GetFinished() bool {
 	if x != nil {
 		return x.Finished
+	}
+	return false
+}
+
+func (x *PodInfo) GetHostNetwork() bool {
+	if x != nil {
+		return x.HostNetwork
 	}
 	return false
 }
@@ -516,7 +525,7 @@ const file_proto_informer_proto_rawDesc = "" +
 	"\rSelectorEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x06\n" +
-	"\x04_pod\"\xf5\x01\n" +
+	"\x04_pod\"\x98\x02\n" +
 	"\aPodInfo\x12\x10\n" +
 	"\x03uid\x18\x01 \x01(\tR\x03uid\x12\x1b\n" +
 	"\tnode_name\x18\x02 \x01(\tR\bnodeName\x12$\n" +
@@ -526,7 +535,8 @@ const file_proto_informer_proto_rawDesc = "" +
 	"containers\x18\x05 \x03(\v2\x17.informer.ContainerInfoR\n" +
 	"containers\x12'\n" +
 	"\x06owners\x18\x06 \x03(\v2\x0f.informer.OwnerR\x06owners\x12\x1a\n" +
-	"\bfinished\x18\a \x01(\bR\bfinished\"\x9f\x01\n" +
+	"\bfinished\x18\a \x01(\bR\bfinished\x12!\n" +
+	"\fhost_network\x18\b \x01(\bR\vhostNetwork\"\x9f\x01\n" +
 	"\rContainerInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x122\n" +

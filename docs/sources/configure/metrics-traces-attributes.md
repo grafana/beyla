@@ -302,6 +302,27 @@ If `true`, Beyla tries to resolve the local hostname against the network DNS. If
 
 If set, Beyla uses the provided string as the host part of the Instance ID instead of trying to resolve the host name. This option takes precedence over `dns`.
 
+## Resource detectors
+
+YAML option: `resource_detectors`. Environment variable: `BEYLA_RESOURCE_DETECTORS`, comma-separated.
+
+Selects the detectors of the host, cloud, and cluster metadata that Beyla shares between the instrumented services, such as the `cloud.*`, `host.*`, `os.*`, and `k8s.cluster.*` resource attributes, and the detected Kubernetes cluster name.
+
+| Configuration | Behavior |
+| --- | --- |
+| Unset | Automatic detection with `azure.vm`, `gcp`, `aws.ec2`, and `aws.ecs`. |
+| `resource_detectors: []` | Disables the optional resource detection. Only available in YAML: an empty environment variable keeps the automatic detection. |
+| A nonempty list | Runs only the listed detectors. Later entries take precedence when attributes overlap. |
+
+Supported detectors: `aws.ec2`, `aws.ecs`, `aws.eks`, `aws.elasticbeanstalk`, `azure.vm`, `gcp`, `hetzner`, `ibmcloud.vpc`, `vultr`, `k8sapi`, `kubeadm`, `openshift`, `host`, `host.id`, `os.type`, and `os.description`.
+Beyla rejects unknown names and the detectors that describe the Beyla process or container rather than the instrumented applications, such as `container`, `docker`, `process.*`, `aws.lambda`, and `azure.container_apps`.
+
+```yaml
+resource_detectors: [aws.ec2, aws.ecs]
+```
+
+With configuration format v2, use `resource.detection/development.detectors`.
+
 ## Kubernetes decorator
 
 YAML section: `attributes.kubernetes`
@@ -553,6 +574,7 @@ Since Beyla instruments at the protocol level, it doesn't have access to program
 | YAML<p>environment variable</p>             | Description                                                                                               | Type    | Default |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------- | ------- |
 | `metric_span_names_limit`<p>`BEYLA_METRIC_SPAN_NAMES_LIMIT`</p> | Sets the maximum cardinality of the `span_name` attribute for span metrics. See more details below. | int | (100)    |
+| `dst_names_per_source`<p>`BEYLA_DST_NAMES_PER_SOURCE`</p> | Sets the maximum number of `dst.name` values of each source in network and stats metrics. See more details below. | int | (0)    |
 | `rename_unresolved_hosts`<p>`BEYLA_RENAME_UNRESOLVED_HOSTS`</p>  | Value used for the host and peer service graph attributes when they are empty or contain unresolved IP addresses to reduce cardinality. | string  | "unresolved" |
 | `rename_unresolved_hosts_outgoing`<p>`BEYLA_RENAME_UNRESOLVED_HOSTS_OUTGOING`</p>  | Value used for the client peer service graph attribute when it's empty or contain unresolved IP addresses to reduce cardinality. | string  | "outgoing" |
 | `rename_unresolved_hosts_incoming`<p>`BEYLA_RENAME_UNRESOLVED_HOSTS_INCOMING`</p>  | Value used for the client peer service graph attribute when it's empty or contain unresolved IP addresses to reduce cardinality. | string  | "incoming" |
@@ -567,6 +589,12 @@ The gauge has value `1` while eligible instrumented processes are active. It exp
 
 `metric_span_names_limit` works `per service` and only relates to span metrics (metrics option `application_span`).
 When the `span_name` cardinality surpasses this limit, the `span_name` is be reported as AGGREGATED for all future spans. If the value is set to less or equal to zero, the aggregation is disabled.
+
+### Destination names per source
+
+`dst_names_per_source` bounds the `dst.name` values of each source, a workload name and namespace or an address, in each network and stats metric of the OTLP and Prometheus exporters.
+Once a source reaches the limit, its new destination names are reported as `~other`. A name stops counting when the exporter has not reported it for twice its metrics TTL.
+The default, `0`, disables the limit. It only matters when the `dst.name` attribute is selected.
 
 ### Unresolved host names
 

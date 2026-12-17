@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"iter"
 
-	"github.com/gobwas/glob"
 	"github.com/invopop/jsonschema"
 	orderedmap "github.com/wk8/go-ordered-map/v2"
 	"gopkg.in/yaml.v3"
 
+	glob "go.opentelemetry.io/obi/internal/third_party/legacyglob"
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/export/otel/perapp"
 )
@@ -149,10 +149,27 @@ func (GlobAttr) JSONSchema() *jsonschema.Schema {
 	}
 }
 
+// NewGlob compiles pattern into a GlobAttr. It panics if pattern is not a
+// valid glob, because it uses glob.MustCompile. Use [GlobAttr.UnmarshalText]
+// to parse a pattern and get an error back instead.
 func NewGlob(pattern string) GlobAttr {
 	return GlobAttr{str: pattern, glob: glob.MustCompile(pattern)}
 }
 
+// CompileGlob is like [NewGlob], but returns an error instead of panicking
+// when the pattern is invalid.
+func CompileGlob(pattern string) (GlobAttr, error) {
+	compiled, err := glob.Compile(pattern)
+	if err != nil {
+		return GlobAttr{}, fmt.Errorf("invalid glob pattern %q: %w", pattern, err)
+	}
+	return GlobAttr{str: pattern, glob: compiled}, nil
+}
+
+// IsSet reports whether p holds a compiled glob. A zero or unset GlobAttr has
+// no compiled matcher, so IsSet returns false and MatchString accepts every
+// input. This is different from a glob compiled from an empty pattern, which
+// is set and only matches the empty string.
 func (p *GlobAttr) IsSet() bool {
 	return p.glob != nil
 }
@@ -179,6 +196,10 @@ func (p GlobAttr) MarshalYAML() (any, error) {
 	return p.str, nil
 }
 
+// UnmarshalText implements encoding.TextUnmarshaler. Empty text clears the
+// stored pattern and matcher, leaving p unset. Otherwise text is compiled as a
+// glob and an error is returned if its syntax is invalid. On success the
+// pattern is kept so [GlobAttr.MarshalYAML] can write it back.
 func (p *GlobAttr) UnmarshalText(text []byte) error {
 	if len(text) == 0 {
 		p.str = ""
@@ -195,6 +216,8 @@ func (p *GlobAttr) UnmarshalText(text []byte) error {
 	return nil
 }
 
+// MatchString reports whether input matches the glob. An unset GlobAttr (see
+// [GlobAttr.IsSet]) matches every input.
 func (p *GlobAttr) MatchString(input string) bool {
 	// no glob means "empty glob", so anything will match it
 	if p.glob == nil {

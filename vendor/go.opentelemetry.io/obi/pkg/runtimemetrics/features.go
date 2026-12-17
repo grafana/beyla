@@ -5,20 +5,26 @@ package runtimemetrics // import "go.opentelemetry.io/obi/pkg/runtimemetrics"
 
 import "go.opentelemetry.io/obi/pkg/appolly/app/svc"
 
+// FeatureSet is implemented by feature configurations that can report whether
+// the application_runtime feature is enabled.
 type FeatureSet interface {
 	AppRuntime() bool
 }
 
+// Enabled holds the runtime-metric feature gates shared by the exporters.
+// Runtime is true when the application_runtime feature is enabled.
 type Enabled struct {
 	Runtime bool
 }
 
+// EnabledFeatures returns the runtime-metric feature gates from features.
 func EnabledFeatures(features FeatureSet) Enabled {
 	return Enabled{
 		Runtime: features.AppRuntime(),
 	}
 }
 
+// Any reports whether at least one runtime-metric feature is enabled.
 func (e Enabled) Any() bool {
 	return e.Runtime
 }

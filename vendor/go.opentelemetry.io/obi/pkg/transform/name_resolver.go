@@ -72,6 +72,8 @@ func resolverSources(src []Source) maps.Bits {
 }
 
 type NameResolverConfig struct {
+	// UseV2CloudSources allows configured scopes without detected platform metadata.
+	UseV2CloudSources bool `yaml:"-" env:"-" jsonschema:"-" validate:"-"`
 	// Sources specifies the backends used for name resolving. Accepted values: dns, ecs, k8s, rdns, route53.
 	// The "ecs" source requires ecs:ListTasks and ecs:DescribeTasks permissions.
 	// The "route53" source requires route53:ListResourceRecordSets on the configured hosted zones.

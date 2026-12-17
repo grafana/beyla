@@ -179,10 +179,16 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 	}
 
 	gpu := protocols[protocolGPU]
+	gpuDeviceMetrics := cfg.GPUDevices.Enabled
 	gpuInstrumentation := schema.GPUInstrumentation{
 		Enabled:     gpu.Enabled,
 		Filters:     gpu.Filters,
 		EnabledMode: cfg.EBPF.InstrumentCuda,
+		DeviceMetrics: schema.GPUDeviceMetrics{
+			Enabled:    &gpuDeviceMetrics,
+			Interval:   schema.Duration(cfg.GPUDevices.Interval),
+			DriverRoot: cfg.GPUDevices.DriverRoot,
+		},
 	}
 
 	aerospike := protocols[protocolAerospike]
@@ -190,6 +196,11 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 		Enabled:    aerospike.Enabled,
 		Filters:    aerospike.Filters,
 		BufferSize: cfg.EBPF.BufferSizes.Aerospike,
+	}
+
+	iso8583 := schema.ISO8583Instrumentation{ProtocolInstrumentation: protocols[protocolISO8583]}
+	if cfg.EBPF.ISO8583TransmissionLocation != nil {
+		iso8583.TransmissionTimezone = cfg.EBPF.ISO8583TransmissionLocation.String()
 	}
 
 	return schema.Instrumentation{
@@ -204,6 +215,7 @@ func captureInstrumentation(cfg *obi.Config) schema.Instrumentation {
 		DNS:       dnsInstrumentation,
 		GPU:       gpuInstrumentation,
 		Aerospike: &aerospikeInstrumentation,
+		ISO8583:   &iso8583,
 	}
 }
 
@@ -283,6 +295,7 @@ func protocolSelected(list []instrumentations.Instrumentation, mapping protocolM
 
 func captureRuntimes(cfg *obi.Config) schema.CaptureRuntimes {
 	inferServiceNamespace := cfg.Discovery.InferGoServiceNamespace
+	inferJavaServiceNamespace := cfg.Discovery.InferJavaServiceNamespace
 	goChannelLinks := !cfg.EBPF.DisableGoChannelLinks
 
 	return schema.CaptureRuntimes{
@@ -300,7 +313,8 @@ func captureRuntimes(cfg *obi.Config) schema.CaptureRuntimes {
 				Enabled:                 cfg.Java.Debug,
 				BytecodeInstrumentation: cfg.Java.DebugInstrumentation,
 			},
-			AttachTimeout: schema.Duration(cfg.Java.Timeout),
+			AttachTimeout:         schema.Duration(cfg.Java.Timeout),
+			InferServiceNamespace: &inferJavaServiceNamespace,
 		},
 		Rust: schema.Runtime{
 			Enabled: cfg.Rust.Enabled,
@@ -338,6 +352,7 @@ func captureNetwork(cfg *obi.Config) schema.CaptureNetwork {
 				Deduplication: schema.Deduplication{
 					Strategy:     schema.DeduplicationStrategy(cfg.NetworkFlows.Deduper),
 					FirstComeTTL: schema.Duration(cfg.NetworkFlows.DeduperFCTTL),
+					FollowNAT:    cfg.NetworkFlows.DeduperFollowNAT,
 				},
 				Sampling:   cfg.NetworkFlows.Sampling,
 				GuessPorts: cfg.NetworkFlows.GuessPorts,
@@ -435,8 +450,9 @@ func captureMetrics(cfg *obi.Config) schema.CaptureMetrics {
 
 func captureLimits(cfg *obi.Config) schema.CaptureLimits {
 	return schema.CaptureLimits{
-		NetworkPackets:  cfg.NetworkFlows.CacheMaxFlows,
-		MetricSpanNames: cfg.Attributes.MetricSpanNameAggregationLimit,
+		NetworkPackets:    cfg.NetworkFlows.CacheMaxFlows,
+		MetricSpanNames:   cfg.Attributes.MetricSpanNameAggregationLimit,
+		DstNamesPerSource: cfg.Attributes.DstNamesPerSource,
 	}
 }
 
@@ -518,7 +534,7 @@ func resource(cfg *obi.Config) *otelconfx.Resource {
 	if cfg.Attributes.HostID.Override != "" {
 		attributes = append(attributes, stringAttribute("host.id", cfg.Attributes.HostID.Override))
 	}
-	return &otelconfx.Resource{Attributes: attributes}
+	return &otelconfx.Resource{Attributes: attributes, DetectionDevelopment: resourceDetection(cfg.ResourceDetectors)}
 }
 
 func stringAttribute(name, value string) otelconfx.AttributeNameValue {
@@ -697,9 +713,6 @@ func enrich(cfg *obi.Config) *schema.Enrich {
 				},
 			},
 			Cloud: schema.CloudEnricher{
-				Detection: schema.CloudDetection{
-					Enabled: &cfg.CloudMetadata.DetectionEnabled,
-				},
 				ClusterName:     cfg.CloudMetadata.ClusterName,
 				Region:          cfg.CloudMetadata.Region,
 				RefreshInterval: schema.Duration(cfg.CloudMetadata.RefreshInterval),

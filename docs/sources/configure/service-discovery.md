@@ -561,6 +561,29 @@ discovery:
 With configuration format v2, set `extensions.obi.capture.runtimes.go.infer_service_namespace`
 to `false`.
 
+Beyla can also infer a missing `service.namespace` for Java services. This is
+disabled by default. With configuration format v1, set
+`BEYLA_DISCOVERY_INFER_JAVA_SERVICE_NAMESPACE=true` or use the following YAML:
+
+```yaml
+discovery:
+  infer_java_service_namespace: true
+```
+
+When enabled, Beyla uses the first of these sources that yields a value:
+
+1. `spring.application.group`, read from the same sources as `spring.application.name`: program arguments, system properties, the `SPRING_APPLICATION_GROUP` environment variable, and Spring configuration files.
+2. `build.group` in Spring Boot's `META-INF/build-info.properties`.
+3. The groupId in the launch JAR's `META-INF/maven/<groupId>/<artifactId>/pom.properties`, taken from the entry whose artifactId names the JAR file.
+4. The package of the main class: the manifest `Start-Class` or `Main-Class`, or the class named on the command line. Launcher and application server packages are ignored.
+
+Sources 2 to 4 yield the organization of the reverse-domain name, for example
+`com.acme.orders` yields `acme`. Explicit and Kubernetes namespaces take
+precedence.
+
+With configuration format v2, set `extensions.obi.capture.runtimes.java.infer_service_namespace`
+to `true`.
+
 You can override the Kubernetes labels from the previous bullet 3 via configuration.
 
 In YAML:

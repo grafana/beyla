@@ -158,8 +158,9 @@ type HTTPRefinementRoutes struct {
 
 // CaptureLimits describes capture cardinality and buffering limits.
 type CaptureLimits struct {
-	NetworkPackets  int `yaml:"network_packets"`
-	MetricSpanNames int `yaml:"metric_span_names"`
+	NetworkPackets    int `yaml:"network_packets"`
+	MetricSpanNames   int `yaml:"metric_span_names"`
+	DstNamesPerSource int `yaml:"dst_names_per_source"`
 }
 
 // CaptureSafety describes runtime safety requirements for capture.

@@ -9,10 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gobwas/glob/syntax"
-	"github.com/gobwas/glob/syntax/ast"
-
 	"go.opentelemetry.io/obi/internal/config/schema"
+	"go.opentelemetry.io/obi/internal/third_party/legacyglob/syntax"
+	"go.opentelemetry.io/obi/internal/third_party/legacyglob/syntax/ast"
 	"go.opentelemetry.io/obi/pkg/appolly/discover"
 	"go.opentelemetry.io/obi/pkg/appolly/services"
 	"go.opentelemetry.io/obi/pkg/export/instrumentations"

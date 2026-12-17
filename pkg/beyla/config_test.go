@@ -386,6 +386,7 @@ network:
 		},
 		PeerMetadata:  DefaultConfig().PeerMetadata,
 		CloudMetadata: obi.DefaultConfig.CloudMetadata,
+		GPUDevices:    obi.DefaultConfig.GPUDevices,
 		Processes: process.CollectConfig{
 			RunMode:  process.RunModePrivileged,
 			Interval: 5 * time.Second,

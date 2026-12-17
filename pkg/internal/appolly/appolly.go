@@ -75,9 +75,10 @@ func New(ctx context.Context, ctxInfo *global.ContextInfo, config *beyla.Config,
 	))
 
 	processEventsKubeDecorated := msg2.QueueFromConfig[exec.ProcessEvent](config.AsOBI(), "processEventsKubeDecorated")
-	swi.Add(transform.KubeProcessEventDecoratorProvider(
+	swi.Add(transform.KubeProcessEventDecoratorProviderWithDetectors(
 		ctxInfo,
 		&obiCfg.Attributes.Kubernetes,
+		obiCfg.ResourceDetectors,
 		processEventsHostDecorated,
 		processEventsKubeDecorated,
 	))
@@ -95,6 +96,7 @@ func New(ctx context.Context, ctxInfo *global.ContextInfo, config *beyla.Config,
 
 	runtimeMetrics := newRuntimeMetricsQueue(config.AsOBI())
 	ebpfEventContext := ebpfcommon.NewEBPFEventContext()
+	ebpfEventContext.Instrumentations = obiCfg.InstrumentationSelection()
 	if obiCfg.ExceptionsEnabled() && obiCfg.Logs.Enabled() {
 		if ctxInfo.ExceptionInput == nil {
 			ctxInfo.ExceptionInput = msg2.QueueFromConfig[[]exceptions.Event](obiCfg, "exceptions")

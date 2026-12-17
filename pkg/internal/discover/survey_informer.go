@@ -8,6 +8,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/appolly/app/svc"
 	obiDiscover "go.opentelemetry.io/obi/pkg/appolly/discover"
 	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
+	"go.opentelemetry.io/obi/pkg/appolly/services"
 	"go.opentelemetry.io/obi/pkg/ebpf"
 	"go.opentelemetry.io/obi/pkg/kube"
 	"go.opentelemetry.io/obi/pkg/metadata"
@@ -24,6 +25,7 @@ func SurveyEventGenerator(
 	cfg *transform.KubernetesDecorator,
 	k8sInformer *kube.MetadataProvider,
 	detectors metadata.ResourceDetectors,
+	discovery *services.DiscoveryConfig,
 	input *msg.Queue[[]obiDiscover.Event[ebpf.Instrumentable]],
 	output *msg.Queue[exec.ProcessEvent],
 ) swarm.InstanceFunc {
@@ -31,7 +33,7 @@ func SurveyEventGenerator(
 		log:                     slog.With("component", "discover.SurveyEventGenerator"),
 		input:                   input.Subscribe(msg.SubscriberName("surveyEventInput")),
 		output:                  output,
-		processMetadataResolver: metadata.NewProcessResourceDetector(),
+		processMetadataResolver: metadata.NewProcessResourceDetectorWithConfig(discovery),
 	}
 	return func(ctx context.Context) (swarm.RunFunc, error) {
 		if k8sInformer != nil && k8sInformer.IsKubeEnabled() {

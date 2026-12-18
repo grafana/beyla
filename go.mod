@@ -9,9 +9,9 @@ replace go.opentelemetry.io/obi => ./.obi-src
 replace go.opentelemetry.io/obi/cmd/obi/configbridge => ./scripts/obi-configbridge
 
 require (
-	github.com/aws/aws-sdk-go-v2 v1.49.0
-	github.com/aws/aws-sdk-go-v2/credentials v1.21.7
-	github.com/aws/aws-sdk-go-v2/service/route53 v1.73.3
+	github.com/aws/aws-sdk-go-v2 v1.51.0
+	github.com/aws/aws-sdk-go-v2/credentials v1.22.1
+	github.com/aws/aws-sdk-go-v2/service/route53 v1.75.1
 	github.com/caarlos0/env/v11 v11.4.2
 	github.com/cilium/ebpf v0.22.0
 	github.com/ebitengine/purego v0.11.3
@@ -20,8 +20,8 @@ require (
 	github.com/grafana/pyroscope-go/godeltaprof v0.1.12
 	github.com/hashicorp/golang-lru/v2 v2.0.7
 	github.com/invopop/jsonschema v0.13.0
-	github.com/moby/moby/api v1.57.0
-	github.com/moby/moby/client v0.6.3
+	github.com/moby/moby/api v1.57.1
+	github.com/moby/moby/client v0.6.4
 	github.com/ory/dockertest/v4 v4.0.1
 	github.com/pkg/errors v0.9.1
 	github.com/prometheus/client_golang v1.25.0
@@ -32,19 +32,19 @@ require (
 	github.com/shirou/gopsutil/v4 v4.26.11
 	github.com/stretchr/testify v1.12.1
 	github.com/vladimirvivien/gexe v0.5.0
-	go.opentelemetry.io/collector/component v1.72.0
-	go.opentelemetry.io/collector/config/configgrpc v1.72.0
-	go.opentelemetry.io/collector/config/confighttp v1.72.0
-	go.opentelemetry.io/collector/config/configopaque v1.72.0
-	go.opentelemetry.io/collector/config/configoptional v1.72.0
-	go.opentelemetry.io/collector/config/configretry v1.72.0
-	go.opentelemetry.io/collector/config/configtls v1.72.0
-	go.opentelemetry.io/collector/consumer v1.72.0
-	go.opentelemetry.io/collector/exporter v1.72.0
-	go.opentelemetry.io/collector/exporter/exporterhelper v0.166.0
-	go.opentelemetry.io/collector/exporter/otlpexporter v0.166.0
-	go.opentelemetry.io/collector/exporter/otlphttpexporter v0.166.0
-	go.opentelemetry.io/collector/pdata v1.72.0
+	go.opentelemetry.io/collector/component v1.73.0
+	go.opentelemetry.io/collector/config/configgrpc v1.73.0
+	go.opentelemetry.io/collector/config/confighttp v1.73.0
+	go.opentelemetry.io/collector/config/configopaque v1.73.0
+	go.opentelemetry.io/collector/config/configoptional v1.73.0
+	go.opentelemetry.io/collector/config/configretry v1.73.0
+	go.opentelemetry.io/collector/config/configtls v1.73.0
+	go.opentelemetry.io/collector/consumer v1.73.0
+	go.opentelemetry.io/collector/exporter v1.73.0
+	go.opentelemetry.io/collector/exporter/exporterhelper v0.167.0
+	go.opentelemetry.io/collector/exporter/otlpexporter v0.167.0
+	go.opentelemetry.io/collector/exporter/otlphttpexporter v0.167.0
+	go.opentelemetry.io/collector/pdata v1.73.0
 	go.opentelemetry.io/obi v1.0.1
 	go.opentelemetry.io/obi/cmd/obi/configbridge v0.0.0-00010101000000-000000000000
 	go.opentelemetry.io/otel v1.48.0
@@ -52,26 +52,26 @@ require (
 	go.opentelemetry.io/otel/sdk v1.48.0
 	go.opentelemetry.io/otel/sdk/metric v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
-	go.opentelemetry.io/proto/otlp v1.11.1
-	go.opentelemetry.io/proto/otlp/processcontext/v1development v0.4.1
+	go.opentelemetry.io/proto/otlp v1.12.0
+	go.opentelemetry.io/proto/otlp/processcontext/v1development v0.5.0
 	go.uber.org/zap v1.28.0
-	golang.org/x/mod v0.43.0
-	golang.org/x/net v0.64.0
+	golang.org/x/mod v0.44.0
+	golang.org/x/net v0.65.0
 	golang.org/x/sync v0.25.0
-	golang.org/x/sys v0.50.0
-	google.golang.org/api v0.317.0
-	google.golang.org/grpc v1.85.0
+	golang.org/x/sys v0.51.0
+	google.golang.org/api v0.319.0
+	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
-	k8s.io/api v0.37.3
-	k8s.io/apimachinery v0.37.3
-	k8s.io/client-go v0.37.3
-	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
+	k8s.io/api v0.37.4
+	k8s.io/apimachinery v0.37.4
+	k8s.io/client-go v0.37.4
+	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 	sigs.k8s.io/e2e-framework v0.7.0
 )
 
 require (
-	cloud.google.com/go/auth v0.24.1-0.20261001053825-dbc26066f70a // indirect
+	cloud.google.com/go/auth v0.24.7 // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.3.1 // indirect
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	github.com/AlessandroPomponio/go-gibberish v0.0.0-20191004143433-a2d4156f0396 // indirect
@@ -85,18 +85,18 @@ require (
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/andybalholm/brotli v1.2.7 // indirect
 	github.com/aws/aws-sdk-go-v2/config v1.33.12 // indirect
-	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.12 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.15 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.15 // indirect
-	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15 // indirect
+	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.15 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.18 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.18 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.18 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ecs v1.103.0 // indirect
-	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.27 // indirect
-	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.15 // indirect
-	github.com/aws/aws-sdk-go-v2/service/signin v1.14.3 // indirect
-	github.com/aws/aws-sdk-go-v2/service/sso v1.39.8 // indirect
-	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.8 // indirect
-	github.com/aws/aws-sdk-go-v2/service/sts v1.54.0 // indirect
-	github.com/aws/smithy-go v1.28.11 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.30 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.18 // indirect
+	github.com/aws/aws-sdk-go-v2/service/signin v1.16.1 // indirect
+	github.com/aws/aws-sdk-go-v2/service/sso v1.41.1 // indirect
+	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.1 // indirect
+	github.com/aws/aws-sdk-go-v2/service/sts v1.57.1 // indirect
+	github.com/aws/smithy-go v1.31.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/blang/semver/v4 v4.0.0 // indirect
@@ -139,14 +139,14 @@ require (
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
-	github.com/gobwas/glob v0.2.3 // indirect
+	github.com/gobwas/glob v1.1.0 // indirect
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/golang/snappy v1.0.0 // indirect
 	github.com/google/gnostic-models v0.7.1 // indirect
 	github.com/google/go-tpm v0.9.9-0.20260124013517-8f8f42cba0de // indirect
 	github.com/google/s2a-go v0.1.11 // indirect
-	github.com/googleapis/enterprise-certificate-proxy v0.3.25 // indirect
-	github.com/googleapis/gax-go/v2 v2.27.0 // indirect
+	github.com/googleapis/enterprise-certificate-proxy v0.3.26 // indirect
+	github.com/googleapis/gax-go/v2 v2.27.1 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674 // indirect
 	github.com/grafana/go-offsets-tracker v0.1.7 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
@@ -154,7 +154,7 @@ require (
 	github.com/hetznercloud/hcloud-go/v2 v2.49.0 // indirect
 	github.com/ianlancetaylor/demangle v0.0.0-20260505044615-1ff4bf46051f // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
-	github.com/klauspost/compress v1.20.4 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/klauspost/cpuid/v2 v2.4.0 // indirect
 	github.com/knadh/koanf/maps v0.1.3 // indirect
 	github.com/knadh/koanf/providers/confmap v1.0.1 // indirect
@@ -163,6 +163,8 @@ require (
 	github.com/leodido/go-urn v1.5.0 // indirect
 	github.com/lufia/plan9stats v0.0.0-20260802145828-341c2f0c90b5 // indirect
 	github.com/mailru/easyjson v0.9.2 // indirect
+	github.com/mdlayher/socket v0.8.0 // indirect
+	github.com/mdlayher/vsock v1.4.0 // indirect
 	github.com/microsoft/go-winmd v0.0.0-20261109085045-a22c885c141f // indirect
 	github.com/minio/sha256-simd v1.0.1 // indirect
 	github.com/mitchellh/copystructure v1.2.0 // indirect
@@ -178,7 +180,7 @@ require (
 	github.com/oschwald/maxminddb-golang/v2 v2.6.0 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
-	github.com/pierrec/lz4/v4 v4.1.33 // indirect
+	github.com/pierrec/lz4/v4 v4.1.35 // indirect
 	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c // indirect
 	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0 // indirect
@@ -198,30 +200,30 @@ require (
 	github.com/zeebo/xxh3 v1.1.0 // indirect
 	go.mongodb.org/mongo-driver/v2 v2.9.1 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
-	go.opentelemetry.io/collector/client v1.72.0 // indirect
-	go.opentelemetry.io/collector/config/configauth v1.72.0 // indirect
-	go.opentelemetry.io/collector/config/configcompression v1.72.0 // indirect
-	go.opentelemetry.io/collector/config/configmiddleware v1.72.0 // indirect
-	go.opentelemetry.io/collector/config/confignet v1.72.0 // indirect
-	go.opentelemetry.io/collector/config/configstorage v0.166.0 // indirect
-	go.opentelemetry.io/collector/confmap v1.72.0 // indirect
-	go.opentelemetry.io/collector/consumer/consumererror v0.166.0 // indirect
-	go.opentelemetry.io/collector/consumer/consumererror/xconsumererror v0.166.0 // indirect
-	go.opentelemetry.io/collector/consumer/xconsumer v0.166.0 // indirect
-	go.opentelemetry.io/collector/exporter/exporterhelper/xexporterhelper v0.166.0 // indirect
-	go.opentelemetry.io/collector/exporter/xexporter v0.166.0 // indirect
-	go.opentelemetry.io/collector/extension v1.72.0 // indirect
-	go.opentelemetry.io/collector/extension/extensionauth v1.72.0 // indirect
-	go.opentelemetry.io/collector/extension/extensionmiddleware v0.166.0 // indirect
-	go.opentelemetry.io/collector/extension/xextension v0.166.0 // indirect
-	go.opentelemetry.io/collector/featuregate v1.72.0 // indirect
-	go.opentelemetry.io/collector/internal/componentalias v0.166.0 // indirect
-	go.opentelemetry.io/collector/internal/statusutil v0.166.0 // indirect
-	go.opentelemetry.io/collector/internal/telemetry v0.166.0 // indirect
-	go.opentelemetry.io/collector/pdata/pprofile v0.166.0 // indirect
-	go.opentelemetry.io/collector/pdata/xpdata v0.166.0 // indirect
-	go.opentelemetry.io/collector/pipeline v1.72.0 // indirect
-	go.opentelemetry.io/collector/pipeline/xpipeline v0.166.0 // indirect
+	go.opentelemetry.io/collector/client v1.73.0 // indirect
+	go.opentelemetry.io/collector/config/configauth v1.73.0 // indirect
+	go.opentelemetry.io/collector/config/configcompression v1.73.0 // indirect
+	go.opentelemetry.io/collector/config/configmiddleware v1.73.0 // indirect
+	go.opentelemetry.io/collector/config/confignet v1.73.0 // indirect
+	go.opentelemetry.io/collector/config/configstorage v0.167.0 // indirect
+	go.opentelemetry.io/collector/confmap v1.73.0 // indirect
+	go.opentelemetry.io/collector/consumer/consumererror v0.167.0 // indirect
+	go.opentelemetry.io/collector/consumer/consumererror/xconsumererror v0.167.0 // indirect
+	go.opentelemetry.io/collector/consumer/xconsumer v0.167.0 // indirect
+	go.opentelemetry.io/collector/exporter/exporterhelper/xexporterhelper v0.167.0 // indirect
+	go.opentelemetry.io/collector/exporter/xexporter v0.167.0 // indirect
+	go.opentelemetry.io/collector/extension v1.73.0 // indirect
+	go.opentelemetry.io/collector/extension/extensionauth v1.73.0 // indirect
+	go.opentelemetry.io/collector/extension/extensionmiddleware v0.167.0 // indirect
+	go.opentelemetry.io/collector/extension/xextension v0.167.0 // indirect
+	go.opentelemetry.io/collector/featuregate v1.73.0 // indirect
+	go.opentelemetry.io/collector/internal/componentalias v0.167.0 // indirect
+	go.opentelemetry.io/collector/internal/statusutil v0.167.0 // indirect
+	go.opentelemetry.io/collector/internal/telemetry v0.167.0 // indirect
+	go.opentelemetry.io/collector/pdata/pprofile v0.167.0 // indirect
+	go.opentelemetry.io/collector/pdata/xpdata v0.167.0 // indirect
+	go.opentelemetry.io/collector/pipeline v1.73.0 // indirect
+	go.opentelemetry.io/collector/pipeline/xpipeline v0.167.0 // indirect
 	go.opentelemetry.io/contrib/detectors/autodetect v0.19.0 // indirect
 	go.opentelemetry.io/contrib/detectors/aws/ec2/v2 v2.6.0 // indirect
 	go.opentelemetry.io/contrib/detectors/aws/ecs v1.47.0 // indirect
@@ -264,21 +266,22 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
+	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/arch v0.33.0 // indirect
-	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
-	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
+	google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
 	gopkg.in/evanphx/json-patch.v4 v4.13.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	k8s.io/component-base v0.37.1 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect
 	k8s.io/kube-openapi v0.0.0-20260821135717-be32def86098 // indirect
-	k8s.io/streaming v0.37.3 // indirect
+	k8s.io/streaming v0.37.4 // indirect
 	sigs.k8s.io/controller-runtime v0.25.3 // indirect
 	sigs.k8s.io/json v0.0.0-20260909141634-11ed52e25bc5 // indirect
 	sigs.k8s.io/randfill v1.0.0 // indirect

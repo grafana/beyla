@@ -109,7 +109,7 @@ Either field can appear on its own. Each accepts a glob. A process must satisfy 
 
 With Kubernetes metadata enabled, the selectors use the pod's identity for the process's container. Beyla waits until Kubernetes reports the pod and resolves its identity from the container environment declared in the pod, annotations, configured labels, naming template, and workload metadata. For example, a pod annotated with `resource.opentelemetry.io/service.name: payment` and `resource.opentelemetry.io/service.namespace: shop` can match the rule in the `production` Kubernetes namespace. Add `k8s_namespace: production` to require both. Beyla checks cached pod metadata at the discovery polling interval. If the pod metadata disappears, the process loses its identity match.
 
-With Kubernetes metadata disabled, Beyla resolves the identity from the target's OpenTelemetry environment, runtime or executable, and available Docker and cloud metadata. For example, a process started with `OTEL_SERVICE_NAME=payment` and `OTEL_RESOURCE_ATTRIBUTES=service.namespace=shop` matches the rule. Beyla reads the OpenTelemetry SDK's `OTEL_CTX` shared-memory mapping once, when the process meets `discovery.min_process_age` (five seconds by default). The selectors can match SDK values already published at that point.
+With Kubernetes metadata disabled, Beyla resolves the identity from the target's OpenTelemetry environment, runtime or executable, and available Docker and cloud metadata. For example, a process started with `OTEL_SERVICE_NAME=payment` and `OTEL_RESOURCE_ATTRIBUTES=service.namespace=shop` matches the rule. Beyla reads the OpenTelemetry SDK's `OTEL_CTX` shared-memory mapping once, when the process meets `discovery.min_process_age` (five seconds by default). The selectors can match SDK values already published at that point. They also match the `service.namespace` that Beyla infers for Go and Java services, unless you disable that inference, so a Go service built from the `github.com/acme/orders` module matches `service_namespace: acme`.
 
 You can combine these predicates with the top-level `service_name` and `service_namespace` naming settings. In flat configuration, `OTEL_SERVICE_NAME` on Beyla sets the global name.
 
@@ -559,6 +559,30 @@ discovery:
 ```
 
 With configuration format v2, set `extensions.obi.capture.runtimes.go.infer_service_namespace`
+to `false`.
+
+By default, Beyla also infers a missing `service.namespace` for Java services.
+With configuration format v1, set
+`BEYLA_DISCOVERY_INFER_JAVA_SERVICE_NAMESPACE=false` or use the following YAML
+to disable inference.
+
+```yaml
+discovery:
+  infer_java_service_namespace: false
+```
+
+Beyla uses the first of these sources that yields a value:
+
+1. `spring.application.group`, read from the same sources as `spring.application.name`: program arguments, system properties, the `SPRING_APPLICATION_GROUP` environment variable, and Spring configuration files.
+2. `build.group` in Spring Boot's `META-INF/build-info.properties`.
+3. The `groupId` in the launch JAR's `META-INF/maven/<groupId>/<artifactId>/pom.properties`, taken from the entry whose `artifactId` names the JAR file.
+4. The package of the main class: the manifest `Start-Class` or `Main-Class`, or the class named on the command line. Launcher and application server packages are ignored.
+
+Sources 2 to 4 yield the organization of the reverse-domain name, for example
+`com.acme.orders` yields `acme`. Explicit and Kubernetes namespaces take
+precedence.
+
+With configuration format v2, set `extensions.obi.capture.runtimes.java.infer_service_namespace`
 to `false`.
 
 You can override the Kubernetes labels from the previous bullet 3 via configuration.

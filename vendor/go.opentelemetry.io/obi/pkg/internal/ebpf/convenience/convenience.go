@@ -14,10 +14,6 @@ import (
 	"github.com/cilium/ebpf/btf"
 )
 
-// This file contains convenience functions around the cilium/ebpf
-// CollectionSpec.Variables API.
-// This wrapper has been deprecated in the main cilium/ebpf codebase.
-
 const PinInternal = ebpf.PinType(100)
 
 func roundToNearestMultiple(x, n uint32) uint32 {
@@ -81,6 +77,9 @@ func ResolveMaps(spec *ebpf.CollectionSpec, sharedMaps map[string]*ebpf.Map, mu 
 // - sharedMaps: map store for PinInternal maps, shared across specs within the same agent
 // - pinPath: bpffs pin path for PinByName maps (empty string to skip)
 // - cache: optional kernel BTF cache shared across loads (may be nil)
+//
+// LoadSpec records the IDs of the programs it loads (see LoadedProgramIDs): the internal
+// BPF metrics report only programs loaded through it.
 func LoadSpec(spec *ebpf.CollectionSpec, objects any, constants map[string]any, sharedMaps map[string]*ebpf.Map, mu *sync.Mutex, pinPath string, cache *btf.Cache) error {
 	if constants != nil {
 		if err := RewriteConstants(spec, constants); err != nil {
@@ -100,6 +99,8 @@ func LoadSpec(spec *ebpf.CollectionSpec, objects any, constants map[string]any, 
 	if err := spec.LoadAndAssign(objects, collOpts); err != nil {
 		return fmt.Errorf("loading and assigning BPF objects: %w", err)
 	}
+
+	recordLoadedPrograms(objects)
 
 	return nil
 }
@@ -173,7 +174,7 @@ func ScaledMaxEntries(mSpec *ebpf.MapSpec, globalScaleFactor int) uint32 {
 	return newEntries
 }
 
-// MissingConstantsError is returned by [ebpf.CollectionSpec.RewriteConstants].
+// MissingConstantsError is returned by [RewriteConstants].
 type MissingConstantsError struct {
 	// The constants missing from .rodata.
 	Constants []string
@@ -183,7 +184,9 @@ func (m *MissingConstantsError) Error() string {
 	return "some constants are missing from .rodata: " + strings.Join(m.Constants, ", ")
 }
 
-// RewriteConstants replaces the value of multiple constants.
+// RewriteConstants replaces the value of multiple constants through the
+// CollectionSpec.Variables API, in place of the CollectionSpec.RewriteConstants
+// method that cilium/ebpf removed.
 //
 // The constant must be defined like so in the C program:
 //

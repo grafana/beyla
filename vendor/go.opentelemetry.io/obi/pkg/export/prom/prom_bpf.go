@@ -21,6 +21,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/export/connector"
 	"go.opentelemetry.io/obi/pkg/export/imetrics"
 	"go.opentelemetry.io/obi/pkg/export/otel/perapp"
+	ebpfconvenience "go.opentelemetry.io/obi/pkg/internal/ebpf/convenience"
 	"go.opentelemetry.io/obi/pkg/pipe/global"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
 )
@@ -34,7 +35,6 @@ type BPFCollector struct {
 	ctxInfo         *global.ContextInfo
 	log             *slog.Logger
 	obiOnly         bool
-	fdinfoDir       string
 
 	probeLatencyDesc *prometheus.Desc
 	mapSizeDesc      *prometheus.Desc
@@ -138,11 +138,6 @@ var (
 	newInternalBPFCollectorFn = newInternalBPFCollector
 )
 
-// programWalkMu serializes the program walks of all collectors in the process. The node
-// walk briefly holds descriptors of programs OBI did not load, and the internal walk
-// must not read them from /proc/self/fdinfo as OBI's own.
-var programWalkMu sync.Mutex
-
 func internalMetricsEnabled(internalMetrics imetrics.Reporter) bool {
 	if internalMetrics == nil || imetrics.IsBuiltinNoopReporter(internalMetrics) {
 		return false
@@ -178,7 +173,6 @@ func newCollector(ctxInfo *global.ContextInfo, cfg *PrometheusConfig, mpCfg *per
 		log:             slog.With("component", "prom.BPFCollector"),
 		ctxInfo:         ctxInfo,
 		promConnect:     ctxInfo.Prometheus,
-		fdinfoDir:       procSelfFDInfo,
 		progs:           make(map[ebpf.ProgramID]*BPFProgram),
 		programCache:    make(map[ebpf.ProgramID]*cachedProgram),
 		mapCache:        make(map[ebpf.MapID]*cachedMap),
@@ -388,9 +382,6 @@ func (bc *BPFCollector) collectMetrics() ([]ProbeMetrics, []BpfMapMetrics) {
 }
 
 func (bc *BPFCollector) getProbeMetrics() []ProbeMetrics {
-	programWalkMu.Lock()
-	defer programWalkMu.Unlock()
-
 	ids, completeWalk := bc.programIDs()
 	probeMetrics := make([]ProbeMetrics, 0, len(ids))
 	seen := make(map[ebpf.ProgramID]struct{}, len(ids))
@@ -402,6 +393,9 @@ func (bc *BPFCollector) getProbeMetrics() []ProbeMetrics {
 		program, err := ebpf.NewProgramFromID(id)
 		if err != nil {
 			bc.log.Debug("failed to load program", "ID", id, "error", err)
+			if bc.obiOnly && errors.Is(err, os.ErrNotExist) {
+				ebpfconvenience.ForgetLoadedProgram(id)
+			}
 			continue
 		}
 
@@ -460,11 +454,7 @@ func (bc *BPFCollector) programIDs() ([]ebpf.ProgramID, bool) {
 		return nodeProgramIDs()
 	}
 
-	ids, err := ownedProgramIDs(bc.fdinfoDir)
-	if err != nil {
-		bc.log.Debug("failed to list OBI programs", "error", err)
-	}
-	return ids, err == nil
+	return ebpfconvenience.LoadedProgramIDs(), true
 }
 
 func nodeProgramIDs() ([]ebpf.ProgramID, bool) {

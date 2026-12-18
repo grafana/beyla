@@ -67,7 +67,8 @@ func (pf *ProcessFinder) connectServiceIdentity(ctx context.Context, swi *swarm.
 	base := msg2.QueueFromConfig[exec.ProcessEvent](cfg, "identityBeforeCloud")
 	containers := identityDockerStore{identityDocker: pf.ctxInfo.DockerMetadata, procRoot: procfs.DefaultMountPoint}
 	retryContainerID := cfg.NameResolver != nil && slices.Contains(cfg.NameResolver.Sources, transform.SourceECS)
-	swi.Add(identityProcessEvents(containers, retryContainerID, interval, withContext, base))
+	detector := metadata.NewProcessResourceDetectorWithConfig(&cfg.Discovery)
+	swi.Add(identityProcessEvents(containers, retryContainerID, interval, detector, withContext, base))
 	swi.Add(transform.CloudProcessEventDecoratorProviderWithConfig(pf.ctxInfo, cfg.NameResolver, base, resolved))
 
 	return nil
@@ -209,9 +210,8 @@ func (s identityDockerStore) ContainerInfo(ctx context.Context, pid app.PID) (do
 // identityProcessEvents maintains an identityCandidate for each running process.
 // On every polling interval, it attempts to publish updated identity information.
 // This handles metadata that arrives after process startup.
-func identityProcessEvents(store identityDocker, retryContainerID bool, interval time.Duration, input *msg.Queue[[]obiDiscover.Event[ebpf.Instrumentable]], output *msg.Queue[exec.ProcessEvent]) swarm.InstanceFunc {
+func identityProcessEvents(store identityDocker, retryContainerID bool, interval time.Duration, detector *metadata.ProcessResourceDetector, input *msg.Queue[[]obiDiscover.Event[ebpf.Instrumentable]], output *msg.Queue[exec.ProcessEvent]) swarm.InstanceFunc {
 	in := input.Subscribe()
-	detector := metadata.NewProcessResourceDetector()
 
 	return swarm.DirectInstance(func(ctx context.Context) {
 		defer output.Close()

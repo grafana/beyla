@@ -5,6 +5,7 @@ package metric // import "go.opentelemetry.io/obi/pkg/export/otel/metric"
 
 import (
 	"os"
+	"reflect"
 	"runtime"
 	"slices"
 
@@ -13,28 +14,49 @@ import (
 	"go.opentelemetry.io/obi/pkg/export/otel/metric/components/exemplar"
 )
 
-// reservoirFunc returns the appropriately configured exemplar reservoir
-// creation func based on the passed InstrumentKind and user defined
-// environment variables.
-//
-// A non-nil configuredFilter takes precedence over the
-// OTEL_METRICS_EXEMPLAR_FILTER environment variable.
-func reservoirFunc[N int64 | float64](agg sdkmetric.Aggregation, configuredFilter exemplar.Filter) func() exemplar.FilteredReservoir[N] {
+// exemplarFilter returns the configured filter, or the one named by the
+// OTEL_METRICS_EXEMPLAR_FILTER environment variable when none is configured.
+// It returns nil when no measurement can become an exemplar, so that no
+// reservoir is allocated.
+func exemplarFilter(configured exemplar.Filter, withoutSpanContext bool) exemplar.Filter {
 	// https://github.com/open-telemetry/opentelemetry-specification/blob/d4b241f451674e8f611bb589477680341006ad2b/specification/configuration/sdk-environment-variables.md#exemplar
 	const filterEnvKey = "OTEL_METRICS_EXEMPLAR_FILTER"
 
-	filter := configuredFilter
+	filter := configured
 	if filter == nil {
 		switch os.Getenv(filterEnvKey) {
 		case "always_on":
 			filter = exemplar.AlwaysOnFilter
 		case "always_off":
-			return exemplar.Drop
+			return nil
 		case "trace_based":
 			fallthrough
 		default:
 			filter = exemplar.SampledFilter
 		}
+	}
+
+	if isFilter(filter, exemplar.AlwaysOffFilter) {
+		return nil
+	}
+	if withoutSpanContext && isFilter(filter, exemplar.SampledFilter) {
+		return nil
+	}
+	return filter
+}
+
+// isFilter compares filters by identity, as the OTel Go SDK does, because Go
+// functions are not comparable.
+func isFilter(filter, want exemplar.Filter) bool {
+	return reflect.ValueOf(filter).Pointer() == reflect.ValueOf(want).Pointer()
+}
+
+// reservoirFunc returns the appropriately configured exemplar reservoir
+// creation func based on the passed InstrumentKind and filter. A nil filter
+// drops every measurement without allocating a reservoir.
+func reservoirFunc[N int64 | float64](agg sdkmetric.Aggregation, filter exemplar.Filter) func() exemplar.FilteredReservoir[N] {
+	if filter == nil {
+		return exemplar.Drop
 	}
 
 	// https://github.com/open-telemetry/opentelemetry-specification/blob/d4b241f451674e8f611bb589477680341006ad2b/specification/metrics/sdk.md#exemplar-defaults

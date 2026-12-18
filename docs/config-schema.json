@@ -45,6 +45,11 @@
     },
     "Attributes": {
       "properties": {
+        "dst_names_per_source": {
+          "type": "integer",
+          "description": "DstNamesPerSource bounds the dst.name values of each source in the network and stats metrics. If the value <= 0, it is disabled.",
+          "x-env-var": "BEYLA_DST_NAMES_PER_SOURCE"
+        },
         "extra_group_attributes": {
           "additionalProperties": {
             "items": {
@@ -211,6 +216,11 @@
           },
           "type": "array",
           "description": "Executable paths for which we don't run language detection and cannot be selected using the path or language selection criteria"
+        },
+        "infer_java_service_namespace": {
+          "type": "boolean",
+          "description": "InferJavaServiceNamespace infers a missing service.namespace of a Java service from, in order: spring.application.group, the Spring Boot build.group, the Maven groupId of the launch JAR, or the package of the main class. Explicit and Kubernetes namespaces take precedence.",
+          "x-env-var": "BEYLA_DISCOVERY_INFER_JAVA_SERVICE_NAMESPACE"
         },
         "infer_service_namespace": {
           "type": "boolean",
@@ -1782,6 +1792,7 @@
               "gpu",
               "grpc",
               "http",
+              "iso8583",
               "kafka",
               "memcached",
               "mongo",
@@ -2317,6 +2328,7 @@
               "gpu",
               "grpc",
               "http",
+              "iso8583",
               "kafka",
               "memcached",
               "mongo",
@@ -2524,6 +2536,18 @@
         }
       },
       "type": "object"
+    },
+    "ResourceDetectors": {
+      "items": {
+        "type": "string",
+        "enum": [
+          "aws.ec2",
+          "aws.ecs",
+          "azure.vm",
+          "gcp"
+        ]
+      },
+      "type": "array"
     },
     "ResourceLabels": {
       "additionalProperties": {
@@ -3108,6 +3132,7 @@
               "gpu",
               "grpc",
               "http",
+              "iso8583",
               "kafka",
               "memcached",
               "mongo",
@@ -3304,6 +3329,11 @@
     },
     "prometheus_export": {
       "$ref": "#/$defs/PrometheusConfig"
+    },
+    "resource_detectors": {
+      "$ref": "#/$defs/ResourceDetectors",
+      "description": "ResourceDetectors selects the detectors of the host, cloud, and cluster metadata shared by the instrumented services, for example aws.ec2, aws.ecs, azure.vm, or gcp. When unset, automatic detection applies. An empty list disables the optional detection.",
+      "x-env-var": "BEYLA_RESOURCE_DETECTORS"
     },
     "routes": {
       "$ref": "#/$defs/RoutesConfig",

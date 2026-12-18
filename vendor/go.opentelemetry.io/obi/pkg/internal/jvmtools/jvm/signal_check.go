@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"go.opentelemetry.io/obi/pkg/internal/jvmtools"
 	"go.opentelemetry.io/obi/pkg/internal/procs"
 )
 
@@ -39,17 +40,6 @@ var (
 	optionVariablesBeforeCommandLine = []string{"JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS"}
 	optionVariablesAfterCommandLine  = []string{"_JAVA_OPTIONS"}
 )
-
-// valueOptions take their value as the following argument, which must not be
-// mistaken for the main class that ends the VM options.
-var valueOptions = []string{
-	"-cp", "-classpath", "--class-path",
-	"-p", "--module-path", "--upgrade-module-path",
-	"--add-modules", "--limit-modules",
-	"--add-opens", "--add-exports", "--add-reads",
-	"--patch-module", "--enable-native-access",
-	"--source", "--describe-module", "-d",
-}
 
 // programOptions name the program to run, so the VM options end after their
 // value and everything past it belongs to the application.
@@ -172,7 +162,7 @@ func vmOptions(commandLine []byte) [][]byte {
 		switch {
 		case slices.Contains(programOptions, name):
 			return options
-		case !hasValue && slices.Contains(valueOptions, argument):
+		case !hasValue && jvmtools.IsLauncherValueOption(argument):
 			i++
 		}
 	}

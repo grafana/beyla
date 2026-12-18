@@ -29,6 +29,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/kube"
 	"go.opentelemetry.io/obi/pkg/kube/kubecache/informer"
 	"go.opentelemetry.io/obi/pkg/kube/kubecache/meta"
+	"go.opentelemetry.io/obi/pkg/metadata"
 	"go.opentelemetry.io/obi/pkg/pipe/global"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
@@ -71,7 +72,7 @@ func TestLateIdentitySelection(t *testing.T) {
 		input := msg.NewQueue[[]obiDiscover.Event[ebpf.Instrumentable]]()
 		base, resolved := msg.NewQueue[exec.ProcessEvent](), msg.NewQueue[exec.ProcessEvent]()
 		events := resolved.Subscribe()
-		swi.Add(identityProcessEvents(containers, false, time.Second, input, base))
+		swi.Add(identityProcessEvents(containers, false, time.Second, metadata.NewProcessResourceDetector(), input, base))
 		swi.Add(transform.CloudProcessEventDecoratorProviderWithConfig(&global.ContextInfo{CloudMetaInventory: inventory}, nil, base, resolved))
 		swi.Add(cloud.InventoryRefresherNode(inventory, time.Second))
 		swi.Add(c.run(resolved, time.Second))
@@ -455,4 +456,42 @@ func TestIdentityRulesOnConfigReload(t *testing.T) {
 		include, _ = matcher.Current()
 		assert.Equal(t, initial.include, include)
 	})
+}
+
+func TestIdentityProcessEventsFollowsNamespaceInference(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		infer bool
+		want  string
+	}{
+		{name: "enabled", infer: true, want: "grafana"},
+		{name: "disabled", infer: false, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			process := testProcess(t)
+			process.ProExeLinkPath = fmt.Sprintf("/proc/%d/exe", process.Pid)
+			file := exec.New(process)
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				input := msg.NewQueue[[]obiDiscover.Event[ebpf.Instrumentable]]()
+				output := msg.NewQueue[exec.ProcessEvent]()
+				events := output.Subscribe()
+				detector := metadata.NewProcessResourceDetectorWithConfig(&services.DiscoveryConfig{InferGoServiceNamespace: tc.infer})
+				run, err := identityProcessEvents(&testDockerIdentity{}, false, time.Second, detector, input, output)(ctx)
+				require.NoError(t, err)
+				go run(ctx)
+
+				input.Send([]obiDiscover.Event[ebpf.Instrumentable]{{
+					Type: obiDiscover.EventCreated,
+					Obj:  ebpf.Instrumentable{FileInfo: file, Type: svc.InstrumentableGolang},
+				}})
+				time.Sleep(3 * time.Second)
+				synctest.Wait()
+
+				ev := <-events
+				assert.Equal(t, tc.want, ev.File.ServiceAttrs().UID.Namespace)
+			})
+		})
+	}
 }

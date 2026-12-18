@@ -20,7 +20,7 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"go.opentelemetry.io/otel/trace"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app"
@@ -28,6 +28,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/ebpf/common/dnsparser"
 	"go.opentelemetry.io/obi/pkg/ebpf/timing"
 	attr "go.opentelemetry.io/obi/pkg/export/attributes/names"
+	obiconv "go.opentelemetry.io/obi/pkg/internal/semconv"
 )
 
 type EventType uint8
@@ -77,6 +78,8 @@ const (
 	EventTypeSunRPCServer
 	EventTypeAerospikeClient
 	EventTypeAerospikeServer
+	EventTypeISO8583Client
+	EventTypeISO8583Server
 )
 
 const (
@@ -154,6 +157,10 @@ func IsGenAISubtype(subtype int) bool {
 //nolint:cyclop
 func (t EventType) String() string {
 	switch t {
+	case EventTypeISO8583Client:
+		return "ISO8583Client"
+	case EventTypeISO8583Server:
+		return "ISO8583Server"
 	case EventTypeProcessAlive:
 		return "ProcessAlive"
 	case EventTypeHTTP:
@@ -1599,6 +1606,10 @@ type Span struct {
 	// duration is a measurement is recorded separately, by ignoreDurations.
 	ResponseObservation ResponseObservation `json:"-"`
 
+	ISO8583References   *ISO8583References `json:"-"`
+	ISO8583Field7Timing bool               `json:"-"`
+	ISO8583Outcome      ISO8583AuthOutcome `json:"-"`
+
 	// RequestHeaders stores extracted HTTP request headers based on enrichment rules.
 	// Keys are canonical header names, values are all header values (possibly obfuscated).
 	RequestHeaders map[string][]string `json:"requestHeaders,omitempty"`
@@ -1816,6 +1827,22 @@ func spanAttributes(s *Span) SpanAttributes {
 			"clientId":   s.Statement,
 			"subject":    s.Path,
 		}
+	case EventTypeISO8583Client, EventTypeISO8583Server:
+		attrs := SpanAttributes{
+			"serverAddr":                      SpanHost(s),
+			"serverPort":                      strconv.Itoa(s.HostPort),
+			attr.ISO8583MTI.Prom():            s.Method,
+			attr.ISO8583DurationSource.Prom(): s.ISO8583DurationSource(),
+		}
+		if refs := s.ISO8583References; refs != nil {
+			if refs.STAN != "" {
+				attrs[attr.ISO8583STAN.Prom()] = refs.STAN
+			}
+			if refs.RRN != "" {
+				attrs[attr.ISO8583RRN.Prom()] = refs.RRN
+			}
+		}
+		return attrs
 	case EventTypeSunRPCServer, EventTypeSunRPCClient:
 		attrs := SpanAttributes{
 			"serverAddr":                  SpanHost(s),
@@ -1999,7 +2026,7 @@ func (s *Span) IsClientSpan() bool {
 	}
 
 	switch s.Type {
-	case EventTypeGRPCClient, EventTypeDNS, EventTypeHTTPClient, EventTypeRedisClient, EventTypeKafkaClient, EventTypeMQTTClient, EventTypeNATSClient, EventTypeAMQPClient, EventTypeSunRPCClient, EventTypeSQLClient, EventTypeMongoClient, EventTypeFailedConnect, EventTypeCouchbaseClient, EventTypeMemcachedClient, EventTypeAerospikeClient:
+	case EventTypeGRPCClient, EventTypeDNS, EventTypeHTTPClient, EventTypeRedisClient, EventTypeKafkaClient, EventTypeMQTTClient, EventTypeNATSClient, EventTypeAMQPClient, EventTypeSunRPCClient, EventTypeSQLClient, EventTypeMongoClient, EventTypeFailedConnect, EventTypeCouchbaseClient, EventTypeMemcachedClient, EventTypeAerospikeClient, EventTypeISO8583Client:
 		return true
 	}
 
@@ -2179,9 +2206,9 @@ func (s *Span) ServiceGraphKind() string {
 	}
 
 	switch s.Type {
-	case EventTypeHTTP, EventTypeGRPC, EventTypeSunRPCServer, EventTypeRedisServer, EventTypeMemcachedServer, EventTypeSQLServer, EventTypeAerospikeServer:
+	case EventTypeHTTP, EventTypeGRPC, EventTypeSunRPCServer, EventTypeRedisServer, EventTypeMemcachedServer, EventTypeSQLServer, EventTypeAerospikeServer, EventTypeISO8583Server:
 		return "SPAN_KIND_SERVER"
-	case EventTypeHTTPClient, EventTypeGRPCClient, EventTypeSQLClient, EventTypeRedisClient, EventTypeMongoClient, EventTypeFailedConnect, EventTypeCouchbaseClient, EventTypeMemcachedClient, EventTypeSunRPCClient, EventTypeAerospikeClient:
+	case EventTypeHTTPClient, EventTypeGRPCClient, EventTypeSQLClient, EventTypeRedisClient, EventTypeMongoClient, EventTypeFailedConnect, EventTypeCouchbaseClient, EventTypeMemcachedClient, EventTypeSunRPCClient, EventTypeAerospikeClient, EventTypeISO8583Client:
 		return "SPAN_KIND_CLIENT"
 	case EventTypeKafkaClient, EventTypeKafkaServer,
 		EventTypeMQTTClient, EventTypeMQTTServer,
@@ -2339,6 +2366,8 @@ func (s *Span) TraceName() string {
 			return s.Method
 		}
 		return s.Method + " " + s.Path
+	case EventTypeISO8583Client, EventTypeISO8583Server:
+		return "ISO 8583 " + s.Method
 	case EventTypeSunRPCClient, EventTypeSunRPCServer:
 		if method := s.SunRPCMethodForExport(); method != "" {
 			return method
@@ -2691,17 +2720,18 @@ func (s *Span) GenAIOperationName() string {
 	return ""
 }
 
-// genAIProviderNames is the value space of `gen_ai.provider.name`, mirroring the
-// enum declared in schemas/obi/groups/gen_ai/registry.yaml. Adding a provider
-// requires adding its member there too; a test asserts the two agree.
-var genAIProviderNames = map[string]struct{}{
-	"openai": {}, "gcp.gen_ai": {}, "gcp.vertex_ai": {}, "gcp.gemini": {},
-	"anthropic": {}, "cohere": {}, "azure.ai.inference": {}, "azure.ai.openai": {},
-	"ibm.watsonx.ai": {}, "aws.bedrock": {}, "perplexity": {}, "x_ai": {},
-	"deepseek": {}, "groq": {}, "mistral_ai": {}, "qwen": {}, "voyage": {},
-	"jina": {}, "pinecone": {}, "qdrant": {}, "milvus": {}, "zilliz": {},
-	"chroma": {}, "weaviate": {}, "generic": {}, "ollama": {}, "litellm": {},
-	"vllm": {}, "localai": {}, "openrouter": {}, "custom": {},
+// genAIProviderNames mirrors the gen_ai.provider.name enum in schemas/obi/groups/gen_ai/registry.yaml.
+// A true value preserves the configured gateway name. Members added after OBI v1
+// keep the historical "custom" fallback. A test checks both lists stay in sync.
+var genAIProviderNames = map[string]bool{
+	obiconv.GenAIProviderOpenAI: true, "gcp.gen_ai": true, "gcp.vertex_ai": true, obiconv.GenAIProviderGCPGemini: true,
+	obiconv.GenAIProviderAnthropic: true, obiconv.GenAIProviderCohere: true, "azure.ai.inference": true, "azure.ai.openai": true,
+	"ibm.watsonx.ai": true, obiconv.GenAIProviderAWSBedrock: true, "perplexity": true, "x_ai": true,
+	"deepseek": true, "groq": true, "mistral_ai": true, attr.QwenProviderName: true, "voyage": true,
+	"jina": true, "pinecone": true, "qdrant": true, "milvus": true, "zilliz": true,
+	"chroma": true, "weaviate": true, "generic": true, obiconv.GenAIProviderOllama: true, "litellm": true,
+	"vllm": true, "localai": true, "openrouter": true, "custom": true,
+	"mistral": false, "moonshot_ai": false,
 }
 
 // openAICompatibleProviderName maps a configured gateway provider onto the
@@ -2709,7 +2739,7 @@ var genAIProviderNames = map[string]struct{}{
 // attribute is a closed enum, so a gateway with no member reports as `custom`;
 // the gateway itself stays identifiable through `server.address`.
 func openAICompatibleProviderName(configured string) string {
-	if _, ok := genAIProviderNames[configured]; ok {
+	if genAIProviderNames[configured] {
 		return configured
 	}
 	return "custom"
@@ -2720,28 +2750,28 @@ func (s *Span) GenAIProviderName() string {
 		return ""
 	}
 	if s.GenAI.OpenAI != nil {
-		return semconv.GenAIProviderNameOpenAI.Value.AsString()
+		return obiconv.GenAIProviderOpenAI
 	}
 	if s.GenAI.Anthropic != nil {
-		return semconv.GenAIProviderNameAnthropic.Value.AsString()
+		return obiconv.GenAIProviderAnthropic
 	}
 	if s.GenAI.Gemini != nil {
-		return semconv.GenAIProviderNameGCPGemini.Value.AsString()
+		return obiconv.GenAIProviderGCPGemini
 	}
 	if s.GenAI.Qwen != nil {
 		return attr.QwenProviderName
 	}
 	if s.GenAI.Ollama != nil {
-		return "ollama"
+		return obiconv.GenAIProviderOllama
 	}
 	if s.GenAI.Cohere != nil {
-		return semconv.GenAIProviderNameCohere.Value.AsString()
+		return obiconv.GenAIProviderCohere
 	}
 	if s.GenAI.OpenAICompatible != nil {
 		return openAICompatibleProviderName(s.GenAI.OpenAICompatible.ProviderName)
 	}
 	if s.GenAI.Bedrock != nil {
-		return semconv.GenAIProviderNameAWSBedrock.Value.AsString()
+		return obiconv.GenAIProviderAWSBedrock
 	}
 	if s.GenAI.Embedding != nil {
 		return s.GenAI.Embedding.Provider

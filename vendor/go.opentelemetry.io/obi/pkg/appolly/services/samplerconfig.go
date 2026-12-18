@@ -29,6 +29,9 @@ type SamplerConfig struct {
 	Arg  string      `yaml:"arg" env:"OTEL_TRACES_SAMPLER_ARG"`
 }
 
+// Implementation returns the SDK sampler for Name and Arg. An unset or
+// unsupported name, or a ratio Arg that does not parse, falls back to
+// parentbased_always_on.
 func (s *SamplerConfig) Implementation() trace.Sampler {
 	defaultSampler := func() trace.Sampler {
 		return trace.ParentBased(trace.AlwaysSample())
@@ -63,6 +66,9 @@ func (s *SamplerConfig) Implementation() trace.Sampler {
 	}
 }
 
+// TraceIDRatio returns the sampling ratio and whether the sampler follows the
+// parent's decision. An unset or unknown name, or a ratio Arg that does not
+// parse, returns (1, true). Parsed ratios are not clamped.
 func (s *SamplerConfig) TraceIDRatio() (ratio float64, parentBased bool) {
 	parsedRatio := func() (float64, bool) {
 		r, err := strconv.ParseFloat(s.Arg, 64)

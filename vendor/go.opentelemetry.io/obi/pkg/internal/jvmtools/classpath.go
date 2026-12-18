@@ -7,12 +7,28 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/obi/pkg/internal/langtools"
 )
 
 const envClasspath = "CLASSPATH"
+
+// launcherValueOptions take their value as the following argument, which must not be
+// mistaken for the main class that ends the launcher options.
+var launcherValueOptions = []string{
+	"-cp", "-classpath", "--class-path",
+	"-p", "--module-path", "--upgrade-module-path",
+	"--add-modules", "--limit-modules",
+	"--add-opens", "--add-exports", "--add-reads",
+	"--patch-module", "--enable-native-access",
+	"--source", "--describe-module", "-d",
+}
+
+func IsLauncherValueOption(arg string) bool {
+	return slices.Contains(launcherValueOptions, arg)
+}
 
 // JavaLaunch contains the application archive or classpath parsed from a Java command line.
 type JavaLaunch struct {

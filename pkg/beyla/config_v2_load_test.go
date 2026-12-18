@@ -212,3 +212,31 @@ func logEnricherMatchesPort(cfg *Config, port int) bool {
 	}
 	return false
 }
+
+func TestV2JavaServiceNamespaceInference(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		java  string
+		infer bool
+	}{
+		{name: "default", infer: true},
+		{name: "disabled", java: "\n        java:\n          infer_service_namespace: false", infer: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := []byte(`
+file_format: "1.0"
+extensions:
+  obi:
+    version: "2.0"
+    capture:
+      runtimes:
+        go:
+          enabled: true` + tc.java + "\n")
+			config, isV2, err := LoadConfigFiles([]ConfigFile{{Path: "java-namespace.yaml", Data: data}})
+			require.NoError(t, err)
+			require.True(t, isV2)
+			require.Equal(t, tc.infer, config.Discovery.InferJavaServiceNamespace)
+			require.Equal(t, tc.infer, config.AsOBI().Discovery.InferJavaServiceNamespace)
+		})
+	}
+}

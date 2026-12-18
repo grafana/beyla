@@ -19,6 +19,8 @@ jobs:
     with:
       paths: |
         .github/workflows/workflow_integration_tests_vm.yml
+        .github/actions/build-java-agent/**
+        javaagent.Dockerfile
         bpf/**
         internal/**
         scripts/generate-integration-matrix.sh
@@ -27,6 +29,24 @@ jobs:
         .obi-src/**
     permissions:
       contents: read
+
+  build-java-agent:
+    needs: scope
+    if: needs.scope.outputs.applicable == 'true'
+    name: Build Java agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/build-java-agent
+        with:
+          artifact-name: vm-integration-java-agent-${{ github.run_id }}
 
   vm-test-matrix:
     needs: [scope]
@@ -69,7 +89,7 @@ jobs:
           bash .obi-src/scripts/kernel-matrix-json.sh --kind=integration >> "$GITHUB_OUTPUT"
 
   prep:
-    needs: [scope, vm-test-matrix]
+    needs: [scope, vm-test-matrix, build-java-agent]
     if: needs.scope.outputs.applicable == 'true'
     name: "Prep VM test artifacts"
     runs-on: ubuntu-latest
@@ -139,8 +159,16 @@ jobs:
           restore-keys: |
             go-build-vm-integration-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: Download Java agent
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vm-integration-java-agent-${{ github.run_id }}
+          path: ${{ runner.temp }}/java-agent
+
       - name: Generate files
-        run: make prereqs vendor-obi
+        env:
+          JAVA_AGENT_PREBUILT: ${{ runner.temp }}/java-agent/obi-java-agent.jar
+        run: make prereqs vendor-obi java-ensure-built
 
       - name: Install qemu-utils and musl-tools
         run: |

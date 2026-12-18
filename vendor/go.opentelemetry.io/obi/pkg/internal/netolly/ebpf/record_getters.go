@@ -22,8 +22,8 @@ type RecordGettersConfig struct {
 	PortGuessPolicy flowdef.PortGuessPolicy
 }
 
-// RecordGetters returns the attributes.Getter function that returns the string value of a given
-// attribute name.
+// RecordGetters returns the attributes.Getter function that returns the attribute.KeyValue of a
+// given attribute name.
 //
 //nolint:cyclop
 func RecordGetters(cfg RecordGettersConfig) attributes.NamedGetters[*Record, attribute.KeyValue] {

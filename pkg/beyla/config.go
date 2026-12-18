@@ -71,6 +71,7 @@ func DefaultConfig() *Config {
 	def.Discovery.DefaultExcludeServices = servicesextra.DefaultExcludeServices
 	def.Discovery.DefaultExcludeInstrument = servicesextra.DefaultExcludeInstrument
 	def.Discovery.InferGoServiceNamespace = true
+	def.Discovery.InferJavaServiceNamespace = true
 	def.Java.Timeout = 45 * time.Second
 	def.Rust.Enabled = true
 	// Resolve DNS metrics through Kubernetes metadata and reverse DNS without
@@ -97,6 +98,7 @@ func overrideOBIV2Defaults() {
 	obi.DefaultConfig.Java.Timeout = def.Java.Timeout
 	obi.DefaultConfig.Rust.Enabled = def.Rust.Enabled
 	obi.DefaultConfig.Discovery.InferGoServiceNamespace = def.Discovery.InferGoServiceNamespace
+	obi.DefaultConfig.Discovery.InferJavaServiceNamespace = def.Discovery.InferJavaServiceNamespace
 }
 
 type Config struct {
@@ -115,6 +117,13 @@ type Config struct {
 
 	Attributes    Attributes                    `yaml:"attributes"`
 	CloudMetadata transform.CloudMetadataConfig `yaml:"cloud_metadata"`
+
+	// ResourceDetectors selects the detectors of the host, cloud, and cluster metadata shared by
+	// the instrumented services, for example aws.ec2, aws.ecs, azure.vm, or gcp. When unset,
+	// automatic detection applies. An empty list disables the optional detection.
+	ResourceDetectors obimeta.ResourceDetectors `yaml:"resource_detectors" env:"BEYLA_RESOURCE_DETECTORS" envSeparator:","`
+
+	GPUDevices obicfg.GPUDeviceMetrics `yaml:"-" env:"-"`
 
 	PeerMetadata PeerMetadataConfig `yaml:"peer_metadata"`
 	// Routes is an optional node. If not set, data will be directly forwarded to exporters.
@@ -320,6 +329,10 @@ type Attributes struct {
 	// If the value <= 0, it is disabled.
 	MetricSpanNameAggregationLimit int `yaml:"metric_span_names_limit" env:"BEYLA_METRIC_SPAN_NAMES_LIMIT"`
 
+	// DstNamesPerSource bounds the dst.name values of each source in the network and stats metrics.
+	// If the value <= 0, it is disabled.
+	DstNamesPerSource int `yaml:"dst_names_per_source" env:"BEYLA_DST_NAMES_PER_SOURCE"`
+
 	// SensitiveQueryParams controls which query-parameter keys are redacted in url.full and url.query.
 	SensitiveQueryParams attributes.SensitiveQueryParamsConfig `yaml:"sensitive_query_params"`
 
@@ -424,6 +437,11 @@ func (c *Config) validate(context validationContext) error {
 	}
 	if err := obiCfg.Discovery.Validate(); err != nil {
 		return ConfigError(err.Error())
+	}
+	for _, detector := range c.ResourceDetectors {
+		if err := obimeta.ValidateResourceDetector(string(detector)); err != nil {
+			return ConfigError(fmt.Sprintf("resource_detectors: %s: %s", detector, err.Error()))
+		}
 	}
 
 	appEnabled := context.applicationPipelineInitialized || c.Enabled(FeatureAppO11y)

@@ -1,0 +1,57 @@
+name: Build Java agent
+description: Cache the source-built Java agent with both JNI architectures and share it with CI test builds.
+
+inputs:
+  artifact-name:
+    description: Artifact name for this workflow's Java agent.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Compute Java agent cache key
+      id: cache-key
+      shell: bash
+      run: |
+        set -Eeuo pipefail
+        inputs="$(git ls-files -s -- \
+          .obi-src internal/java javaagent.Dockerfile javaagent.Dockerfile.dockerignore \
+          .dockerignore Makefile .github/actions/build-java-agent |
+          sha256sum | cut -d' ' -f1)"
+        printf 'key=java-agent-%s\n' "$inputs" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Java agent
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 # zizmor: ignore[cache-poisoning] exact source/build input hash; the artifact only feeds CI test builds
+      with:
+        path: vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded/obi-java-agent.jar
+        key: ${{ steps.cache-key.outputs.key }}
+
+    - name: Build Java agent from source
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: make java-docker-build
+
+    - name: Verify Java agent
+      shell: bash
+      run: |
+        set -Eeuo pipefail
+        agent_jar=vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded/obi-java-agent.jar
+        unzip -tqq "$agent_jar"
+        entries="$(unzip -Z1 "$agent_jar")"
+        for native_library in \
+          native/linux-amd64/libobijni.so \
+          native/linux-aarch64/libobijni.so; do
+          if ! grep -Fqx "$native_library" <<< "$entries"; then
+            printf 'Missing %s from %s\n' "$native_library" "$agent_jar" >&2
+            exit 1
+          fi
+        done
+
+    - name: Upload Java agent
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: vendor/go.opentelemetry.io/obi/pkg/internal/java/embedded/obi-java-agent.jar
+        if-no-files-found: error
+        retention-days: 1

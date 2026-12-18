@@ -42,8 +42,6 @@ var (
 	errMongoInvalidBSONLength                    = errors.New("invalid MongoDB BSON length")
 	errMongoUnsupportedSectionType               = errors.New("unsupported MongoDB section type")
 	errMongoInvalidMessageLength                 = errors.New("invalid MongoDB message length")
-	errMongoInvalidRequestID                     = errors.New("invalid MongoDB request ID")
-	errMongoInvalidResponseID                    = errors.New("invalid MongoDB response ID")
 	errMongoInvalidFlagBits                      = errors.New("invalid MongoDB flag bits")
 	errMongoNoRequestSections                    = errors.New("no MongoDB request sections found")
 	errMongoFirstSectionNotBody                  = errors.New("first MongoDB section is not of type body")
@@ -420,12 +418,6 @@ func parseMongoHeader(pkt []byte) (*msgHeader, error) {
 func validateMsgHeader(header *msgHeader) error {
 	if header.MessageLength <= msgHeaderSize || header.OpCode == opMsg && header.MessageLength < minOpMsgSize {
 		return errMongoInvalidMessageLength
-	}
-	if header.RequestID < 0 {
-		return errMongoInvalidRequestID
-	}
-	if header.ResponseTo < 0 {
-		return errMongoInvalidResponseID
 	}
 	return nil
 }

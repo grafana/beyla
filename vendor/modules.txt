@@ -309,9 +309,6 @@ github.com/containerd/errdefs
 ## explicit; go 1.22
 github.com/containerd/errdefs/pkg/errhttp
 github.com/containerd/errdefs/pkg/internal/cause
-# github.com/containers/common v0.64.2
-## explicit; go 1.23.3
-github.com/containers/common/pkg/cgroupv2
 # github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc
 ## explicit
 github.com/davecgh/go-spew/spew
@@ -538,7 +535,7 @@ github.com/grafana/go-offsets-tracker/pkg/versions
 github.com/grafana/pyroscope-go/godeltaprof
 github.com/grafana/pyroscope-go/godeltaprof/http/pprof
 github.com/grafana/pyroscope-go/godeltaprof/internal/pprof
-# github.com/grpc-ecosystem/grpc-gateway/v2 v2.31.0
+# github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0
 ## explicit; go 1.26.0
 github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule
 github.com/grpc-ecosystem/grpc-gateway/v2/runtime
@@ -552,6 +549,13 @@ github.com/hashicorp/golang-lru/v2
 github.com/hashicorp/golang-lru/v2/expirable
 github.com/hashicorp/golang-lru/v2/internal
 github.com/hashicorp/golang-lru/v2/simplelru
+# github.com/hetznercloud/hcloud-go/v2 v2.49.0
+## explicit; go 1.25.0
+github.com/hetznercloud/hcloud-go/v2/hcloud/exp/ctxutil
+github.com/hetznercloud/hcloud-go/v2/hcloud/internal/instrumentation
+github.com/hetznercloud/hcloud-go/v2/hcloud/internal/util
+github.com/hetznercloud/hcloud-go/v2/hcloud/internal/version
+github.com/hetznercloud/hcloud-go/v2/hcloud/metadata
 # github.com/ianlancetaylor/demangle v0.0.0-20260505044615-1ff4bf46051f
 ## explicit; go 1.13
 github.com/ianlancetaylor/demangle
@@ -972,6 +976,9 @@ go.opentelemetry.io/collector/pipeline/internal/globalsignal
 # go.opentelemetry.io/collector/pipeline/xpipeline v0.166.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/collector/pipeline/xpipeline
+# go.opentelemetry.io/contrib/detectors/autodetect v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/autodetect
 # go.opentelemetry.io/contrib/detectors/aws/ec2/v2 v2.6.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/contrib/detectors/aws/ec2/v2
@@ -981,13 +988,44 @@ go.opentelemetry.io/contrib/detectors/aws/ecs
 # go.opentelemetry.io/contrib/detectors/aws/eks v1.47.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/contrib/detectors/aws/eks
+# go.opentelemetry.io/contrib/detectors/aws/elasticbeanstalk v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/aws/elasticbeanstalk
+# go.opentelemetry.io/contrib/detectors/aws/lambda v0.72.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/aws/lambda
+# go.opentelemetry.io/contrib/detectors/azure/azurecontainerapps v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/azure/azurecontainerapps
 # go.opentelemetry.io/contrib/detectors/azure/azurevm v0.19.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/contrib/detectors/azure/azurevm
+# go.opentelemetry.io/contrib/detectors/docker v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/docker
+go.opentelemetry.io/contrib/detectors/docker/internal
 # go.opentelemetry.io/contrib/detectors/gcp v1.47.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/contrib/detectors/gcp
 go.opentelemetry.io/contrib/detectors/gcp/internal
+# go.opentelemetry.io/contrib/detectors/hetzner v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/hetzner
+# go.opentelemetry.io/contrib/detectors/ibmcloud/vpc v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/ibmcloud/vpc
+# go.opentelemetry.io/contrib/detectors/k8sapi v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/k8sapi
+# go.opentelemetry.io/contrib/detectors/kubeadm v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/kubeadm
+# go.opentelemetry.io/contrib/detectors/openshift v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/openshift
+# go.opentelemetry.io/contrib/detectors/vultr v0.19.0
+## explicit; go 1.26.0
+go.opentelemetry.io/contrib/detectors/vultr
 # go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc
@@ -1036,7 +1074,7 @@ go.opentelemetry.io/ebpf-profiler/process/processcontext
 go.opentelemetry.io/ebpf-profiler/remotememory
 go.opentelemetry.io/ebpf-profiler/stringutil
 go.opentelemetry.io/ebpf-profiler/support
-# go.opentelemetry.io/obi v1.0.0 => ./.obi-src
+# go.opentelemetry.io/obi v1.0.1 => ./.obi-src
 ## explicit; go 1.26.0
 go.opentelemetry.io/obi/cmd/obi/internal/configcmd
 go.opentelemetry.io/obi/cmd/obi/internal/configload
@@ -1047,6 +1085,14 @@ go.opentelemetry.io/obi/internal/dwarfutil
 go.opentelemetry.io/obi/internal/goabi
 go.opentelemetry.io/obi/internal/goversion
 go.opentelemetry.io/obi/internal/rustabi
+go.opentelemetry.io/obi/internal/third_party/legacyglob
+go.opentelemetry.io/obi/internal/third_party/legacyglob/compiler
+go.opentelemetry.io/obi/internal/third_party/legacyglob/match
+go.opentelemetry.io/obi/internal/third_party/legacyglob/syntax
+go.opentelemetry.io/obi/internal/third_party/legacyglob/syntax/ast
+go.opentelemetry.io/obi/internal/third_party/legacyglob/syntax/lexer
+go.opentelemetry.io/obi/internal/third_party/legacyglob/util/runes
+go.opentelemetry.io/obi/internal/third_party/legacyglob/util/strings
 go.opentelemetry.io/obi/pkg/appolly
 go.opentelemetry.io/obi/pkg/appolly/app
 go.opentelemetry.io/obi/pkg/appolly/app/request
@@ -1117,6 +1163,7 @@ go.opentelemetry.io/obi/pkg/internal/ebpf/watcher
 go.opentelemetry.io/obi/pkg/internal/errtype
 go.opentelemetry.io/obi/pkg/internal/fastelf
 go.opentelemetry.io/obi/pkg/internal/goexec
+go.opentelemetry.io/obi/pkg/internal/gpuolly
 go.opentelemetry.io/obi/pkg/internal/helpers
 go.opentelemetry.io/obi/pkg/internal/helpers/cache
 go.opentelemetry.io/obi/pkg/internal/helpers/container
@@ -1138,11 +1185,14 @@ go.opentelemetry.io/obi/pkg/internal/netolly/flow/transport
 go.opentelemetry.io/obi/pkg/internal/netolly/ifaces
 go.opentelemetry.io/obi/pkg/internal/nodejs
 go.opentelemetry.io/obi/pkg/internal/nodejstools
+go.opentelemetry.io/obi/pkg/internal/nvml
+go.opentelemetry.io/obi/pkg/internal/nvml/sample
 go.opentelemetry.io/obi/pkg/internal/otelenv
 go.opentelemetry.io/obi/pkg/internal/phptools
 go.opentelemetry.io/obi/pkg/internal/pipe
 go.opentelemetry.io/obi/pkg/internal/pipe/cidr
 go.opentelemetry.io/obi/pkg/internal/pipe/decorate
+go.opentelemetry.io/obi/pkg/internal/pipe/dstlimit
 go.opentelemetry.io/obi/pkg/internal/pipe/geoip
 go.opentelemetry.io/obi/pkg/internal/pipe/rdns
 go.opentelemetry.io/obi/pkg/internal/pipe/transform/dynamicpid
@@ -1153,6 +1203,7 @@ go.opentelemetry.io/obi/pkg/internal/pythontools/frameworks
 go.opentelemetry.io/obi/pkg/internal/rdns/ebpf/xdp
 go.opentelemetry.io/obi/pkg/internal/rdns/store
 go.opentelemetry.io/obi/pkg/internal/rubytools
+go.opentelemetry.io/obi/pkg/internal/semconv
 go.opentelemetry.io/obi/pkg/internal/shardedqueue
 go.opentelemetry.io/obi/pkg/internal/shutdown
 go.opentelemetry.io/obi/pkg/internal/split
@@ -1218,19 +1269,19 @@ go.opentelemetry.io/otel/semconv/v1.40.0
 go.opentelemetry.io/otel/semconv/v1.41.0
 go.opentelemetry.io/otel/semconv/v1.43.0
 go.opentelemetry.io/otel/semconv/v1.43.0/httpconv
-go.opentelemetry.io/otel/semconv/v1.43.0/otelconv
 go.opentelemetry.io/otel/semconv/v1.43.0/rpcconv
 go.opentelemetry.io/otel/semconv/v1.45.0
 go.opentelemetry.io/otel/semconv/v1.45.0/otelconv
-# go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc v0.23.0
+# go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc v0.24.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc/internal
+go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc/internal/grpcendpoint
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc/internal/observ
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc/internal/retry
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc/internal/transform
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc/internal/x
-# go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp v0.23.0
+# go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp v0.24.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp/internal
@@ -1238,18 +1289,19 @@ go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp/internal/observ
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp/internal/retry
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp/internal/transform
 go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp/internal/x
-# go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc v1.47.0
+# go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal/counter
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal/envconfig
+go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal/grpcendpoint
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal/observ
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal/oconf
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal/retry
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal/transform
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/internal/x
-# go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp v1.47.0
+# go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp/internal
@@ -1260,21 +1312,22 @@ go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp/internal/oconf
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp/internal/retry
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp/internal/transform
 go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp/internal/x
-# go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.47.0
+# go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/otlp/otlptrace
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/internal/tracetransform
-# go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.47.0
+# go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/counter
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/envconfig
+go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/grpcendpoint
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/observ
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/otlpconfig
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/retry
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/internal/x
-# go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0
+# go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp/internal
@@ -1285,28 +1338,28 @@ go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp/internal/otlpcon
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp/internal/otlpjson
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp/internal/retry
 go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp/internal/x
-# go.opentelemetry.io/otel/exporters/prometheus v0.69.0
+# go.opentelemetry.io/otel/exporters/prometheus v0.70.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/prometheus
 go.opentelemetry.io/otel/exporters/prometheus/internal
 go.opentelemetry.io/otel/exporters/prometheus/internal/counter
 go.opentelemetry.io/otel/exporters/prometheus/internal/observ
 go.opentelemetry.io/otel/exporters/prometheus/internal/x
-# go.opentelemetry.io/otel/exporters/stdout/stdoutlog v0.23.0
+# go.opentelemetry.io/otel/exporters/stdout/stdoutlog v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog/internal
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog/internal/counter
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog/internal/observ
 go.opentelemetry.io/otel/exporters/stdout/stdoutlog/internal/x
-# go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.47.0
+# go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric/internal
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric/internal/counter
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric/internal/observ
 go.opentelemetry.io/otel/exporters/stdout/stdoutmetric/internal/x
-# go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.47.0
+# go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/exporters/stdout/stdouttrace
 go.opentelemetry.io/otel/exporters/stdout/stdouttrace/internal
@@ -1334,7 +1387,7 @@ go.opentelemetry.io/otel/sdk/trace
 go.opentelemetry.io/otel/sdk/trace/internal/env
 go.opentelemetry.io/otel/sdk/trace/internal/observ
 go.opentelemetry.io/otel/sdk/trace/tracetest
-# go.opentelemetry.io/otel/sdk/log v1.47.0
+# go.opentelemetry.io/otel/sdk/log v1.48.0
 ## explicit; go 1.26.0
 go.opentelemetry.io/otel/sdk/log
 go.opentelemetry.io/otel/sdk/log/internal/attrnorm
@@ -1371,6 +1424,14 @@ go.opentelemetry.io/proto/otlp/trace/v1
 # go.opentelemetry.io/proto/otlp/processcontext/v1development v0.4.1
 ## explicit; go 1.26.0
 go.opentelemetry.io/proto/otlp/processcontext/v1development
+# go.opentelemetry.io/proto/slim/otlp v1.11.1
+## explicit; go 1.26.0
+go.opentelemetry.io/proto/slim/otlp/collector/logs/v1
+go.opentelemetry.io/proto/slim/otlp/collector/metrics/v1
+go.opentelemetry.io/proto/slim/otlp/common/v1
+go.opentelemetry.io/proto/slim/otlp/logs/v1
+go.opentelemetry.io/proto/slim/otlp/metrics/v1
+go.opentelemetry.io/proto/slim/otlp/resource/v1
 # go.uber.org/multierr v1.11.0
 ## explicit; go 1.19
 go.uber.org/multierr
@@ -1391,11 +1452,11 @@ go.yaml.in/yaml/v2
 # go.yaml.in/yaml/v3 v3.0.6
 ## explicit; go 1.16
 go.yaml.in/yaml/v3
-# golang.org/x/arch v0.31.0
+# golang.org/x/arch v0.33.0
 ## explicit; go 1.26.0
 golang.org/x/arch/arm64/arm64asm
 golang.org/x/arch/x86/x86asm
-# golang.org/x/crypto v0.59.0
+# golang.org/x/crypto v0.60.0
 ## explicit; go 1.26.0
 golang.org/x/crypto/chacha20
 golang.org/x/crypto/chacha20poly1305
@@ -1407,7 +1468,7 @@ golang.org/x/crypto/internal/poly1305
 golang.org/x/crypto/pkcs12
 golang.org/x/crypto/pkcs12/internal/rc2
 golang.org/x/crypto/sha3
-# golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba
+# golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4
 ## explicit; go 1.26.0
 golang.org/x/exp/maps
 # golang.org/x/mod v0.43.0
@@ -1415,7 +1476,7 @@ golang.org/x/exp/maps
 golang.org/x/mod/internal/lazyregexp
 golang.org/x/mod/module
 golang.org/x/mod/semver
-# golang.org/x/net v0.63.0
+# golang.org/x/net v0.64.0
 ## explicit; go 1.26.0
 golang.org/x/net/dns/dnsmessage
 golang.org/x/net/http/httpguts
@@ -1485,10 +1546,10 @@ google.golang.org/api/internal/third_party/uritemplates
 google.golang.org/api/option
 google.golang.org/api/option/internaloption
 google.golang.org/api/transport/http
-# google.golang.org/genproto/googleapis/api v0.0.0-20261012220534-4341edf3f941
+# google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972
 ## explicit; go 1.26.0
 google.golang.org/genproto/googleapis/api/httpbody
-# google.golang.org/genproto/googleapis/rpc v0.0.0-20261118221215-c8830f628b3f
+# google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972
 ## explicit; go 1.26.0
 google.golang.org/genproto/googleapis/rpc/code
 google.golang.org/genproto/googleapis/rpc/errdetails

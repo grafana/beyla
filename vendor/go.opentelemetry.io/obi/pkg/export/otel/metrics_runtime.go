@@ -14,7 +14,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/appolly/app/svc"
@@ -270,6 +270,7 @@ func (r *RuntimeMetricsReporter) newMetricsInstance(service *svc.Attrs) RuntimeM
 		metric.WithReader(metric.NewPeriodicReader(sharedExporter{r.exporter},
 			metric.WithInterval(r.cfg.Interval),
 			metric.WithProducer(goHistogramProducer))),
+		metric.WithoutSpanContext(),
 	)
 
 	return RuntimeMetrics{

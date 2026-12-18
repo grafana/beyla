@@ -26,7 +26,7 @@ import (
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app/svc"
 	"go.opentelemetry.io/obi/pkg/config"
@@ -178,6 +178,9 @@ func resourceAttrs(nodeMeta *metadata.NodeMeta, service *svc.Attrs) []attribute.
 	}
 
 	for _, entry := range nodeMeta.Metadata {
+		if _, decorated := service.Metadata[entry.Key]; entry.Key == attr.K8sClusterName && decorated {
+			continue
+		}
 		attrs = append(attrs, entry.Key.OTEL().String(entry.Value))
 	}
 	return attrs
@@ -281,11 +284,31 @@ type ReporterPool[K uidGetter, T any] struct {
 // we implement our own expiration mechanism on top of simplelru.LRU
 type expirable[T any] struct {
 	lastAccess time.Time
+	podUID     string
 	value      T
 }
 
 type uidGetter interface {
 	GetUID() svc.UID
+}
+
+type podUIDGetter interface {
+	GetPodUID() string
+}
+
+func getPodUID(s any) string {
+	if pg, ok := s.(podUIDGetter); ok {
+		return pg.GetPodUID()
+	}
+	return ""
+}
+
+// podUIDChanged returns whether the cached pod UID must be replaced by the
+// incoming one. An empty incoming pod UID means "unknown", not "changed": e.g.
+// the final event of a terminated process is decorated after its pod has been
+// removed from the kube store, and must keep using the existing reporter.
+func podUIDChanged(cached, incoming string) bool {
+	return incoming != "" && cached != incoming
 }
 
 // NewReporterPool creates a ReporterPool instance given a cache length,
@@ -329,8 +352,9 @@ func (rp *ReporterPool[K, T]) For(service K) (T, error) {
 	// In multi-process tracing, this is likely to happen as most
 	// tracers group traces belonging to the same service in the same slice.
 	svcUID := service.GetUID()
-	if rp.lastServiceUID == emptyUID || svcUID != rp.lastServiceUID {
-		lm, err := rp.get(svcUID, service)
+	podUID := getPodUID(service)
+	if rp.lastServiceUID == emptyUID || svcUID != rp.lastServiceUID || (rp.lastReporter != nil && podUIDChanged(rp.lastReporter.podUID, podUID)) {
+		lm, err := rp.get(svcUID, podUID, service)
 		if err != nil {
 			var t T
 			return t, err
@@ -396,15 +420,23 @@ func (rp *ReporterPool[K, T]) expireOldReporters() {
 	}
 }
 
-func (rp *ReporterPool[K, T]) get(uid svc.UID, service K) (*expirable[T], error) {
+func (rp *ReporterPool[K, T]) get(uid svc.UID, podUID string, service K) (*expirable[T], error) {
 	if e, ok := rp.pool.Get(uid); ok {
-		return e, nil
+		if !podUIDChanged(e.podUID, podUID) {
+			return e, nil
+		}
+		// Pod UID changed (e.g. StatefulSet pod recreation with same name).
+		// Evict the old reporter via rp.Remove to reset lastReporter fast path and trigger eviction callback.
+		rp.Remove(uid)
 	}
 	m, err := rp.itemConstructor(service)
 	if err != nil {
 		return nil, fmt.Errorf("creating resource for service %v: %w", service, err)
 	}
-	e := &expirable[T]{value: m}
+	e := &expirable[T]{
+		podUID: podUID,
+		value:  m,
+	}
 	rp.pool.Add(uid, e)
 	return e, nil
 }

@@ -1,0 +1,40 @@
+name: grafana-otel-nodejs-autoinstrumentation
+arch: ${SDK_ARCH}
+platform: linux
+version: ${NODEJS_VERSION}
+version_schema: none
+release: ${REVISION}
+section: utils
+priority: optional
+maintainer: Grafana Labs <noreply@grafana.com>
+vendor: Grafana Labs
+homepage: https://github.com/grafana/beyla
+license: Apache-2.0
+description: |-
+  Grafana OpenTelemetry Node.js auto-instrumentation
+  Grafana's distribution of the OpenTelemetry Node.js auto-instrumentation.
+  Install opentelemetry-injector to attach it automatically to Node.js
+  applications; without it, load register.js with node --require.
+
+provides:
+  - opentelemetry-nodejs-autoinstrumentation1
+conflicts:
+  - opentelemetry-nodejs-autoinstrumentation
+replaces:
+  - opentelemetry-nodejs-autoinstrumentation
+suggests:
+  - opentelemetry-injector1
+
+contents:
+  - src: ${SDK_DIST}/agents/node.js
+    dst: /usr/lib/opentelemetry/nodejs
+    type: tree
+    expand: true
+  - src: nodejs.conf
+    dst: /etc/opentelemetry/injector/conf.d/nodejs.conf
+    file_info:
+      mode: 0644
+  - src: copyright
+    dst: /usr/share/doc/grafana-otel-nodejs-autoinstrumentation/copyright
+    file_info:
+      mode: 0644

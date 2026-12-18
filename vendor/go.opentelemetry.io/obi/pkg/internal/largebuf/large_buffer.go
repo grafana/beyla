@@ -37,7 +37,7 @@ import (
 // call. [LargeBuffer.AppendChunk] always copies the provided data into a new Go-owned allocation,
 // so no reference to ring-buffer memory is retained across event-loop iterations.
 //
-// [LargeBuffer.NewLargeBufferFrom] is the only exception: it wraps an existing slice without
+// [NewLargeBufferFrom] is the only exception: it wraps an existing slice without
 // copying. It is safe only when the wrapped slice outlives all reads — use it exclusively for
 // inline event buffers consumed within the same call frame.
 type LargeBuffer struct {

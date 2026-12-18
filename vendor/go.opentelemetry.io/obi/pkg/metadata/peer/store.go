@@ -34,7 +34,7 @@ type localStore struct {
 func newStore(hostname string, cfg MetadataConfig) *localStore {
 	return &localStore{
 		hostname: hostname, callerTTL: cfg.CallerTTL, maxCallers: cfg.MaxCallerEntries,
-		metricProtocols: instrumentations.NewInstrumentationSelection([]instrumentations.Instrumentation{instrumentations.InstrumentationALL}),
+		metricProtocols: instrumentations.NewMetricInstrumentationSelection([]instrumentations.Instrumentation{instrumentations.InstrumentationALL}),
 		listenerIndex:   map[Endpoint][]Service{},
 		callers:         map[Endpoint]map[Service]time.Time{},
 	}

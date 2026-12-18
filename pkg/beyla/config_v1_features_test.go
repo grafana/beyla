@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/collector/pdata/plog"
 
 	"go.opentelemetry.io/obi/pkg/export/otel/otelcfg"
+	"go.opentelemetry.io/obi/pkg/metadata"
 	"go.opentelemetry.io/obi/pkg/metadata/peer"
 	"go.opentelemetry.io/obi/pkg/obi"
 )
@@ -287,4 +288,87 @@ func TestSanitizeSQLQueryTextDisabledRoundTrip(t *testing.T) {
 	cfg := FromOBI(&src)
 	assert.False(t, cfg.Attributes.SanitizeSQLQueryText)
 	assert.False(t, cfg.AsOBI().EBPF.SanitizeDBQueryText)
+}
+
+func TestV1OBIV2OnlySettings(t *testing.T) {
+	defer unsetOBIEnv(t)
+	cfg, err := LoadConfig(strings.NewReader(`
+trace_printer: text
+discovery:
+  instrument:
+    - open_ports: 8080
+  infer_java_service_namespace: true
+attributes:
+  dst_names_per_source: 25
+resource_detectors: [aws.ec2, gcp]
+`))
+	require.NoError(t, err)
+	require.NoError(t, cfg.Validate())
+
+	obiCfg := cfg.AsOBI()
+	assert.True(t, obiCfg.Discovery.InferJavaServiceNamespace)
+	assert.Equal(t, 25, obiCfg.Attributes.DstNamesPerSource)
+	assert.Equal(t, metadata.ResourceDetectors{metadata.ResourceDetectorEC2, metadata.ResourceDetectorGCP}, obiCfg.ResourceDetectors)
+}
+
+func TestV1OBIV2OnlySettingsFromEnv(t *testing.T) {
+	defer unsetOBIEnv(t)
+	t.Setenv("BEYLA_DISCOVERY_INFER_JAVA_SERVICE_NAMESPACE", "true")
+	t.Setenv("BEYLA_DST_NAMES_PER_SOURCE", "7")
+	t.Setenv("BEYLA_RESOURCE_DETECTORS", "azure.vm,aws.ecs")
+	cfg, err := LoadConfig(strings.NewReader("trace_printer: text\ndiscovery:\n  instrument:\n    - open_ports: 8080\n"))
+	require.NoError(t, err)
+
+	obiCfg := cfg.AsOBI()
+	assert.True(t, obiCfg.Discovery.InferJavaServiceNamespace)
+	assert.Equal(t, 7, obiCfg.Attributes.DstNamesPerSource)
+	assert.Equal(t, metadata.ResourceDetectors{metadata.ResourceDetectorAzureVM, metadata.ResourceDetectorECS}, obiCfg.ResourceDetectors)
+}
+
+func TestV1OBIV2OnlySettingsDefaults(t *testing.T) {
+	defer unsetOBIEnv(t)
+	cfg, err := LoadConfig(strings.NewReader("trace_printer: text\ndiscovery:\n  instrument:\n    - open_ports: 8080\n"))
+	require.NoError(t, err)
+
+	obiCfg := cfg.AsOBI()
+	assert.True(t, obiCfg.Discovery.InferJavaServiceNamespace)
+	assert.Zero(t, obiCfg.Attributes.DstNamesPerSource)
+	assert.Nil(t, obiCfg.ResourceDetectors)
+}
+
+func TestV1EmptyResourceDetectorsDisableDetection(t *testing.T) {
+	defer unsetOBIEnv(t)
+	cfg, err := LoadConfig(strings.NewReader("trace_printer: text\ndiscovery:\n  instrument:\n    - open_ports: 8080\nresource_detectors: []\n"))
+	require.NoError(t, err)
+
+	detectors := cfg.AsOBI().ResourceDetectors
+	assert.NotNil(t, detectors)
+	assert.Empty(t, detectors)
+}
+
+func TestV1ResourceDetectorsValidation(t *testing.T) {
+	for _, detector := range []string{"process", "container", "not-a-detector"} {
+		t.Run(detector, func(t *testing.T) {
+			defer unsetOBIEnv(t)
+			cfg, err := LoadConfig(strings.NewReader("trace_printer: text\ndiscovery:\n  instrument:\n    - open_ports: 8080\nresource_detectors: [" + detector + "]\n"))
+			require.NoError(t, err)
+			require.ErrorContains(t, cfg.Validate(), "resource_detectors")
+		})
+	}
+}
+
+func TestV1JavaServiceNamespaceInferenceCanBeDisabled(t *testing.T) {
+	t.Run("yaml", func(t *testing.T) {
+		defer unsetOBIEnv(t)
+		cfg, err := LoadConfig(strings.NewReader("trace_printer: text\ndiscovery:\n  instrument:\n    - open_ports: 8080\n  infer_java_service_namespace: false\n"))
+		require.NoError(t, err)
+		assert.False(t, cfg.AsOBI().Discovery.InferJavaServiceNamespace)
+	})
+	t.Run("env", func(t *testing.T) {
+		defer unsetOBIEnv(t)
+		t.Setenv("BEYLA_DISCOVERY_INFER_JAVA_SERVICE_NAMESPACE", "false")
+		cfg, err := LoadConfig(strings.NewReader("trace_printer: text\ndiscovery:\n  instrument:\n    - open_ports: 8080\n  infer_java_service_namespace: true\n"))
+		require.NoError(t, err)
+		assert.False(t, cfg.AsOBI().Discovery.InferJavaServiceNamespace)
+	})
 }

@@ -145,7 +145,7 @@ grep -Fx '<./pkg/gamma>' "$tmp/gotestsum" >/dev/null
 # tools, artifact directory, log and timeouts. A fixture tree keeps this check
 # independent of OBI generation; -o skips the real prerequisites.
 fixture="$tmp/oats-repo"
-suites=(sql mongo redis kafka http memcached ai nats amqp)
+suites=(sql mongo redis kafka http memcached ai nats amqp iso8583)
 mkdir -p "$fixture/.obi-src/scripts" "$fixture/.tools/oats" "$fixture/scripts"
 cp "$root/Makefile" "$root/go.mod" "$fixture/"
 cp "$root/scripts/generate-dir-matrix.sh" "$fixture/scripts/"

@@ -279,7 +279,8 @@ func (p *Tracer) constants(eventsRingBufSize uint32) map[string]any {
 	// The eBPF side does some basic filtering of events that do not belong to
 	// processes which we monitor. We filter more accurately in the userspace, but
 	// for performance reasons we enable the PID based filtering in eBPF.
-	// This must match httpfltr.go, otherwise we get partial events in userspace.
+	// This must match the PIDsFilter in pkg/ebpf/common/pids.go, otherwise we
+	// get partial events in userspace.
 	if p.cfg.Discovery.BPFPidFilterOff {
 		m["filter_pids"] = int32(0)
 	} else {
@@ -870,7 +871,7 @@ func (p *Tracer) Run(
 	}
 
 	timeoutTicker := time.NewTicker(2 * time.Second)
-	parseContext := ebpfcommon.NewEBPFParseContext(&p.cfg.EBPF, eventsChan, p.pidsFilter)
+	parseContext := ebpfEventContext.NewParseContext(&p.cfg.EBPF, eventsChan, p.pidsFilter)
 	defer parseContext.Close()
 
 	go p.watchForMisclassifedEvents(ctx)

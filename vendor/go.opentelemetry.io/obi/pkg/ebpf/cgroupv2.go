@@ -13,15 +13,12 @@ import (
 
 	"github.com/cilium/ebpf"
 	"github.com/cilium/ebpf/link"
-	v2 "github.com/containers/common/pkg/cgroupv2"
 	"golang.org/x/sys/unix"
+
+	"go.opentelemetry.io/obi/pkg/internal/helpers/container"
 )
 
-const (
-	cgroupFSRoot   = "/sys/fs/cgroup"
-	cgroupV2Hybrid = "/sys/fs/cgroup/unified"
-	cgroup2Magic   = 0x63677270
-)
+const cgroupV2Hybrid = container.CgroupRoot + "/unified"
 
 var errNoCgroupV2 = errors.New("no cgroupv2 hierarchy found")
 
@@ -35,10 +32,10 @@ type cgroupV2Result struct {
 
 var cgroupV2Once = sync.OnceValue(func() cgroupV2Result {
 	log := slog.With("component", "ebpf.cgroupv2")
-	if enabled, err := v2.Enabled(); err == nil && enabled {
-		return cgroupV2Result{path: cgroupFSRoot, mfd: -1}
+	if container.IsCgroup2Mount(container.CgroupRoot) {
+		return cgroupV2Result{path: container.CgroupRoot, mfd: -1}
 	}
-	if isCgroup2Mount(cgroupV2Hybrid) {
+	if container.IsCgroup2Mount(cgroupV2Hybrid) {
 		return cgroupV2Result{path: cgroupV2Hybrid, mfd: -1}
 	}
 	mfd, err := fsmountCgroupV2()
@@ -57,18 +54,10 @@ func resolveCgroupV2(cgroupPath string) cgroupV2Result {
 	if cgroupPath == "" {
 		return cgroupV2Once()
 	}
-	if !isCgroup2Mount(cgroupPath) {
+	if !container.IsCgroup2Mount(cgroupPath) {
 		return cgroupV2Result{mfd: -1, err: fmt.Errorf("%s is not a cgroupv2 mount", cgroupPath)}
 	}
 	return cgroupV2Result{path: cgroupPath, mfd: -1}
-}
-
-func isCgroup2Mount(path string) bool {
-	var st unix.Statfs_t
-	if err := unix.Statfs(path, &st); err != nil {
-		return false
-	}
-	return st.Type == cgroup2Magic
 }
 
 // fsmountCgroupV2 creates an anonymous cgroupv2 mount via fsopen+fsmount.

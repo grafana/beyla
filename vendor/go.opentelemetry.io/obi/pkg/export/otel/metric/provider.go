@@ -42,7 +42,7 @@ func NewMeterProvider(options ...Option) *MeterProvider {
 	flush, sdown := conf.readerSignals()
 
 	mp := &MeterProvider{
-		pipes:      newPipelines(conf.res, conf.readers, conf.views, conf.exemplarFilter),
+		pipes:      newPipelines(conf.res, conf.readers, conf.views, exemplarFilter(conf.exemplarFilter, conf.withoutSpanContext)),
 		forceFlush: flush,
 		shutdown:   sdown,
 	}

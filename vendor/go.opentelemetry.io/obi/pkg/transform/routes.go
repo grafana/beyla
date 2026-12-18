@@ -207,10 +207,9 @@ func (rn *routerNode) provideRoutes(_ context.Context) (swarm.RunFunc, error) {
 						if s.Service.CustomInRouteMatcher != nil {
 							s.Route = s.Service.CustomInRouteMatcher.Find(s.Path)
 						}
-					}
-
-					if s.Route == "" && s.Service.HarvestedRouteMatcher != nil {
-						s.Route = s.Service.HarvestedRouteMatcher.Find(s.Path)
+						if s.Route == "" && s.Service.HarvestedRouteMatcher != nil {
+							s.Route = s.Service.HarvestedRouteMatcher.Find(s.Path)
+						}
 					}
 				}
 
@@ -286,7 +285,9 @@ func (rn *routerNode) applyDirectionalPolicy(span *request.Span) {
 	if span.Route == "" {
 		span.Route = policy.Matcher.Find(span.Path)
 	}
-	if span.Route == "" && span.IsHTTPSpan() && span.Service.HarvestedRouteMatcher != nil {
+	// Harvested routes come from the application's server route definitions,
+	// so they only describe incoming requests.
+	if span.Route == "" && !span.IsClientSpan() && span.Service.HarvestedRouteMatcher != nil {
 		span.Route = span.Service.HarvestedRouteMatcher.Find(span.Path)
 	}
 	if span.Route != "" {

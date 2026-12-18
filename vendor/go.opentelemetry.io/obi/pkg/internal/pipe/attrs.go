@@ -33,6 +33,13 @@ type CommonAttrs struct {
 	SrcZone string
 	DstZone string
 
+	// SrcCgroupID and SrcPID identify the process that owns the local socket, when the tracer
+	// knows it. SrcPID is numbered by OBI's /proc, 0 when unknown. SrcStartNs is when that
+	// process was recorded (CLOCK_MONOTONIC): a process started later only reused the pid.
+	SrcCgroupID uint64
+	SrcPID      uint32
+	SrcStartNs  uint64
+
 	// OBIIP provides information about the source of the flow (the Agent that traced it)
 	OBIIP    string
 	Metadata map[attr.Name]string

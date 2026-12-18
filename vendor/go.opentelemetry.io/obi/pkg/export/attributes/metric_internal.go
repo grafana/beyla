@@ -35,6 +35,7 @@ type InternalMetrics struct {
 	QueueCapacityRatio       Name
 }
 
+// NewInternalMetrics builds names at call time, so an overridden VendorPrefix applies.
 func NewInternalMetrics(prefix string) InternalMetrics {
 	return InternalMetrics{
 		TracerFlushes: metric(Name{
@@ -123,7 +124,7 @@ func NewInternalMetrics(prefix string) InternalMetrics {
 // The target.info family: Prometheus/OpenMetrics-shaped meta-metrics carrying a service's resource
 // attributes as data point attributes. Declared alongside the internal metrics because they
 // describe the target rather than its traffic, which is how the schema registry groups them too
-// (schemas/obi/groups/obi_internal.yaml).
+// (schemas/obi/groups/obi_internal/metrics.yaml).
 //
 // Unlike the metrics above they take no vendor prefix, so they are plain package variables. Both
 // exporters emit them, and the dot notation is what the derivation needs to reproduce the

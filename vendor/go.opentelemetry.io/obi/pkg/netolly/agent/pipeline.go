@@ -21,7 +21,6 @@ import (
 	"go.opentelemetry.io/obi/pkg/internal/pipe/rdns"
 	"go.opentelemetry.io/obi/pkg/internal/pipe/transform/dynamicpid"
 	"go.opentelemetry.io/obi/pkg/internal/pipe/transform/k8s"
-	"go.opentelemetry.io/obi/pkg/metadata"
 	"go.opentelemetry.io/obi/pkg/netolly/flowdef"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
 	"go.opentelemetry.io/obi/pkg/pipe/swarm"
@@ -72,14 +71,12 @@ func (f *Flows) buildPipeline(ctx context.Context) (*swarm.Runner, error) {
 		Type:               f.cfg.NetworkFlows.Deduper,
 		FCTTL:              f.cfg.NetworkFlows.DeduperFCTTL,
 		CacheActiveTimeout: f.cfg.NetworkFlows.CacheActiveTimeout,
+		FollowNAT:          f.cfg.NetworkFlows.DeduperFollowNAT,
 	}, protocolFilteredEbpfFlows, dedupedEBPFFlows), swarm.WithID("FlowDeduper"))
 
 	kubeDecoratedFlows := msgh.QueueFromConfig[[]*ebpf.Record](f.cfg, f.ctxInfo.Metrics, "kubeDecoratedFlows")
 	swi.Add(k8s.MetadataDecoratorProvider(ctx, &f.cfg.Attributes.Kubernetes,
-		&metadata.MetadataProvider{
-			K8sInformer:   f.ctxInfo.K8sInformer,
-			CloudMetadata: f.cfg.CloudMetadata,
-		},
+		f.ctxInfo, f.cfg.ResourceDetectors,
 		recordAttrs,
 		dedupedEBPFFlows, kubeDecoratedFlows), swarm.WithID("K8sMetadataDecorator"))
 
@@ -150,17 +147,19 @@ func (f *Flows) buildPipeline(ctx context.Context) (*swarm.Runner, error) {
 	// Not all the nodes are mandatory here. Is the responsibility of each Provider function to decide
 	// whether each node is going to be instantiated or just ignored.
 	swi.Add(otel.NetMetricsExporterProvider(f.ctxInfo, &otel.NetMetricsConfig{
-		Metrics:     &f.cfg.OTELMetrics,
-		SelectorCfg: selectorCfg,
-		CommonCfg:   &f.cfg.Metrics,
-		GuessPorts:  f.cfg.NetworkFlows.GuessPorts,
+		Metrics:           &f.cfg.OTELMetrics,
+		SelectorCfg:       selectorCfg,
+		CommonCfg:         &f.cfg.Metrics,
+		GuessPorts:        f.cfg.NetworkFlows.GuessPorts,
+		DstNamesPerSource: f.cfg.Attributes.DstNamesPerSource,
 	}, filteredFlows), swarm.WithID("OTelExporter"))
 
 	swi.Add(prom.NetPrometheusEndpoint(f.ctxInfo, &prom.NetPrometheusConfig{
-		Config:      &f.cfg.Prometheus,
-		SelectorCfg: selectorCfg,
-		CommonCfg:   &f.cfg.Metrics,
-		GuessPorts:  f.cfg.NetworkFlows.GuessPorts,
+		Config:            &f.cfg.Prometheus,
+		SelectorCfg:       selectorCfg,
+		CommonCfg:         &f.cfg.Metrics,
+		GuessPorts:        f.cfg.NetworkFlows.GuessPorts,
+		DstNamesPerSource: f.cfg.Attributes.DstNamesPerSource,
 	}, filteredFlows), swarm.WithID("PrometheusExporter"))
 
 	swi.Add(swarm.DirectInstance(export.FlowPrinterProvider(f.cfg.NetworkFlows.Print, filteredFlows)),

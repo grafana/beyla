@@ -1,6 +1,7 @@
 package discover
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"testing"
@@ -12,10 +13,12 @@ import (
 	"go.opentelemetry.io/obi/pkg/appolly/app/svc"
 	obiDiscover "go.opentelemetry.io/obi/pkg/appolly/discover"
 	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
+	"go.opentelemetry.io/obi/pkg/appolly/services"
 	"go.opentelemetry.io/obi/pkg/ebpf"
 	attr "go.opentelemetry.io/obi/pkg/export/attributes/names"
 	"go.opentelemetry.io/obi/pkg/kube"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
+	"go.opentelemetry.io/obi/pkg/transform"
 )
 
 type recordingProcessMetadataResolver struct {
@@ -101,4 +104,35 @@ func TestSurveyDeletionCanDescribeALivePID(t *testing.T) {
 	require.Equal(t, pid, departed.File.Pid())
 	_, ok = <-events
 	require.False(t, ok)
+}
+
+func TestSurveyEventGeneratorFollowsNamespaceInference(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		infer bool
+		want  string
+	}{
+		{name: "enabled", infer: true, want: "grafana"},
+		{name: "disabled", infer: false, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			process := testProcess(t)
+			process.ProExeLinkPath = fmt.Sprintf("/proc/%d/exe", process.Pid)
+			input := msg.NewQueue[[]obiDiscover.Event[ebpf.Instrumentable]]()
+			output := msg.NewQueue[exec.ProcessEvent]()
+			events := output.Subscribe()
+			discovery := &services.DiscoveryConfig{InferGoServiceNamespace: tc.infer}
+			run, err := SurveyEventGenerator(&transform.KubernetesDecorator{}, nil, nil, discovery, input, output)(t.Context())
+			require.NoError(t, err)
+			go run(t.Context())
+
+			input.Send([]obiDiscover.Event[ebpf.Instrumentable]{{
+				Type: obiDiscover.EventCreated,
+				Obj:  ebpf.Instrumentable{FileInfo: exec.New(process), Type: svc.InstrumentableGolang},
+			}})
+
+			ev := <-events
+			assert.Equal(t, tc.want, ev.File.ServiceAttrs().UID.Namespace)
+		})
+	}
 }

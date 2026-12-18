@@ -3,15 +3,15 @@ idiomatic_version_file_enable_tools = ["go"]
 
 [tools]
 shellcheck = "0.12.0"
-hadolint = "2.16.0"
-rumdl = "0.3.11"
+hadolint = "2.16.1"
+rumdl = "0.4.2"
 taplo = "0.10.0"
 actionlint = "1.7.12"
 clang = "22.1.8"
 "conda:llvm-tools" = "23.1.7"
 clang-format = "23.1.7"
 java = "temurin-21.0.8+9.0.LTS"
-gradle = "9.9.3"
+gradle = "9.9.4"
 
 [tools."github:cpp-linter/clang-tools-static-binaries"]
 version = "2026.09.01-5fb8802d"

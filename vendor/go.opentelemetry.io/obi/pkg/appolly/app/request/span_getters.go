@@ -7,10 +7,11 @@ import (
 	"strconv"
 
 	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 
 	"go.opentelemetry.io/obi/pkg/export/attributes"
 	attr "go.opentelemetry.io/obi/pkg/export/attributes/names"
+	obiconv "go.opentelemetry.io/obi/pkg/internal/semconv"
 )
 
 // spanOTELGetters returns the attributes.Getter function that returns the
@@ -20,6 +21,38 @@ import (
 func spanOTELGetters(name attr.Name) (attributes.Getter[*Span, attribute.KeyValue], bool) {
 	var getter attributes.Getter[*Span, attribute.KeyValue]
 	switch name {
+	case attr.ISO8583AuthOutcome:
+		getter = func(s *Span) attribute.KeyValue {
+			if s.Type == EventTypeISO8583Client || s.Type == EventTypeISO8583Server {
+				return name.OTEL().String(s.ISO8583Outcome.String())
+			}
+			return attribute.KeyValue{}
+		}
+	case attr.ISO8583Kind:
+		getter = func(s *Span) attribute.KeyValue {
+			switch s.Type {
+			case EventTypeISO8583Client:
+				return name.OTEL().String("client")
+			case EventTypeISO8583Server:
+				return name.OTEL().String("server")
+			default:
+				return attribute.KeyValue{}
+			}
+		}
+	case attr.ISO8583MTI:
+		getter = func(s *Span) attribute.KeyValue {
+			if s.Type == EventTypeISO8583Client || s.Type == EventTypeISO8583Server {
+				return name.OTEL().String(s.Method)
+			}
+			return attribute.KeyValue{}
+		}
+	case attr.ISO8583DurationSource:
+		getter = func(s *Span) attribute.KeyValue {
+			if source := s.ISO8583DurationSource(); source != "" {
+				return name.OTEL().String(source)
+			}
+			return attribute.KeyValue{}
+		}
 	case attr.Client:
 		getter = func(s *Span) attribute.KeyValue { return ClientMetric(SpanPeer(s)) }
 	case attr.ClientNamespace:
@@ -261,19 +294,19 @@ func spanOTELGetters(name attr.Name) (attributes.Getter[*Span, attribute.KeyValu
 		getter = func(span *Span) attribute.KeyValue {
 			switch span.Type {
 			case EventTypeKafkaClient, EventTypeKafkaServer:
-				return semconv.MessagingSystemKafka
+				return attr.MessagingSystem.OTEL().String(obiconv.MessagingSystemKafka)
 			case EventTypeMQTTClient, EventTypeMQTTServer:
-				return semconv.MessagingSystemKey.String("mqtt")
+				return attr.MessagingSystem.OTEL().String("mqtt")
 			case EventTypeNATSClient, EventTypeNATSServer:
-				return semconv.MessagingSystemKey.String("nats")
+				return attr.MessagingSystem.OTEL().String("nats")
 			case EventTypeAMQPClient:
-				return semconv.MessagingSystemKey.String("amqp")
+				return attr.MessagingSystem.OTEL().String("amqp")
 			}
 			if span.Type == EventTypeHTTPClient && span.SubType == HTTPSubtypeAWSSQS && span.AWS != nil {
-				return semconv.MessagingSystemAWSSQS
+				return attr.MessagingSystem.OTEL().String(obiconv.MessagingSystemAWSSQS)
 			}
 			if span.Type == EventTypeHTTPClient && span.SubType == HTTPSubtypeAWSSNS && span.AWS != nil {
-				return semconv.MessagingSystemAWSSNS
+				return attr.MessagingSystem.OTEL().String(obiconv.MessagingSystemAWSSNS)
 			}
 			return attribute.KeyValue{}
 		}
@@ -505,119 +538,119 @@ func spanOTELGetters(name attr.Name) (attributes.Getter[*Span, attribute.KeyValu
 	case attr.GenAIInput:
 		getter = func(s *Span) attribute.KeyValue {
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeOpenAI && s.GenAI != nil && s.GenAI.OpenAI != nil {
-				return semconv.GenAIInputMessagesKey.String(s.GenAI.OpenAI.Request.GetInput())
+				return attr.GenAIInput.OTEL().String(s.GenAI.OpenAI.Request.GetInput())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeAnthropic && s.GenAI != nil && s.GenAI.Anthropic != nil {
-				return semconv.GenAIInputMessagesKey.String(NormalizeAnthropicInput(s.GenAI.Anthropic.Input.Messages))
+				return attr.GenAIInput.OTEL().String(NormalizeAnthropicInput(s.GenAI.Anthropic.Input.Messages))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeGemini && s.GenAI != nil && s.GenAI.Gemini != nil {
-				return semconv.GenAIInputMessagesKey.String(s.GenAI.Gemini.GetInput())
+				return attr.GenAIInput.OTEL().String(s.GenAI.Gemini.GetInput())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeQwen && s.GenAI != nil && s.GenAI.Qwen != nil {
-				return semconv.GenAIInputMessagesKey.String(s.GenAI.Qwen.Request.GetInput())
+				return attr.GenAIInput.OTEL().String(s.GenAI.Qwen.Request.GetInput())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeAWSBedrock && s.GenAI != nil && s.GenAI.Bedrock != nil {
-				return semconv.GenAIInputMessagesKey.String(s.GenAI.Bedrock.GetInput())
+				return attr.GenAIInput.OTEL().String(s.GenAI.Bedrock.GetInput())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeOpenAICompatible && s.GenAI != nil && s.GenAI.OpenAICompatible != nil {
-				return semconv.GenAIInputMessagesKey.String(s.GenAI.OpenAICompatible.Request.GetInput())
+				return attr.GenAIInput.OTEL().String(s.GenAI.OpenAICompatible.Request.GetInput())
 			}
-			return semconv.GenAIInputMessagesKey.String("")
+			return attr.GenAIInput.OTEL().String("")
 		}
 	case attr.GenAIOutput:
 		getter = func(s *Span) attribute.KeyValue {
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeOpenAI && s.GenAI != nil && s.GenAI.OpenAI != nil {
 				if s.GenAI.OpenAI.OperationName == EmbeddingOperationName {
-					return semconv.GenAIOutputMessagesKey.String("")
+					return attr.GenAIOutput.OTEL().String("")
 				}
-				return semconv.GenAIOutputMessagesKey.String(s.GenAI.OpenAI.GetOutput())
+				return attr.GenAIOutput.OTEL().String(s.GenAI.OpenAI.GetOutput())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeAnthropic && s.GenAI != nil && s.GenAI.Anthropic != nil {
-				return semconv.GenAIOutputMessagesKey.String(NormalizeAnthropicOutput(&s.GenAI.Anthropic.Output))
+				return attr.GenAIOutput.OTEL().String(NormalizeAnthropicOutput(&s.GenAI.Anthropic.Output))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeGemini && s.GenAI != nil && s.GenAI.Gemini != nil {
-				return semconv.GenAIOutputMessagesKey.String(s.GenAI.Gemini.GetOutput())
+				return attr.GenAIOutput.OTEL().String(s.GenAI.Gemini.GetOutput())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeQwen && s.GenAI != nil && s.GenAI.Qwen != nil {
 				if s.GenAI.Qwen.OperationName == EmbeddingOperationName {
-					return semconv.GenAIOutputMessagesKey.String("")
+					return attr.GenAIOutput.OTEL().String("")
 				}
-				return semconv.GenAIOutputMessagesKey.String(s.GenAI.Qwen.GetOutput())
+				return attr.GenAIOutput.OTEL().String(s.GenAI.Qwen.GetOutput())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeOpenAICompatible && s.GenAI != nil && s.GenAI.OpenAICompatible != nil {
 				if s.GenAI.OpenAICompatible.OperationName == EmbeddingOperationName {
-					return semconv.GenAIOutputMessagesKey.String("")
+					return attr.GenAIOutput.OTEL().String("")
 				}
-				return semconv.GenAIOutputMessagesKey.String(s.GenAI.OpenAICompatible.GetOutput())
+				return attr.GenAIOutput.OTEL().String(s.GenAI.OpenAICompatible.GetOutput())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeAWSBedrock && s.GenAI != nil && s.GenAI.Bedrock != nil {
 				if len(s.GenAI.Bedrock.Output.Content) > 0 {
-					return semconv.GenAIOutputMessagesKey.String(NormalizeBedrockOutput(&s.GenAI.Bedrock.Output))
+					return attr.GenAIOutput.OTEL().String(NormalizeBedrockOutput(&s.GenAI.Bedrock.Output))
 				}
-				return semconv.GenAIOutputMessagesKey.String(s.GenAI.Bedrock.GetOutput())
+				return attr.GenAIOutput.OTEL().String(s.GenAI.Bedrock.GetOutput())
 			}
-			return semconv.GenAIOutputMessagesKey.String("")
+			return attr.GenAIOutput.OTEL().String("")
 		}
 	case attr.GenAIInstructions:
 		getter = func(s *Span) attribute.KeyValue {
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeOpenAI && s.GenAI != nil && s.GenAI.OpenAI != nil {
-				return semconv.GenAISystemInstructionsKey.String(NormalizeSystemInstructions(s.GenAI.OpenAI.Request.Instructions))
+				return attr.GenAIInstructions.OTEL().String(NormalizeSystemInstructions(s.GenAI.OpenAI.Request.Instructions))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeAnthropic && s.GenAI != nil && s.GenAI.Anthropic != nil {
-				return semconv.GenAISystemInstructionsKey.String(NormalizeSystemInstructions(s.GenAI.Anthropic.Input.System))
+				return attr.GenAIInstructions.OTEL().String(NormalizeSystemInstructions(s.GenAI.Anthropic.Input.System))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeGemini && s.GenAI != nil && s.GenAI.Gemini != nil {
-				return semconv.GenAISystemInstructionsKey.String(s.GenAI.Gemini.GetSystemInstruction())
+				return attr.GenAIInstructions.OTEL().String(s.GenAI.Gemini.GetSystemInstruction())
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeQwen && s.GenAI != nil && s.GenAI.Qwen != nil {
-				return semconv.GenAISystemInstructionsKey.String(NormalizeSystemInstructions(s.GenAI.Qwen.Request.Instructions))
+				return attr.GenAIInstructions.OTEL().String(NormalizeSystemInstructions(s.GenAI.Qwen.Request.Instructions))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeOpenAICompatible && s.GenAI != nil && s.GenAI.OpenAICompatible != nil {
-				return semconv.GenAISystemInstructionsKey.String(NormalizeSystemInstructions(s.GenAI.OpenAICompatible.Request.Instructions))
+				return attr.GenAIInstructions.OTEL().String(NormalizeSystemInstructions(s.GenAI.OpenAICompatible.Request.Instructions))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeAWSBedrock && s.GenAI != nil && s.GenAI.Bedrock != nil {
-				return semconv.GenAISystemInstructionsKey.String(s.GenAI.Bedrock.GetSystemInstruction())
+				return attr.GenAIInstructions.OTEL().String(s.GenAI.Bedrock.GetSystemInstruction())
 			}
-			return semconv.GenAISystemInstructionsKey.String("")
+			return attr.GenAIInstructions.OTEL().String("")
 		}
 	case attr.GenAITools:
 		getter = func(s *Span) attribute.KeyValue {
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeOpenAI && s.GenAI != nil && s.GenAI.OpenAI != nil {
-				return semconv.GenAIToolDefinitionsKey.String(NormalizeToolDefinitions(s.GenAI.OpenAI.Request.Tools))
+				return attr.GenAITools.OTEL().String(NormalizeToolDefinitions(s.GenAI.OpenAI.Request.Tools))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeAnthropic && s.GenAI != nil && s.GenAI.Anthropic != nil {
-				return semconv.GenAIToolDefinitionsKey.String(NormalizeToolDefinitions(s.GenAI.Anthropic.Input.Tools))
+				return attr.GenAITools.OTEL().String(NormalizeToolDefinitions(s.GenAI.Anthropic.Input.Tools))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeGemini && s.GenAI != nil && s.GenAI.Gemini != nil {
-				return semconv.GenAIToolDefinitionsKey.String(NormalizeToolDefinitions(s.GenAI.Gemini.Input.Tools))
+				return attr.GenAITools.OTEL().String(NormalizeToolDefinitions(s.GenAI.Gemini.Input.Tools))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeQwen && s.GenAI != nil && s.GenAI.Qwen != nil {
-				return semconv.GenAIToolDefinitionsKey.String(NormalizeToolDefinitions(s.GenAI.Qwen.Request.Tools))
+				return attr.GenAITools.OTEL().String(NormalizeToolDefinitions(s.GenAI.Qwen.Request.Tools))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeOpenAICompatible && s.GenAI != nil && s.GenAI.OpenAICompatible != nil {
-				return semconv.GenAIToolDefinitionsKey.String(NormalizeToolDefinitions(s.GenAI.OpenAICompatible.Request.Tools))
+				return attr.GenAITools.OTEL().String(NormalizeToolDefinitions(s.GenAI.OpenAICompatible.Request.Tools))
 			}
 			if s.Type == EventTypeHTTPClient && s.SubType == HTTPSubtypeAWSBedrock && s.GenAI != nil && s.GenAI.Bedrock != nil {
-				return semconv.GenAIToolDefinitionsKey.String(NormalizeToolDefinitions(s.GenAI.Bedrock.Input.Tools))
+				return attr.GenAITools.OTEL().String(NormalizeToolDefinitions(s.GenAI.Bedrock.Input.Tools))
 			}
-			return semconv.GenAIToolDefinitionsKey.String("")
+			return attr.GenAITools.OTEL().String("")
 		}
 	case attr.GenAIOperationName:
 		getter = func(s *Span) attribute.KeyValue {
 			if op := s.GenAIOperationName(); op != "" {
-				return semconv.GenAIOperationNameKey.String(op)
+				return attr.GenAIOperationName.OTEL().String(op)
 			}
 
 			if s.GenAI == nil {
 				return attribute.KeyValue{}
 			}
 
-			return semconv.GenAIOperationNameKey.String(OtherOperationName)
+			return attr.GenAIOperationName.OTEL().String(OtherOperationName)
 		}
 	case attr.GenAIProviderName:
 		getter = func(s *Span) attribute.KeyValue {
 			if provider := s.GenAIProviderName(); provider != "" {
-				return semconv.GenAIProviderNameKey.String(provider)
+				return attr.GenAIProviderName.OTEL().String(provider)
 			}
 			// gen_ai.provider.name is a semconv enum: omit the attribute
 			// rather than emitting an empty (invalid) variant.
@@ -625,22 +658,22 @@ func spanOTELGetters(name attr.Name) (attributes.Getter[*Span, attribute.KeyValu
 		}
 	case attr.GenAITokenTypeInput:
 		getter = func(_ *Span) attribute.KeyValue {
-			return semconv.GenAITokenTypeKey.String("input")
+			return attr.GenAITokenTypeInput.OTEL().String("input")
 		}
 	case attr.GenAITokenTypeOutput:
 		getter = func(_ *Span) attribute.KeyValue {
-			return semconv.GenAITokenTypeKey.String("output")
+			return attr.GenAITokenTypeInput.OTEL().String("output")
 		}
 	case attr.GenAIRequestModel:
 		getter = func(s *Span) attribute.KeyValue {
 			if model := s.GenAIRequestModel(); model != "" {
-				return semconv.GenAIRequestModelKey.String(model)
+				return attr.GenAIRequestModel.OTEL().String(model)
 			}
 			return attribute.KeyValue{}
 		}
 	case attr.GenAIResponseModel:
 		getter = func(s *Span) attribute.KeyValue {
-			return semconv.GenAIResponseModelKey.String(s.GenAIResponseModel())
+			return attr.GenAIResponseModel.OTEL().String(s.GenAIResponseModel())
 		}
 	case attr.JSONRPCProtocolVersion:
 		getter = func(s *Span) attribute.KeyValue {
@@ -697,22 +730,22 @@ func spanOTELGetters(name attr.Name) (attributes.Getter[*Span, attribute.KeyValu
 				if s.ResponseObservation != ResponseParsed {
 					return attribute.KeyValue{}
 				}
-				return semconv.RPCResponseStatusCode(SunRPCResponseStatusCode(s.Status))
+				return attr.RPCResponseStatusCode.OTEL().String(SunRPCResponseStatusCode(s.Status))
 			}
 			if mcp := s.MCP(); mcp != nil && mcp.ErrorCode != 0 {
-				return semconv.RPCResponseStatusCode(strconv.Itoa(mcp.ErrorCode))
+				return attr.RPCResponseStatusCode.OTEL().String(strconv.Itoa(mcp.ErrorCode))
 			}
 			if s.Type == EventTypeGRPC || s.Type == EventTypeGRPCClient {
 				// GRPCStatusCodeString returns "" for statuses outside the
 				// gRPC enum (e.g. an HTTP code that leaked through protocol
 				// detection): omit the attribute instead of inventing a value.
 				if code := GRPCStatusCodeString(s.Status); code != "" {
-					return semconv.RPCResponseStatusCode(code)
+					return attr.RPCResponseStatusCode.OTEL().String(code)
 				}
 				return attribute.KeyValue{}
 			}
 			if s.SubType == HTTPSubtypeJSONRPC && s.JSONRPC != nil && s.JSONRPC.ErrorCode != 0 {
-				return semconv.RPCResponseStatusCode(strconv.Itoa(s.JSONRPC.ErrorCode))
+				return attr.RPCResponseStatusCode.OTEL().String(strconv.Itoa(s.JSONRPC.ErrorCode))
 			}
 			// No status to report: omit the attribute instead of emitting "".
 			return attribute.KeyValue{}

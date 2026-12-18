@@ -109,31 +109,29 @@ func KubeDecoratorProvider(
 	cfg *KubernetesDecorator,
 	input, output *msg.Queue[[]request.Span],
 ) swarm.InstanceFunc {
-	return KubeDecoratorProviderWithMetadataProvider(&metadata.MetadataProvider{
-		K8sInformer:   ctxInfo.K8sInformer,
-		CloudMetadata: metadata.CloudMetadataConfig{DetectionEnabled: true},
-	}, cfg, input, output)
+	return KubeDecoratorProviderWithDetectors(ctxInfo, cfg, nil, input, output)
 }
 
-// KubeDecoratorProviderWithMetadataProvider applies the provider's cloud detection settings
-// when looking up the cluster name.
-func KubeDecoratorProviderWithMetadataProvider(
-	provider *metadata.MetadataProvider,
+// KubeDecoratorProviderWithDetectors uses the resource detector selection during
+// fallback cluster-name discovery.
+func KubeDecoratorProviderWithDetectors(
+	ctxInfo *global.ContextInfo,
 	cfg *KubernetesDecorator,
+	detectors metadata.ResourceDetectors,
 	input, output *msg.Queue[[]request.Span],
 ) swarm.InstanceFunc {
 	return func(ctx context.Context) (swarm.RunFunc, error) {
-		if !provider.K8sInformer.IsKubeEnabled() {
+		if !ctxInfo.K8sInformer.IsKubeEnabled() {
 			// if kubernetes decoration is disabled, we just bypass the node
 			return swarm.Bypass(input, output)
 		}
-		store, err := provider.K8sInformer.Get(ctx)
+		store, err := ctxInfo.K8sInformer.Get(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("initializing KubeDecoratorProvider: %w", err)
 		}
 		decorator := &metadataDecorator{
 			store:       store,
-			clusterName: KubeClusterNameWithMetadataProvider(ctx, cfg, provider),
+			clusterName: KubeClusterNameWithDetectors(ctx, cfg, ctxInfo, detectors),
 			input:       input.Subscribe(msg.SubscriberName("transform.KubeDecorator")),
 			output:      output,
 		}
@@ -146,24 +144,22 @@ func KubeProcessEventDecoratorProvider(
 	cfg *KubernetesDecorator,
 	input, output *msg.Queue[exec.ProcessEvent],
 ) swarm.InstanceFunc {
-	return KubeProcessEventDecoratorProviderWithMetadataProvider(&metadata.MetadataProvider{
-		K8sInformer:   ctxInfo.K8sInformer,
-		CloudMetadata: metadata.CloudMetadataConfig{DetectionEnabled: true},
-	}, cfg, input, output)
+	return KubeProcessEventDecoratorProviderWithDetectors(ctxInfo, cfg, nil, input, output)
 }
 
-// KubeProcessEventDecoratorProviderWithMetadataProvider applies the provider's cloud detection
-// settings when looking up the cluster name.
-func KubeProcessEventDecoratorProviderWithMetadataProvider(
-	provider *metadata.MetadataProvider,
+// KubeProcessEventDecoratorProviderWithDetectors uses the resource detector
+// selection during fallback cluster-name discovery.
+func KubeProcessEventDecoratorProviderWithDetectors(
+	ctxInfo *global.ContextInfo,
 	cfg *KubernetesDecorator,
+	detectors metadata.ResourceDetectors,
 	input, output *msg.Queue[exec.ProcessEvent],
 ) swarm.InstanceFunc {
 	return func(ctx context.Context) (swarm.RunFunc, error) {
-		if !provider.K8sInformer.IsKubeEnabled() {
+		if !ctxInfo.K8sInformer.IsKubeEnabled() {
 			return swarm.Bypass(input, output)
 		}
-		store, err := provider.K8sInformer.Get(ctx)
+		store, err := ctxInfo.K8sInformer.Get(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("initializing KubeDecoratorProvider: %w", err)
 		}
@@ -171,7 +167,7 @@ func KubeProcessEventDecoratorProviderWithMetadataProvider(
 		decorator := &procEventMetadataDecorator{
 			log:                 slog.With("component", "transform.KubeProcessEventDecoratorProvider"),
 			store:               store,
-			clusterName:         KubeClusterNameWithMetadataProvider(ctx, cfg, provider),
+			clusterName:         KubeClusterNameWithDetectors(ctx, cfg, ctxInfo, detectors),
 			input:               input.Subscribe(msg.SubscriberName("transform.KubeProcessEventDecorator")),
 			output:              output,
 			podEvents:           isync.NewQueue[Event[*informer.ObjectMeta]](),
@@ -553,23 +549,31 @@ func OwnerLabelName(kind string) attr.Name {
 }
 
 func KubeClusterName(ctx context.Context, cfg *KubernetesDecorator, k8sInformer *kube.MetadataProvider) string {
-	return KubeClusterNameWithMetadataProvider(ctx, cfg, &metadata.MetadataProvider{
-		K8sInformer:   k8sInformer,
-		CloudMetadata: metadata.CloudMetadataConfig{DetectionEnabled: true},
-	})
+	return KubeClusterNameWithDetectors(ctx, cfg, &global.ContextInfo{
+		K8sInformer: k8sInformer,
+	}, nil)
 }
 
-// KubeClusterNameWithMetadataProvider applies the provider's cloud detection settings
-// when looking up the cluster name.
-func KubeClusterNameWithMetadataProvider(ctx context.Context, cfg *KubernetesDecorator, provider *metadata.MetadataProvider) string {
+// KubeClusterNameWithDetectors reuses detected resource metadata before attempting
+// cluster-name discovery with the selected resource detectors.
+func KubeClusterNameWithDetectors(
+	ctx context.Context,
+	cfg *KubernetesDecorator,
+	ctxInfo *global.ContextInfo,
+	detectors metadata.ResourceDetectors,
+) string {
 	log := klog().With("func", "KubeClusterName")
 	if cfg.ClusterName != "" {
 		log.Debug("using cluster name from configuration", "cluster_name", cfg.ClusterName)
 		return cfg.ClusterName
 	}
+	if ctxInfo.NodeMeta.KubernetesClusterName != "" {
+		return ctxInfo.NodeMeta.KubernetesClusterName
+	}
+
 	retries := 0
 	for retries < clusterMetadataRetries {
-		if clusterName := fetchClusterName(ctx, provider); clusterName != "" {
+		if clusterName := fetchClusterName(ctx, ctxInfo.K8sInformer, detectors); clusterName != "" {
 			return clusterName
 		}
 		retries++

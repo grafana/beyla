@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	awsecs "github.com/aws/aws-sdk-go-v2/service/ecs"
@@ -42,31 +43,49 @@ func CloudMetadataRefreshersWithConfig(
 		return refreshers
 	}
 	enabled := resolverSources(cfg.Sources)
-	if nodeMeta.Features.Has(metadata.ClusterAzureVM) && !nodeMeta.Features.Has(metadata.ClusterK8s) &&
-		enabled.Has(ResolverAzure) {
+	azureScopeConfigured := cfg.UseV2CloudSources &&
+		(strings.TrimSpace(cfg.Azure.SubscriptionID) != "" || strings.TrimSpace(cfg.Azure.ResourceGroup) != "")
+	if enabled.Has(ResolverAzure) && (azureScopeConfigured ||
+		nodeMeta.Features.Has(metadata.ClusterAzureVM) && !nodeMeta.Features.Has(metadata.ClusterK8s)) {
 		if refresher, err := azureInventoryRefresher(nodeMeta, cfg.Azure, cloudCfg); err != nil {
 			rlog().Warn("cloud metadata not available", "source", SourceAzure, "error", err)
 		} else {
 			refreshers = append(refreshers, refresher)
 		}
 	}
-	if nodeMeta.Features.Has(metadata.ClusterEC2) && enabled.Has(ResolverRoute53) {
-		if refresher, err := route53InventoryRefresher(ctx, nodeMeta, cloudCfg); err != nil {
+	if enabled.Has(ResolverRoute53) && (nodeMeta.Features.Has(metadata.ClusterEC2) ||
+		cfg.UseV2CloudSources && len(cloudCfg.Route53.HostedZoneIDs) > 0) {
+		scope := nodeMeta
+		if !nodeMeta.Features.Has(metadata.ClusterEC2) {
+			scope = &metadata.NodeMeta{}
+			if nodeMeta.Features.Has(metadata.ClusterECS) {
+				scope.Region = nodeMeta.Region
+			}
+		}
+		if refresher, err := route53InventoryRefresher(ctx, scope, cloudCfg); err != nil {
 			rlog().Warn("cloud metadata not available", "source", SourceRoute53, "error", err)
 		} else {
 			refreshers = append(refreshers, refresher)
 		}
 	}
-	if nodeMeta.Features.Has(metadata.ClusterGCP) && enabled.Has(ResolverGCE) {
-		if refresher, err := gceInventoryRefresher(ctx, nodeMeta, cfg.GCE, cloudCfg); err != nil {
+	gceScopeConfigured := cfg.UseV2CloudSources && (cfg.GCE.ProjectID != "" || cfg.GCE.Zone != "")
+	if enabled.Has(ResolverGCE) && (nodeMeta.Features.Has(metadata.ClusterGCP) || gceScopeConfigured) {
+		if refresher, err := gceInventoryRefresher(ctx, nodeMeta, cfg.GCE, cloudCfg, gceScopeConfigured); err != nil {
 			rlog().Warn("cloud metadata not available", "source", SourceGCE, "error", err)
 		} else if refresher != nil {
 			refreshers = append(refreshers, refresher)
 		}
 	}
-	if nodeMeta.Features.Has(metadata.ClusterECS) && enabled.Has(ResolverECS) {
-		// TODO (later PR in this stack): return error and implement mechanism
-		if refresher, err := ecsInventoryRefresher(ctx, nodeMeta, cloudCfg); err != nil {
+	if enabled.Has(ResolverECS) && (nodeMeta.Features.Has(metadata.ClusterECS) ||
+		cfg.UseV2CloudSources && cloudCfg.ClusterName != "") {
+		scope := nodeMeta
+		if !nodeMeta.Features.Has(metadata.ClusterECS) {
+			scope = &metadata.NodeMeta{}
+			if nodeMeta.Features.Has(metadata.ClusterEC2) {
+				scope.Region = nodeMeta.Region
+			}
+		}
+		if refresher, err := ecsInventoryRefresher(ctx, scope, cloudCfg); err != nil {
 			rlog().Warn("cloud metadata not available", "source", SourceECS, "error", err)
 		} else {
 			refreshers = append(refreshers, refresher)

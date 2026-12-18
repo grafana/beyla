@@ -16,7 +16,6 @@ jobs:
     if: >
       github.event.action == 'labeled' &&
       github.event.label.name == 'agent/fix-obi' &&
-      !startsWith(github.event.pull_request.head.ref, 'update-obi-adoption-') &&
       github.event.pull_request.head.repo.id == github.repository_id
     runs-on: ubuntu-latest
     permissions:
@@ -125,7 +124,6 @@ jobs:
     if: >
       github.event.action == 'labeled' &&
       github.event.label.name == 'agent/fix-obi' &&
-      !startsWith(github.event.pull_request.head.ref, 'update-obi-adoption-') &&
       github.event.pull_request.head.repo.id == github.repository_id
     runs-on: ubuntu-latest
     permissions:
@@ -160,10 +158,11 @@ jobs:
           GH_TOKEN: ${{ steps.get-github-app-token.outputs.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
-        run: python3 scripts/release-reconciliation/adoption/legacy/collect_fix_obi_triage.py --output ci-context.md
+        run: python3 scripts/collect_fix_obi_triage.py --output ci-context.md
 
       - name: Get vault secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@f1614b210386ac420af6807a997ac7f6d96e477a # get-vault-secrets/v1.3.1
+        id: get-secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
           repo_secrets: |
             ANTHROPIC_API_KEY=anthropic-token:token
@@ -183,9 +182,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Run Claude Code – Triage
-        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
-          anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
+          anthropic_api_key: ${{ fromJSON(steps.get-secrets.outputs.secrets).ANTHROPIC_API_KEY }}
           github_token: ${{ steps.get-github-app-token.outputs.token }}
           label_trigger: agent/fix-obi
           allowed_bots: "grafana-beyla-bot"
@@ -214,7 +213,6 @@ jobs:
     if: >
       github.event.action == 'labeled' &&
       github.event.label.name == 'agent/fix-obi' &&
-      !startsWith(github.event.pull_request.head.ref, 'update-obi-adoption-') &&
       github.event.pull_request.head.repo.id == github.repository_id
     runs-on: ubuntu-latest
     permissions:
@@ -231,7 +229,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
@@ -245,7 +243,8 @@ jobs:
           name: triage
 
       - name: Get vault secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@f1614b210386ac420af6807a997ac7f6d96e477a # get-vault-secrets/v1.3.1
+        id: get-secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
           repo_secrets: |
             ANTHROPIC_API_KEY=anthropic-token:token
@@ -271,9 +270,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Run Claude Code – Plan
-        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
-          anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
+          anthropic_api_key: ${{ fromJSON(steps.get-secrets.outputs.secrets).ANTHROPIC_API_KEY }}
           github_token: ${{ steps.get-github-app-token.outputs.token }}
           label_trigger: agent/fix-obi
           allowed_bots: "grafana-beyla-bot"
@@ -302,7 +301,6 @@ jobs:
     if: >
       github.event.action == 'labeled' &&
       github.event.label.name == 'agent/fix-obi' &&
-      !startsWith(github.event.pull_request.head.ref, 'update-obi-adoption-') &&
       github.event.pull_request.head.repo.id == github.repository_id
     runs-on: ubuntu-latest
     permissions:
@@ -319,7 +317,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
@@ -338,7 +336,8 @@ jobs:
           name: plan
 
       - name: Get vault secrets
-        uses: grafana/shared-workflows/actions/get-vault-secrets@f1614b210386ac420af6807a997ac7f6d96e477a # get-vault-secrets/v1.3.1
+        id: get-secrets
+        uses: grafana/shared-workflows/actions/get-vault-secrets@9db747257befb42b5a69e806d2eb3f722110e0e0 # get-vault-secrets/v2.2.1
         with:
           repo_secrets: |
             ANTHROPIC_API_KEY=anthropic-token:token
@@ -364,9 +363,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Run Claude Code – Implement
-        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
-          anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
+          anthropic_api_key: ${{ fromJSON(steps.get-secrets.outputs.secrets).ANTHROPIC_API_KEY }}
           github_token: ${{ steps.get-github-app-token.outputs.token }}
           label_trigger: agent/fix-obi
           allowed_bots: "grafana-beyla-bot"
@@ -396,7 +395,6 @@ jobs:
     if: >
       always() && !cancelled() &&
       github.event.label.name == 'agent/fix-obi' &&
-      !startsWith(github.event.pull_request.head.ref, 'update-obi-adoption-') &&
       github.event.pull_request.head.repo.id == github.repository_id
     runs-on: ubuntu-latest
     permissions:

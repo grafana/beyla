@@ -11,7 +11,34 @@ import os
 import sys
 import re
 
+_LOG_LEVELS = {
+    'debug': 10,
+    'info': 20,
+    'warn': 30,
+    'warning': 30,
+    'error': 40,
+    'none': 100,
+    'off': 100,
+}
+_DEFAULT_LOG_LEVEL = _LOG_LEVELS['info']
+
 verbose = os.environ.get('OTEL_INJECTOR_LOG_LEVEL') == 'debug'
+
+
+def _current_log_level():
+    raw = os.environ.get('OTEL_INJECTOR_LOG_LEVEL')
+    if not raw:
+        return _DEFAULT_LOG_LEVEL
+    return _LOG_LEVELS.get(raw.strip().lower(), _DEFAULT_LOG_LEVEL)
+
+
+def _should_log(level):
+    return _LOG_LEVELS[level] >= _current_log_level()
+
+
+def _log(level, message=''):
+    if _should_log(level):
+        print(message, file=sys.stderr)
 
 def parse_dependency_line(line):
     """
@@ -178,7 +205,7 @@ def initialize_auto_instrumentation(auto_instrumentation):
     try:
         from _beyla_otel.resource import initialize_with_resource_detection
     except Exception as e:
-        print("Error loading Python service metadata detector: {}".format(e), file=sys.stderr)
+        _log('error', "Error loading Python service metadata detector: {}".format(e))
         auto_instrumentation.initialize()
         return
     initialize_with_resource_detection(auto_instrumentation.initialize)
@@ -192,7 +219,7 @@ def verify_and_load():
         with open(input_file, 'r') as f:
             lines = f.readlines()
     except IOError as e:
-        print("Error reading file: {}".format(e), file=sys.stderr)
+        _log('error', "Error reading file: {}".format(e))
         safe_remove_from_path(current_pkg_dir)
         return
     
@@ -205,76 +232,76 @@ def verify_and_load():
     total, not_installed, conflicts, compatible, errors = check_all_dependencies(lines)
     
     # Print results
-    if verbose:
-        print("=" * 70)
-        print("Dependency Conflict Check Report")
-        print("=" * 70)
-        print("Python version: {}.{}.{}".format(
+    if _should_log('debug'):
+        _log('debug', "=" * 70)
+        _log('debug', "Dependency Conflict Check Report")
+        _log('debug', "=" * 70)
+        _log('debug', "Python version: {}.{}.{}".format(
             sys.version_info.major,
             sys.version_info.minor,
             sys.version_info.micro
         ))
-        print("Total dependencies checked: {}".format(total))
-        print()
+        _log('debug', "Total dependencies checked: {}".format(total))
+        _log('debug')
     
         # Show conflicts
         if conflicts:
-            print("CONFLICTS FOUND ({})".format(len(conflicts)))
-            print("-" * 70)
+            _log('debug', "CONFLICTS FOUND ({})".format(len(conflicts)))
+            _log('debug', "-" * 70)
             for pkg, spec, installed, msg in conflicts:
-                print("  {} {}".format(pkg, spec))
-                print("    Installed: {}".format(installed))
-                print("    Issue: {}".format(msg))
-                print()
+                _log('debug', "  {} {}".format(pkg, spec))
+                _log('debug', "    Installed: {}".format(installed))
+                _log('debug', "    Issue: {}".format(msg))
+                _log('debug')
         else:
-            print("No conflicts found!")
-            print()
+            _log('debug', "No conflicts found!")
+            _log('debug')
     
         # Show not installed packages
         if not_installed:
-            print("NOT INSTALLED ({})".format(len(not_installed)))
-            print("-" * 70)
+            _log('debug', "NOT INSTALLED ({})".format(len(not_installed)))
+            _log('debug', "-" * 70)
             for pkg, spec, msg in not_installed:
-                print("  {} {} - {}".format(pkg, spec, msg))
-            print()
+                _log('debug', "  {} {} - {}".format(pkg, spec, msg))
+            _log('debug')
         
         # Show errors
         if errors:
-            print("ERRORS ({})".format(len(errors)))
-            print("-" * 70)
+            _log('debug', "ERRORS ({})".format(len(errors)))
+            _log('debug', "-" * 70)
             for pkg, spec, installed, msg in errors:
-                print("  {} {} (installed: {})".format(pkg, spec, installed))
-                print("    Error: {}".format(msg))
-                print()
+                _log('debug', "  {} {} (installed: {})".format(pkg, spec, installed))
+                _log('debug', "    Error: {}".format(msg))
+                _log('debug')
     
         # Show compatible packages
         if compatible:
-            print("COMPATIBLE ({})".format(len(compatible)))
-            print("-" * 70)
+            _log('debug', "COMPATIBLE ({})".format(len(compatible)))
+            _log('debug', "-" * 70)
             for pkg, spec, installed in compatible:
-                print("  {} {} (installed: {})".format(pkg, spec, installed))
-            print()
+                _log('debug', "  {} {} (installed: {})".format(pkg, spec, installed))
+            _log('debug')
     
         # Summary
-        print("=" * 70)
-        print("Summary:")
-        print("  Compatible: {}".format(len(compatible)))
-        print("  Conflicts: {}".format(len(conflicts)))
-        print("  Not installed: {}".format(len(not_installed)))
-        print("  Errors: {}".format(len(errors)))
-        print("=" * 70)
+        _log('debug', "=" * 70)
+        _log('debug', "Summary:")
+        _log('debug', "  Compatible: {}".format(len(compatible)))
+        _log('debug', "  Conflicts: {}".format(len(conflicts)))
+        _log('debug', "  Not installed: {}".format(len(not_installed)))
+        _log('debug', "  Errors: {}".format(len(errors)))
+        _log('debug', "=" * 70)
     
     # Exit with error code if conflicts found
     if not conflicts and not errors:
         try:
-            print("Importing and initializing OpenTelemetry Python auto-instrumentation")
+            _log('info', "Importing and initializing OpenTelemetry Python auto-instrumentation")
             from opentelemetry.instrumentation import auto_instrumentation
             initialize_auto_instrumentation(auto_instrumentation)
         except Exception as e:
-            print("Error installing OpenTelemetry auto-instrumentation: {}".format(e), file=sys.stderr)
+            _log('error', "Error installing OpenTelemetry auto-instrumentation: {}".format(e))
             safe_remove_from_path(current_pkg_dir)
     else:
-        print("Not importing OpenTelemetry Python auto-instrumentation. Errors {}, conflicts {}. Set OTEL_INJECTOR_LOG_LEVEL=debug for more details".format(len(errors), len(conflicts)))
+        _log('warning', "Not importing OpenTelemetry Python auto-instrumentation. Errors {}, conflicts {}. Set OTEL_INJECTOR_LOG_LEVEL=debug for more details".format(len(errors), len(conflicts)))
         safe_remove_from_path(current_pkg_dir)
 
 def check_otlp_proto(): 
@@ -288,7 +315,7 @@ def check_otlp_proto():
     """
     proto = os.environ.get('OTEL_EXPORTER_OTLP_PROTOCOL')
     if (proto is None) or (proto == 'grpc') or (proto == ''):
-        print("gRPC export protocol not supported and it's default for Python, use OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf for auto-instrumentation")
+        _log('warning', "gRPC export protocol not supported and it's default for Python, use OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf for auto-instrumentation")
         return False
     return True
 
@@ -300,7 +327,7 @@ def check_python_version():
         True if version is acceptable, False otherwise
     """
     if sys.version_info < (3, 9):
-        print("Python version 3.9 or higher required for auto-instrumentation", file=sys.stderr)
+        _log('error', "Python version 3.9 or higher required for auto-instrumentation")
         return False
     return True
 

@@ -315,5 +315,106 @@ class TestCheckPackageVersions(unittest.TestCase):
         self.assertEqual(len(versions), 0)
 
 
+class TestStartupOutputAndLogLevel(unittest.TestCase):
+    """Verify startup diagnostics stay off stdout and honor OTEL_INJECTOR_LOG_LEVEL."""
+
+    @patch.dict(os.environ, {}, clear=False)
+    @patch('sitecustomize.initialize_auto_instrumentation')
+    @patch('sitecustomize.check_all_dependencies', return_value=(1, [], [], [('pkg', '>=1.0', '1.0')], []))
+    @patch('builtins.open', new_callable=mock_open, read_data='pkg >=1.0\n')
+    def test_verify_and_load_success_keeps_stdout_clean(self, _mock_file, _mock_check, mock_init):
+        os.environ.pop('OTEL_INJECTOR_LOG_LEVEL', None)
+        fake_auto = MagicMock()
+        fake_instr = MagicMock(auto_instrumentation=fake_auto)
+        fake_otel = MagicMock(instrumentation=fake_instr)
+
+        stdout, stderr = StringIO(), StringIO()
+        with patch.dict(sys.modules, {
+            'opentelemetry': fake_otel,
+            'opentelemetry.instrumentation': fake_instr,
+            'opentelemetry.instrumentation.auto_instrumentation': fake_auto,
+        }), patch('sys.stdout', stdout), patch('sys.stderr', stderr):
+            sitecustomize.verify_and_load()
+
+        mock_init.assert_called_once_with(fake_auto)
+        self.assertEqual(stdout.getvalue(), '')
+        self.assertIn('Importing and initializing OpenTelemetry Python auto-instrumentation', stderr.getvalue())
+
+    @patch.dict(os.environ, {'OTEL_INJECTOR_LOG_LEVEL': 'debug'})
+    @patch('sitecustomize.check_all_dependencies', return_value=(1, [], [('pkg', '>=2.0', '1.0', 'conflict')], [], []))
+    @patch('builtins.open', new_callable=mock_open, read_data='pkg >=2.0\n')
+    def test_verify_and_load_conflict_keeps_stdout_clean_in_debug(self, _mock_file, _mock_check):
+        stdout, stderr = StringIO(), StringIO()
+        with patch('sys.stdout', stdout), patch('sys.stderr', stderr):
+            sitecustomize.verify_and_load()
+
+        self.assertEqual(stdout.getvalue(), '')
+        self.assertIn('Dependency Conflict Check Report', stderr.getvalue())
+        self.assertIn('Not importing OpenTelemetry Python auto-instrumentation', stderr.getvalue())
+
+    @patch.dict(os.environ, {}, clear=True)
+    def test_check_otlp_proto_writes_only_to_stderr(self):
+        stdout, stderr = StringIO(), StringIO()
+        with patch('sys.stdout', stdout), patch('sys.stderr', stderr):
+            self.assertFalse(sitecustomize.check_otlp_proto())
+
+        self.assertEqual(stdout.getvalue(), '')
+        self.assertIn('gRPC export protocol not supported', stderr.getvalue())
+
+    def test_log_level_filtering(self):
+        from _beyla_otel import log as beyla_log
+
+        with patch.dict(os.environ, {'OTEL_INJECTOR_LOG_LEVEL': 'none'}):
+            stdout, stderr = StringIO(), StringIO()
+            with patch('sys.stdout', stdout), patch('sys.stderr', stderr):
+                self.assertFalse(sitecustomize.check_otlp_proto())
+                beyla_log.info('hidden info')
+                beyla_log.warning('hidden warning')
+                beyla_log.error('hidden error')
+            self.assertEqual(stdout.getvalue(), '')
+            self.assertEqual(stderr.getvalue(), '')
+
+        with patch.dict(os.environ, {'OTEL_INJECTOR_LOG_LEVEL': 'error'}):
+            stdout, stderr = StringIO(), StringIO()
+            with patch('sys.stdout', stdout), patch('sys.stderr', stderr):
+                self.assertFalse(sitecustomize.check_otlp_proto())
+                beyla_log.info('hidden info')
+                beyla_log.warning('hidden warning')
+                beyla_log.error('visible error')
+            self.assertEqual(stdout.getvalue(), '')
+            self.assertNotIn('gRPC export protocol', stderr.getvalue())
+            self.assertNotIn('hidden info', stderr.getvalue())
+            self.assertNotIn('hidden warning', stderr.getvalue())
+            self.assertIn('visible error', stderr.getvalue())
+
+        with patch.dict(os.environ, {'OTEL_INJECTOR_LOG_LEVEL': 'info'}):
+            stdout, stderr = StringIO(), StringIO()
+            with patch('sys.stdout', stdout), patch('sys.stderr', stderr):
+                beyla_log.debug('hidden debug')
+                beyla_log.info('visible info')
+            self.assertEqual(stdout.getvalue(), '')
+            self.assertNotIn('hidden debug', stderr.getvalue())
+            self.assertIn('visible info', stderr.getvalue())
+
+    def test_subprocess_startup_preserves_json_stdout(self):
+        import json
+        import subprocess
+
+        env = os.environ.copy()
+        env['PYTHONPATH'] = str(Path(__file__).parent)
+        env.pop('OTEL_EXPORTER_OTLP_PROTOCOL', None)
+        env.pop('OTEL_INJECTOR_LOG_LEVEL', None)
+
+        proc = subprocess.run(
+            [sys.executable, '-c', 'import json; print(json.dumps({"ok": True}))'],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(json.loads(proc.stdout), {'ok': True})
+        self.assertIn('gRPC export protocol not supported', proc.stderr)
+
+
 if __name__ == '__main__':
     unittest.main()

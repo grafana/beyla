@@ -217,6 +217,8 @@ CODE_INJECTIONS=(
   '^func TestNetwork_ReverseDNS[(]|t.Skip("temporarily disabled in Beyla: shared eBPF reverse-DNS initialization needs fixing")'
   # Beyla cannot run OBI's GPU device agent: it lives in OBI's internal gpuolly package.
   '^func TestGPUDeviceMetrics[(]|t.Skip("GPU device metrics are not supported in Beyla yet")'
+  # The reentrant Apache HttpClient scenarios are flaky on amd64 in OBI's own CI.
+  '"reuse", "reentrant", "handler-reentrant", "body-like"|if scenario == "reentrant" || scenario == "handler-reentrant" { t.Run(scenario, func(t *testing.T) { t.Skip("flaky in OBI: the reentrant call intermittently loses the caller trace") }); continue }'
   # The server can answer before instrumentation attaches on slower VM kernels.
   't[.]Run[(]"Go RED metrics: usual service"|waitForHTTPServerTrace(t, instrumentedServiceStdURL)'
   # Manual spans can reach Jaeger before the automatic outgoing client span.

@@ -23,11 +23,6 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          cache: false # Disable caching to avoid extraction conflicts
-          go-version-file: "go.mod"
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -38,6 +33,15 @@ jobs:
         with:
           gradle-version: "9.9.4"
           cache-disabled: true
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          cache: false # Disable caching to avoid extraction conflicts
+          go-version-file: "go.mod"
+      - name: Show Go toolchain
+        run: |
+          command -v go
+          go version
       - name: Build Java agent and Go release for linux/${{inputs.arch}}
         run: make artifact
         env:

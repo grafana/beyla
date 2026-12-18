@@ -110,6 +110,7 @@ type Stat struct {
 	TCPFailedConnection     *TCPFailedConnection     `json:"-"`
 	TCPSuccessfulConnection *TCPSuccessfulConnection `json:"-"`
 	TCPRetransmit           bool                     `json:"-"`
+	TCPRetransmitRole       uint8                    `json:"-"`
 	TCPIo                   *TCPIo                   `json:"-"`
 	TCPReset                *TCPReset                `json:"-"`
 
@@ -180,7 +181,8 @@ type StatsTCPSuccessfulConnection struct {
 type StatsTCPRetransmit struct {
 	_     structs.HostLayout
 	Flags uint8
-	Pad   [3]uint8
+	Role  uint8
+	Pad   [2]uint8
 	Conn
 }
 

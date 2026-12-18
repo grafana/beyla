@@ -60,6 +60,8 @@ func StatGetters(name attr.Name) (attributes.Getter[*Stat, attribute.KeyValue], 
 				role = s.TCPRtt.Role
 			case StatTypeTCPSuccessfulConnection:
 				role = s.TCPSuccessfulConnection.Role
+			case StatTypeTCPRetransmit:
+				role = s.TCPRetransmitRole
 			case StatTypeTCPIo:
 				role = s.TCPIo.Role
 			}

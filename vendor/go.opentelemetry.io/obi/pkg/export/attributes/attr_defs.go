@@ -1016,8 +1016,10 @@ func getDefinitions(
 			},
 		},
 		StatTCPRetransmits.Section: {
-			SubGroups:  []*AttrReportGroup{&statsAttributes, &statsKubeAttributes, &statsCIDR, &statsGeoIP},
-			Attributes: map[attr.Name]Default{},
+			SubGroups: []*AttrReportGroup{&statsAttributes, &statsKubeAttributes, &statsCIDR, &statsGeoIP},
+			Attributes: map[attr.Name]Default{
+				attr.NetworkTCPHandshakeRole: false,
+			},
 		},
 		StatTCPIo.Section: {
 			SubGroups: []*AttrReportGroup{&statsAttributes, &statsKubeAttributes, &statsCIDR, &statsGeoIP},

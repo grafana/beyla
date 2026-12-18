@@ -204,6 +204,15 @@ def test_concrete_failure_is_repairable_only_when_entire_set_is_terminal() -> No
     assert evaluate(incomplete)["stage"] == "waiting"
 
 
+def test_repair_run_choice_is_stable_and_prefers_core_source_checks() -> None:
+    evidence = runs()
+    evidence[0]["conclusion"] = "failure"  # pull_request.yml
+    evidence[4]["conclusion"] = "failure"  # ARM integration
+    expected = [500, 504]
+    assert evaluate(evidence)["repairable_run_ids"] == expected
+    assert evaluate(list(reversed(evidence)))["repairable_run_ids"] == expected
+
+
 def test_latest_workflow_attempt_is_evaluated() -> None:
     evidence = runs()
     latest = dict(evidence[0])
@@ -340,6 +349,23 @@ def test_budget_is_per_pr_and_target_and_survives_head_changes() -> None:
             head_sha=NEW_HEAD,
         )["allowed"]
         is False
+    )
+
+
+def test_repair_gate_reason_names_the_disabled_flags_without_values() -> None:
+    assert (
+        supervisor.repair_gate_reason(
+            allow_repair=True,
+            environment={
+                supervisor.WRITER_FLAG: "true",
+                supervisor.REPAIR_FLAG: "false",
+            },
+        )
+        == f"automatic-repair-disabled:{supervisor.REPAIR_FLAG}-must-be-true"
+    )
+    assert supervisor.repair_gate_reason(allow_repair=True, environment={}) == (
+        "automatic-repair-disabled:"
+        f"{supervisor.WRITER_FLAG},{supervisor.REPAIR_FLAG}-must-be-true"
     )
 
 

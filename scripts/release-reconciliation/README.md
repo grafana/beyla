@@ -47,6 +47,8 @@ A consistent new candidate combines `.obi-src=U` with generated/vendor/compatibi
 
 Existing managed PR status is maintained in one bot-owned comment. Required checks must apply to the current head; changes trigger retesting. Bounded compatibility repair is a separate path and requires **both** `OBI_ADOPTION_WRITER_ENABLED=true` and `OBI_ADOPTION_REPAIR_ENABLED=true`. A repair consumes the shared per-PR/target budget, uses the shared short writer lock and compare-and-swap checks, and cannot merge or mark a PR ready. Changing a variable does not instantly cancel an in-flight run.
 
+Repair evidence is intentionally bounded: it inventories the required workflows, selects at most four concrete failed-job logs (excluding aggregate summaries), and reports what was omitted. Source excerpts, vendored OBI reference excerpts, and redacted log excerpts have serialized-size limits; vendored evidence is read-only and never becomes an editable patch target. If a repair worker stops before producing a new head, the status comment identifies the trusted repair stage instead of implying that the model proposed no change. A candidate whose recorded base is no longer current still stops under the existing identity guard; refreshing/revalidating a managed candidate against a newer base is a separate follow-up, not part of this bounded-evidence fix.
+
 The legacy `agent/fix-obi` label-driven fixer remains a separate workflow; moving its triage collector here does not change its trigger, authority, permissions, or behavior. The managed adoption repair path uses its own trusted supervisor and repair worker.
 
 ### Trust and enablement gates

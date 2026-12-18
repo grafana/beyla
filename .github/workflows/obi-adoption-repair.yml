@@ -42,6 +42,9 @@ on:
       new_head_sha:
         description: New PR head after a validated repair commit, if published
         value: ${{ jobs.result.outputs.new_head_sha }}
+      failure_stage:
+        description: Bounded trusted outcome stage; contains no model text or logs
+        value: ${{ jobs.result.outputs.failure_stage }}
 
 permissions: {}
 
@@ -283,11 +286,19 @@ jobs:
     if: always()
     needs: [collect, analyze, test, publish]
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
       repair_outcome: ${{ steps.outcome.outputs.repair_outcome }}
       new_head_sha: ${{ needs.publish.outputs.new_head_sha }}
+      failure_stage: ${{ steps.outcome.outputs.failure_stage }}
     steps:
+      - name: Check out trusted worker code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          submodules: false
       - name: Return bounded outcome to caller
         id: outcome
         env:
@@ -297,10 +308,4 @@ jobs:
           TEST: ${{ needs.test.result }}
           PUBLISH: ${{ needs.publish.result }}
         run: |
-          if [[ "$PUBLISH" == success ]]; then
-            echo 'repair_outcome=patch' >> "$GITHUB_OUTPUT"
-          elif [[ "$COLLECT" == success && "$ANALYZE" == success && "$PROPOSAL" == no-change ]]; then
-            echo 'repair_outcome=no-change' >> "$GITHUB_OUTPUT"
-          else
-            echo 'repair_outcome=blocked' >> "$GITHUB_OUTPUT"
-          fi
+          python3 scripts/release-reconciliation/adoption/obi_adoption_repair.py summarize-worker

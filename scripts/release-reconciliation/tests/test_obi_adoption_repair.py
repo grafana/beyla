@@ -177,6 +177,48 @@ class FailedJobLogTests(unittest.TestCase):
         with self.assertRaises(repair.RepairError):
             repair.excerpts_from_log(b"x" * (repair.MAX_LOG_BYTES + 1))
 
+    def test_multiple_field_panics_survive_long_stack_and_trailing_summary(self):
+        log = (
+            "=== FAIL: pkg/components TestOne (0.00s)\n"
+            "panic: dst field .Discovery.InferGoServiceNamespace: cannot find field InferGoServiceNamespace in source\n"
+            + "\n".join(
+                f"github.com/example/frame{i}() /workspace/pkg/unrelated/frame.go:{i}"
+                for i in range(60)
+            )
+            + "\n/workspace/pkg/helpers/config/convert.go:115\n"
+            "=== FAIL: pkg/beyla TestTwo (0.00s)\n"
+            "panic: dst field .Rust: cannot find field Rust in source\n"
+            + "\n".join(
+                f"github.com/example/other{i}() /workspace/pkg/unrelated/other.go:{i}"
+                for i in range(60)
+            )
+            + "\n/workspace/pkg/beyla/config_obi.go:65\n"
+            "DONE 107 tests, 4 failures in 10.559s\n"
+        ).encode()
+        excerpt = repair.excerpts_from_log(log)
+        rendered = "\n".join(excerpt)
+        self.assertIn(".Discovery.InferGoServiceNamespace", rendered)
+        self.assertIn(".Rust", rendered)
+        self.assertIn("TestOne", rendered)
+        self.assertIn("TestTwo", rendered)
+        self.assertIn("pkg/helpers/config/convert.go:115", rendered)
+        self.assertIn("pkg/beyla/config_obi.go:65", rendered)
+        self.assertIn("DONE 107 tests, 4 failures", rendered)
+        self.assertLessEqual(len(excerpt), repair.MAX_LOG_LINES)
+
+    def test_many_diagnostics_are_scanned_once_and_output_stays_bounded(self):
+        log = "\n".join(
+            f"panic: dst field .Rust{index}: cannot find field Rust{index} in source"
+            for index in range(10_000)
+        ).encode()
+        self.assertLessEqual(len(log), repair.MAX_LOG_BYTES)
+
+        excerpt = repair.excerpts_from_log(log)
+
+        self.assertEqual(len(excerpt), repair.MAX_LOG_LINES)
+        self.assertIn(".Rust0", excerpt[0])
+        self.assertIn(f".Rust{repair.MAX_LOG_LINES - 1}", excerpt[-1])
+
     def test_log_redirect_does_not_forward_api_authorization(self):
         class RedirectingOpener:
             def open(self, request, timeout):
@@ -235,6 +277,223 @@ class FailedJobLogTests(unittest.TestCase):
                 b"logs",
             )
         self.assertNotIn("Authorization", redirected.call_args.args[0].headers)
+
+    def test_failed_job_selection_handles_real_five_failure_core_run(self):
+        jobs = [
+            {"id": 5, "name": "Beyla core CI", "conclusion": "failure"},
+            {"id": 4, "name": "Lint", "conclusion": "failure"},
+            {
+                "id": 3,
+                "name": "Unit test 2 - pkg/webhook/configmap",
+                "conclusion": "failure",
+            },
+            {
+                "id": 1,
+                "name": "Unit test 0 - scripts and packages",
+                "conclusion": "failure",
+            },
+            {
+                "id": 2,
+                "name": "Unit test 1 - pkg/webhook/lang",
+                "conclusion": "failure",
+            },
+        ]
+        selected, omitted = repair.select_failed_jobs(jobs)
+        self.assertEqual(len(selected), 4)
+        self.assertEqual(
+            [job["name"] for job in selected],
+            [
+                "Unit test 0 - scripts and packages",
+                "Unit test 1 - pkg/webhook/lang",
+                "Unit test 2 - pkg/webhook/configmap",
+                "Lint",
+            ],
+        )
+        self.assertEqual(omitted["total_failed_job_count"], 5)
+        self.assertEqual(omitted["omitted_aggregate_job_count"], 1)
+        self.assertEqual(omitted["omitted_job_count"], 1)
+        self.assertEqual(
+            omitted["omitted_job_samples"],
+            [{"name": "Beyla core CI", "reason": "aggregate_summary"}],
+        )
+
+    def test_more_than_four_concrete_failures_are_bounded_and_order_independent(self):
+        jobs = [
+            {"id": i, "name": f"Unit test {i}", "conclusion": "failure"}
+            for i in range(6)
+        ] + [{"id": 9, "name": "Beyla core CI", "conclusion": "failure"}]
+        selected, omitted = repair.select_failed_jobs(jobs)
+        reversed_selected, reversed_omitted = repair.select_failed_jobs(
+            list(reversed(jobs))
+        )
+        self.assertEqual([j["id"] for j in selected], [0, 1, 2, 3])
+        self.assertEqual([j["id"] for j in reversed_selected], [0, 1, 2, 3])
+        self.assertEqual(omitted, reversed_omitted)
+        self.assertEqual(omitted["omitted_job_count"], 3)
+        self.assertEqual(omitted["omitted_aggregate_job_count"], 1)
+
+    def test_selected_job_context_budget_counts_serialized_bytes(self):
+        jobs = [
+            {
+                "name": ('quoted " and slash \\ snowman ☃ ' * 20),
+                "conclusion": "failure",
+                "failed_steps": ['step "value" ☃' * 20 for _ in range(20)],
+                "excerpt": [('error "quoted" \\ ☃ ' * 40)[:500] for _ in range(13)],
+            }
+            for _ in range(4)
+        ]
+        bounded = repair._limit_log_context(jobs)
+        self.assertLessEqual(
+            len(repair.canonical_json(bounded)), repair.MAX_CONTEXT_LOG_BYTES
+        )
+        self.assertTrue(
+            all(job.get("excerpt_truncated_for_context") for job in bounded)
+        )
+
+    def test_log_budget_preserves_all_primary_field_diagnostics(self):
+        jobs = [
+            {
+                "name": f"Unit test {index}",
+                "conclusion": "failure",
+                "failed_steps": ["test"],
+                "excerpt": [
+                    ('stack frame "quoted" \\ ☃ ' * 20)[:500] for _ in range(40)
+                ]
+                + [
+                    "panic: dst field .Rust: cannot find field Rust in source",
+                    "panic: dst field .Discovery.InferGoServiceNamespace: cannot find field InferGoServiceNamespace in source",
+                ],
+            }
+            for index in range(4)
+        ]
+        bounded = repair._limit_log_context(jobs)
+        rendered = "\n".join(line for job in bounded for line in job["excerpt"])
+        self.assertIn("cannot find field Rust in source", rendered)
+        self.assertIn("cannot find field InferGoServiceNamespace in source", rendered)
+        self.assertLessEqual(
+            len(repair.canonical_json(bounded)), repair.MAX_CONTEXT_LOG_BYTES
+        )
+
+    def test_log_budget_trims_metadata_before_rejecting_primary_diagnostics(self):
+        jobs = [
+            {
+                "name": f"Unit test {index}",
+                "conclusion": "failure",
+                "failed_steps": [('step "value" \\ ☃ ' * 60)[:500] for _ in range(20)],
+                "excerpt": ["panic: dst field .Rust: cannot find field Rust in source"],
+            }
+            for index in range(4)
+        ]
+        bounded = repair._limit_log_context(jobs)
+        rendered = "\n".join(line for job in bounded for line in job["excerpt"])
+        self.assertIn("cannot find field Rust in source", rendered)
+        self.assertLessEqual(
+            len(repair.canonical_json(bounded)), repair.MAX_CONTEXT_LOG_BYTES
+        )
+        self.assertTrue(all(job.get("failed_steps_truncated") for job in bounded))
+
+    def test_context_file_budget_counts_escaped_json_and_keeps_mirror_files(self):
+        files = {
+            "pkg/beyla/config.go": ('quote " slash \\ snowman ☃\n' * 1100),
+            "pkg/beyla/config_obi.go": ('quote " slash \\ snowman ☃\n' * 350),
+            "pkg/services/criteria.go": ('quote " slash \\ snowman ☃\n' * 550),
+            "pkg/helpers/config/convert.go": ('quote " slash \\ snowman ☃\n' * 100),
+            "cmd/k8s-cache/cfg/config.go": ('quote " slash \\ snowman ☃\n' * 100),
+            "pkg/unrelated/large.go": ('quote " slash \\ snowman ☃\n' * 900),
+        }
+
+        class ContextGitHub:
+            def contents(self, path, head_sha):
+                del head_sha
+                raw = files[path].encode()
+                sha = hashlib.sha1(
+                    b"blob " + str(len(raw)).encode() + b"\0" + raw
+                ).hexdigest()
+                return {
+                    "type": "file",
+                    "encoding": "base64",
+                    "content": base64.b64encode(raw).decode(),
+                    "sha": sha,
+                }
+
+            def file_entry(self, path, head_sha):
+                del head_sha
+                raw = files[path].encode()
+                sha = hashlib.sha1(
+                    b"blob " + str(len(raw)).encode() + b"\0" + raw
+                ).hexdigest()
+                return {"type": "blob", "mode": "100644", "sha": sha}
+
+        output = repair.context_files(
+            ContextGitHub(), head_sha=HEAD, failure_text="pkg/unrelated/large.go:1"
+        )
+        paths = {item["path"] for item in output}
+        self.assertTrue(
+            {
+                "pkg/beyla/config.go",
+                "pkg/beyla/config_obi.go",
+                "pkg/services/criteria.go",
+            }
+            <= paths
+        )
+        self.assertNotIn("pkg/unrelated/large.go", paths)
+        self.assertLessEqual(
+            sum(len(repair.canonical_json(item)) for item in output),
+            repair.MAX_CONTEXT_FILE_BYTES,
+        )
+
+    def test_vendor_type_references_are_read_only_and_bounded(self):
+        files = {
+            "vendor/go.opentelemetry.io/obi/pkg/obi/config.go": (
+                'type Config struct {\n Rust RustConfig `yaml:"-" env:"-"`\n}\n'
+                "type RustConfig struct {\n Enabled bool\n}\n"
+            ),
+            "vendor/go.opentelemetry.io/obi/pkg/appolly/services/criteria.go": (
+                'type DiscoveryConfig struct {\n InferGoServiceNamespace bool `yaml:"-" env:"-"`\n}\n'
+            ),
+        }
+
+        class VendorGitHub:
+            def contents(self, path, head_sha):
+                del head_sha
+                raw = files[path].encode()
+                sha = hashlib.sha1(
+                    b"blob " + str(len(raw)).encode() + b"\0" + raw
+                ).hexdigest()
+                return {
+                    "type": "file",
+                    "encoding": "base64",
+                    "content": base64.b64encode(raw).decode(),
+                    "sha": sha,
+                }
+
+            def file_entry(self, path, head_sha):
+                del head_sha
+                raw = files[path].encode()
+                sha = hashlib.sha1(
+                    b"blob " + str(len(raw)).encode() + b"\0" + raw
+                ).hexdigest()
+                return {"type": "blob", "mode": "100644", "sha": sha}
+
+        context = repair.readonly_obi_reference_context(
+            VendorGitHub(),
+            head_sha=HEAD,
+            failure_text=(
+                "panic: dst field .Rust: cannot find field Rust in source\n"
+                "panic: dst field .Discovery.InferGoServiceNamespace: "
+                "cannot find field InferGoServiceNamespace in source"
+            ),
+        )
+        self.assertEqual(len(context), 2)
+        self.assertTrue(all(item["editable"] is False for item in context))
+        self.assertTrue(all(item["source_head_sha"] == HEAD for item in context))
+        rendered = "\n".join(str(item["declarations"]) for item in context)
+        self.assertIn("Rust RustConfig", rendered)
+        self.assertIn("Enabled bool", rendered)
+        self.assertIn("InferGoServiceNamespace bool", rendered)
+        self.assertFalse(
+            any(repair.allowed_path(str(item["path"])) for item in context)
+        )
 
     def test_lookalike_blob_redirect_host_is_rejected(self):
         class RedirectingOpener:
@@ -304,6 +563,93 @@ class WorkflowContractTests(unittest.TestCase):
             workflow.index("name: Prepare generated OBI bindings"),
             workflow.index("name: Run formatting and targeted Go tests"),
         )
+
+    def test_worker_outcome_stage_distinguishes_each_failure_boundary(self):
+        cases = [
+            (
+                {
+                    "collect": "failure",
+                    "analyze": "skipped",
+                    "proposal": "",
+                    "test": "skipped",
+                    "publish": "skipped",
+                },
+                "collect_failed",
+                "blocked",
+            ),
+            (
+                {
+                    "collect": "success",
+                    "analyze": "failure",
+                    "proposal": "",
+                    "test": "skipped",
+                    "publish": "skipped",
+                },
+                "proposal_failed",
+                "blocked",
+            ),
+            (
+                {
+                    "collect": "success",
+                    "analyze": "success",
+                    "proposal": "no-change",
+                    "test": "skipped",
+                    "publish": "skipped",
+                },
+                "model_no_change",
+                "no-change",
+            ),
+            (
+                {
+                    "collect": "success",
+                    "analyze": "success",
+                    "proposal": "patch",
+                    "test": "failure",
+                    "publish": "skipped",
+                },
+                "targeted_test_failed",
+                "blocked",
+            ),
+            (
+                {
+                    "collect": "success",
+                    "analyze": "success",
+                    "proposal": "patch",
+                    "test": "success",
+                    "publish": "failure",
+                },
+                "publish_failed",
+                "blocked",
+            ),
+            (
+                {
+                    "collect": "success",
+                    "analyze": "success",
+                    "proposal": "patch",
+                    "test": "success",
+                    "publish": "success",
+                },
+                "published",
+                "patch",
+            ),
+        ]
+        for inputs, stage, outcome in cases:
+            with self.subTest(stage=stage):
+                result = repair.summarize_worker_outcome(**inputs)
+                self.assertEqual(result["failure_stage"], stage)
+                self.assertEqual(result["repair_outcome"], outcome)
+
+    def test_result_job_checks_out_only_trusted_supervisor_code_read_only(self):
+        workflow = (
+            Path(__file__).parents[3] / ".github/workflows/obi-adoption-repair.yml"
+        ).read_text(encoding="utf-8")
+        result_job = workflow.split("\n  result:\n", 1)[1]
+        self.assertIn("contents: read", result_job)
+        self.assertIn("ref: ${{ github.workflow_sha }}", result_job)
+        self.assertIn("persist-credentials: false", result_job)
+        self.assertIn("submodules: false", result_job)
+        self.assertNotIn("contents: write", result_job)
+        self.assertNotIn("id-token: write", result_job)
 
     def test_wrong_actor_and_digest_fail(self):
         github = FakeGitHub()
@@ -380,6 +726,10 @@ class ManifestTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertFalse(repair.allowed_path(path))
+        self.assertTrue(repair.allowed_path("pkg/services/criteria.go"))
+        self.assertFalse(
+            repair.allowed_path("vendor/go.opentelemetry.io/obi/pkg/obi/config.go")
+        )
         for change in (
             {
                 "path": "pkg/foo/foo.go",
@@ -400,7 +750,7 @@ class ManifestTests(unittest.TestCase):
                 "base_blob_sha": OLD_BLOB,
                 "base_mode": "100644",
                 "mode": "100644",
-                "new_text": "x" * 32_001,
+                "new_text": "x" * (repair.MAX_FILE_BYTES + 1),
             },
         ):
             with self.subTest(change=change), self.assertRaises(repair.RepairError):

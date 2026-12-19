@@ -121,6 +121,8 @@ type NetworkConfig struct {
 	// again from a different interface.
 	// If the value is not set, it will default to 2 * CacheActiveTimeout
 	DeduperFCTTL time.Duration `yaml:"deduper_fc_ttl" env:"OTEL_EBPF_NETWORK_DEDUPER_FC_TTL" validate:"omitempty,gt=0"`
+	// DeduperFollowNAT is set only by config v2.
+	DeduperFollowNAT bool `yaml:"-" env:"-"`
 	// Direction allows selecting which flows to trace according to its direction. Accepted values
 	// are "ingress", "egress" or "both" (default).
 	Direction string `yaml:"direction" env:"OTEL_EBPF_NETWORK_DIRECTION" validate:"oneof=ingress egress both" jsonschema:"type=string,enum=ingress,enum=egress,enum=both"`

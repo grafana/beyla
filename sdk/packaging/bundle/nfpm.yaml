@@ -1,0 +1,186 @@
+name: grafana-opentelemetry-bundle
+arch: ${SDK_ARCH}
+platform: linux
+version: ${REVISION}
+version_schema: none
+section: utils
+priority: optional
+maintainer: Grafana Labs <noreply@grafana.com>
+vendor: Grafana Labs
+homepage: https://github.com/grafana/beyla
+license: Apache-2.0
+description: |-
+  Grafana OpenTelemetry bundle
+  Everything of grafana-opentelemetry in one package: Grafana Alloy, the
+  OpenTelemetry injector and the Grafana OpenTelemetry auto-instrumentation for
+  Java, .NET, Node.js, Python and Ruby, laid out as in the individual packages,
+  which it replaces. Contains ${COMPONENTS}.
+
+provides:
+  - alloy
+  - opentelemetry-injector
+  - opentelemetry-injector1
+  - grafana-opentelemetry
+  - grafana-otel-dotnet-autoinstrumentation
+  - grafana-otel-java-autoinstrumentation
+  - grafana-otel-nodejs-autoinstrumentation
+  - grafana-otel-python-autoinstrumentation
+  - grafana-otel-ruby-autoinstrumentation
+  - opentelemetry-dotnet-autoinstrumentation1
+  - opentelemetry-java-autoinstrumentation1
+  - opentelemetry-nodejs-autoinstrumentation1
+  - opentelemetry-python-autoinstrumentation1
+  - opentelemetry-ruby-autoinstrumentation1
+conflicts:
+  - alloy
+  - opentelemetry-injector
+  - grafana-opentelemetry
+  - grafana-otel-dotnet-autoinstrumentation
+  - grafana-otel-java-autoinstrumentation
+  - grafana-otel-nodejs-autoinstrumentation
+  - grafana-otel-python-autoinstrumentation
+  - grafana-otel-ruby-autoinstrumentation
+  - opentelemetry-dotnet-autoinstrumentation
+  - opentelemetry-java-autoinstrumentation
+  - opentelemetry-nodejs-autoinstrumentation
+  - opentelemetry-python-autoinstrumentation
+  - opentelemetry-ruby-autoinstrumentation
+replaces:
+  - alloy
+  - opentelemetry-injector
+  - grafana-opentelemetry
+  - grafana-otel-dotnet-autoinstrumentation
+  - grafana-otel-java-autoinstrumentation
+  - grafana-otel-nodejs-autoinstrumentation
+  - grafana-otel-python-autoinstrumentation
+  - grafana-otel-ruby-autoinstrumentation
+  - opentelemetry-dotnet-autoinstrumentation
+  - opentelemetry-java-autoinstrumentation
+  - opentelemetry-nodejs-autoinstrumentation
+  - opentelemetry-python-autoinstrumentation
+  - opentelemetry-ruby-autoinstrumentation
+
+scripts:
+  postinstall: postinst
+  preremove: prerm
+  postremove: ../grafana-opentelemetry/systemd-reload
+
+contents:
+  # The injector and Alloy, as unpacked from their packages by the Makefile,
+  # and their maintainer scripts, which postinst and prerm run.
+  - src: ${INPUTS_DIR}/files/usr
+    dst: /usr
+    type: tree
+    expand: true
+  - src: ${INPUTS_DIR}/files/etc/alloy/config.alloy
+    dst: /etc/alloy/config.alloy
+    type: config
+    expand: true
+  - src: ${INPUTS_DIR}/files/etc/alloy/config.yaml
+    dst: /etc/alloy/config.yaml
+    type: config
+    expand: true
+  - src: ${INPUTS_DIR}/files/etc/default/alloy
+    dst: /etc/default/alloy
+    type: config
+    expand: true
+  - src: ${INPUTS_DIR}/files/etc/opentelemetry/injector/default_env.conf
+    dst: /etc/opentelemetry/injector/default_env.conf
+    type: config
+    expand: true
+  - src: ${INPUTS_DIR}/files/etc/opentelemetry/injector/injector.conf
+    dst: /etc/opentelemetry/injector/injector.conf
+    type: config
+    expand: true
+  - src: ${INPUTS_DIR}/scripts/injector/postinst
+    dst: /usr/lib/grafana-opentelemetry-bundle/injector.postinst
+    expand: true
+    file_info:
+      mode: 0755
+  - src: ${INPUTS_DIR}/scripts/injector/prerm
+    dst: /usr/lib/grafana-opentelemetry-bundle/injector.prerm
+    expand: true
+    file_info:
+      mode: 0755
+  - src: ${INPUTS_DIR}/scripts/alloy/postinst
+    dst: /usr/lib/grafana-opentelemetry-bundle/alloy.postinst
+    expand: true
+    file_info:
+      mode: 0755
+  - src: ${INPUTS_DIR}/scripts/alloy/prerm
+    dst: /usr/lib/grafana-opentelemetry-bundle/alloy.prerm
+    expand: true
+    file_info:
+      mode: 0755
+
+  # The auto-instrumentation, as in the packages of ../java, ../nodejs,
+  # ../python, ../ruby and ../dotnet.
+  - src: ${SDK_DIST}/agents/jvm/opentelemetry-javaagent.jar
+    dst: /usr/lib/opentelemetry/java/opentelemetry-javaagent.jar
+    expand: true
+    file_info:
+      mode: 0644
+  - src: ../java/java.conf
+    dst: /etc/opentelemetry/injector/conf.d/java.conf
+    file_info:
+      mode: 0644
+  - src: ${SDK_DIST}/agents/node.js
+    dst: /usr/lib/opentelemetry/nodejs
+    type: tree
+    expand: true
+  - src: ../nodejs/nodejs.conf
+    dst: /etc/opentelemetry/injector/conf.d/nodejs.conf
+    file_info:
+      mode: 0644
+  - src: ${SDK_DIST}/agents/python/glibc
+    dst: /usr/lib/opentelemetry/python/glibc
+    type: tree
+    expand: true
+  - src: ../python/python.conf
+    dst: /etc/opentelemetry/injector/conf.d/python.conf
+    file_info:
+      mode: 0644
+  - src: ${SDK_DIST}/agents/ruby/glibc
+    dst: /usr/lib/opentelemetry/ruby/glibc
+    type: tree
+    expand: true
+  - src: ../ruby/ruby.conf
+    dst: /etc/opentelemetry/injector/conf.d/ruby.conf
+    file_info:
+      mode: 0644
+  - src: ${SDK_DIST}/agents/dotnet/glibc
+    dst: /usr/lib/opentelemetry/dotnet/glibc
+    type: tree
+    expand: true
+  - src: ../dotnet/dotnet.conf
+    dst: /etc/opentelemetry/injector/conf.d/dotnet.conf
+    file_info:
+      mode: 0644
+
+  # The configuration of ../grafana-opentelemetry.
+  - src: ../grafana-opentelemetry/grafana-opentelemetry.conf
+    dst: /etc/opentelemetry/injector/conf.d/grafana-opentelemetry.conf
+    file_info:
+      mode: 0644
+  - src: ../grafana-opentelemetry/alloy-service.conf
+    dst: /usr/lib/systemd/system/alloy.service.d/grafana-opentelemetry.conf
+    file_info:
+      mode: 0644
+  - src: ../grafana-opentelemetry/env.conf
+    dst: /etc/grafana-opentelemetry/env.conf
+    type: config
+    file_info:
+      mode: 0644
+  - src: ../grafana-opentelemetry/config.alloy
+    dst: /etc/grafana-opentelemetry/config.alloy
+    type: config
+    file_info:
+      mode: 0644
+  - src: ../grafana-opentelemetry/systemd-reload
+    dst: /usr/lib/grafana-opentelemetry-bundle/systemd-reload
+    file_info:
+      mode: 0755
+  - src: copyright
+    dst: /usr/share/doc/grafana-opentelemetry-bundle/copyright
+    file_info:
+      mode: 0644

@@ -13,7 +13,6 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -24,13 +23,7 @@ import (
 
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/internal/netns"
-)
-
-// TCP states as /proc/net/tcp prints them
-const (
-	tcpEstablishedState = 1
-	tcpSynSentState     = 2
-	tcpListenState      = 10
+	"go.opentelemetry.io/obi/pkg/internal/procs"
 )
 
 // above fs.nr_open's ceiling, so the probe can never duplicate a real descriptor
@@ -41,11 +34,6 @@ type tcpTable struct {
 	netns   uint64
 	readAt  time.Time
 	clients map[uint64]bool // socket inode: whether it is a client connection
-}
-
-type socketFD struct {
-	fd    int
-	inode uint64
 }
 
 var errNetCgroupsDiffer = errors.New("the process's net_cls or net_prio cgroups differ from OBI's")
@@ -190,7 +178,7 @@ func (p *Tracer) backfillSockets(pid app.PID, since time.Time) bool {
 	}
 	defer unix.Close(pidfd)
 
-	sockets, err := socketFDs(pid)
+	sockets, err := procs.SocketFDs(pid)
 	if errors.Is(err, os.ErrNotExist) {
 		return true
 	}
@@ -205,7 +193,7 @@ func (p *Tracer) backfillSockets(pid app.PID, since time.Time) bool {
 		if p.socketsStopped.Load() {
 			return true
 		}
-		if _, ok := seen[s.inode]; ok {
+		if _, ok := seen[s.Inode]; ok {
 			continue
 		}
 
@@ -216,16 +204,16 @@ func (p *Tracer) backfillSockets(pid app.PID, since time.Time) bool {
 			}
 		}
 		// only client connections are duplicated: the app can close its descriptor while OBI holds the copy
-		if !table.clients[s.inode] {
+		if !table.clients[s.Inode] {
 			continue
 		}
 
 		// the descriptor can have been reused while the table was read
-		if inode, ok := fdSocketInode(pid, s.fd); !ok || inode != s.inode {
+		if inode, ok := procs.SocketInode(pid, s.FD); !ok || inode != s.Inode {
 			continue
 		}
 
-		dup, err := unix.PidfdGetfd(pidfd, s.fd, 0)
+		dup, err := unix.PidfdGetfd(pidfd, s.FD, 0)
 		switch {
 		case errors.Is(err, unix.EBADF):
 			// closed meanwhile
@@ -239,9 +227,9 @@ func (p *Tracer) backfillSockets(pid app.PID, since time.Time) bool {
 
 		// the descriptor number can have been reused since it was listed
 		var st unix.Stat_t
-		if unix.Fstat(dup, &st) == nil && st.Ino == s.inode {
+		if unix.Fstat(dup, &st) == nil && st.Ino == s.Inode {
 			p.backfillSocket(dup)
-			seen[s.inode] = struct{}{}
+			seen[s.Inode] = struct{}{}
 		}
 		unix.Close(dup)
 	}
@@ -356,28 +344,15 @@ func clientSockets(pid app.PID, clients *link.Iter) (*tcpTable, error) {
 
 // the TCP sockets of the process's network namespace, below kernel 5.11
 func readTCPTable(pid app.PID) (*tcpTable, error) {
-	fs, err := procfs.NewFS(fmt.Sprintf("/proc/%d", pid))
+	lines, err := procs.NetTCP(pid)
 	if err != nil {
 		return nil, err
-	}
-
-	var lines procfs.NetTCP
-	for _, read := range []func() (procfs.NetTCP, error){fs.NetTCP, fs.NetTCP6} {
-		l, err := read()
-		// a namespace without IPv6 has no tcp6 table
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		lines = append(lines, l...)
 	}
 
 	// an accepted socket's local port is a listening port, which tells it apart from a client socket
 	listening := map[uint64]struct{}{}
 	for _, line := range lines {
-		if line.St == tcpListenState {
+		if line.St == procs.TCPListen {
 			listening[line.LocalPort] = struct{}{}
 		}
 	}
@@ -385,44 +360,8 @@ func readTCPTable(pid app.PID) (*tcpTable, error) {
 	table := &tcpTable{readAt: time.Now(), clients: make(map[uint64]bool, len(lines))}
 	for _, line := range lines {
 		_, passive := listening[line.LocalPort]
-		table.clients[line.Inode] = !passive && (line.St == tcpEstablishedState || line.St == tcpSynSentState)
+		table.clients[line.Inode] = !passive && (line.St == procs.TCPEstablished || line.St == procs.TCPSynSent)
 	}
 
 	return table, nil
-}
-
-func socketFDs(pid app.PID) ([]socketFD, error) {
-	entries, err := os.ReadDir(fmt.Sprintf("/proc/%d/fd", pid))
-	if err != nil {
-		return nil, err
-	}
-
-	sockets := make([]socketFD, 0, len(entries))
-	for _, e := range entries {
-		fd, err := strconv.Atoi(e.Name())
-		if err != nil {
-			continue
-		}
-		if inode, ok := fdSocketInode(pid, fd); ok {
-			sockets = append(sockets, socketFD{fd: fd, inode: inode})
-		}
-	}
-
-	return sockets, nil
-}
-
-// the inode of the socket the process's descriptor refers to, false for anything else
-func fdSocketInode(pid app.PID, fd int) (uint64, bool) {
-	target, err := os.Readlink(fmt.Sprintf("/proc/%d/fd/%d", pid, fd))
-	if err != nil {
-		return 0, false
-	}
-
-	inode, ok := strings.CutPrefix(target, "socket:[")
-	if !ok {
-		return 0, false
-	}
-
-	ino, err := strconv.ParseUint(strings.TrimSuffix(inode, "]"), 10, 64)
-	return ino, err == nil
 }

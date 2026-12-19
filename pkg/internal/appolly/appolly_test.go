@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
 	"go.opentelemetry.io/obi/pkg/ebpf"
 	"go.opentelemetry.io/obi/pkg/export/connector"
+	"go.opentelemetry.io/obi/pkg/export/instrumentations"
 	"go.opentelemetry.io/obi/pkg/export/otel/otelcfg"
 	"go.opentelemetry.io/obi/pkg/pipe/global"
 	"go.opentelemetry.io/obi/pkg/pipe/msg"
@@ -74,4 +75,40 @@ func TestHandleProcessEventDrainsOnlyTerminatingWorkerFinal(t *testing.T) {
 	remaining, ok := parent.TakePythonRuntimeMetricFinal(102)
 	require.True(t, ok)
 	assert.Equal(t, uint64(2), remaining.Generation)
+}
+
+func TestEBPFEventContextSelectsConfiguredProtocols(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		traces  []instrumentations.Instrumentation
+		metrics []instrumentations.Instrumentation
+		iso8583 bool
+	}{
+		{name: "traces", traces: []instrumentations.Instrumentation{instrumentations.InstrumentationISO8583}, iso8583: true},
+		{name: "metrics", metrics: []instrumentations.Instrumentation{instrumentations.InstrumentationISO8583}, iso8583: true},
+		{name: "metrics wildcard", metrics: []instrumentations.Instrumentation{instrumentations.InstrumentationALL}},
+		{name: "not selected", traces: []instrumentations.Instrumentation{instrumentations.InstrumentationHTTP}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctxInfo := &global.ContextInfo{
+				Prometheus:             &connector.PrometheusManager{},
+				OverrideAppExportQueue: msg.NewQueue[[]request.Span](msg.Name("test"), msg.ChannelBufferLen(1)),
+			}
+			_, err := New(
+				t.Context(),
+				ctxInfo,
+				&beyla.Config{
+					ChannelBufferLen: 1,
+					Traces: otelcfg.TracesConfig{
+						TracesEndpoint:   "http://something",
+						Instrumentations: tc.traces,
+					},
+					OTELMetrics: otelcfg.MetricsConfig{Instrumentations: tc.metrics},
+				},
+				msg.NewQueue[exec.ProcessEvent](msg.Name("processEvents"), msg.ChannelBufferLen(1)),
+			)
+			require.NoError(t, err)
+			assert.Equal(t, tc.iso8583, ctxInfo.AppO11y.EBPFEventContext.Instrumentations.ISO8583Enabled())
+		})
+	}
 }

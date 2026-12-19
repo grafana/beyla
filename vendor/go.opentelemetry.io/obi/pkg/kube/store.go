@@ -405,6 +405,12 @@ func (s *Store) PodByContainerID(cid string) *kube.CachedObjMeta {
 	return s.podsByContainer[cid]
 }
 
+func (s *Store) PodContainerByContainerID(cid string) (*kube.CachedObjMeta, string) {
+	s.access.RLock()
+	defer s.access.RUnlock()
+	return s.podContainerByInfo(&container.Info{ContainerID: cid})
+}
+
 // PodContainerByPIDNs returns the pod metadata and container name for the
 // process identified by Linux PID namespace pidns and host-visible PID
 // hostPID.

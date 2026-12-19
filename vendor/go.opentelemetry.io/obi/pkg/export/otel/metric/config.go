@@ -15,10 +15,11 @@ import (
 
 // config contains configuration options for a MeterProvider.
 type config struct {
-	res            *resource.Resource
-	readers        []Reader
-	views          []View
-	exemplarFilter exemplar.Filter
+	res                *resource.Resource
+	readers            []Reader
+	views              []View
+	exemplarFilter     exemplar.Filter
+	withoutSpanContext bool
 }
 
 // readerSignals returns a force-flush and shutdown function for a
@@ -130,6 +131,16 @@ func WithReader(r Reader) Option {
 func WithExemplarFilter(filter exemplar.Filter) Option {
 	return optionFunc(func(cfg config) config {
 		cfg.exemplarFilter = filter
+		return cfg
+	})
+}
+
+// WithoutSpanContext declares that no measurement recorded through the
+// MeterProvider carries a span context, so the trace_based filter never
+// samples one and no exemplar reservoir is allocated for it.
+func WithoutSpanContext() Option {
+	return optionFunc(func(cfg config) config {
+		cfg.withoutSpanContext = true
 		return cfg
 	})
 }

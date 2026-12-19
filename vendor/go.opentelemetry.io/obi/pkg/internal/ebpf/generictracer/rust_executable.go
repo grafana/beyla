@@ -7,16 +7,22 @@ package generictracer // import "go.opentelemetry.io/obi/pkg/internal/ebpf/gener
 
 import (
 	"debug/elf"
+	"errors"
 	"os"
 	"sync"
 	"syscall"
 
 	lru "github.com/hashicorp/golang-lru/v2"
+
+	"go.opentelemetry.io/obi/internal/rustabi"
+	"go.opentelemetry.io/obi/pkg/internal/procs"
 )
 
 // Distinct Rust executables whose analysis is kept. Replicas and forked workers
 // of one binary share a single entry.
 const rustExecutableCacheSize = 64
+
+var errSkipUprobes = errors.New("the executable verifies its own code at startup")
 
 // rustExecutableKey identifies one version of an executable file. A replaced binary
 // gets a new size or change time even if its inode number is reused, so it is never
@@ -31,9 +37,14 @@ type rustExecutableKey struct {
 // rustExecutable is the ELF analysis shared by every process running one executable.
 // It is computed once and only read afterwards.
 type rustExecutable struct {
-	once   sync.Once
-	probes rustProbeSymbols
-	err    error
+	identity BpfExecutableKeyT
+	once     sync.Once
+	probes   rustProbeSymbols
+	err      error
+	tls      BpfRustlsConfigT
+	tlsErr   error
+	hyper    *BpfRustHyperOffsetsT
+	hyperErr error
 }
 
 func newRustExecutableCache() *lru.Cache[rustExecutableKey, *rustExecutable] {
@@ -46,6 +57,7 @@ func newRustExecutableCache() *lru.Cache[rustExecutableKey, *rustExecutable] {
 func analyzeRustExecutable(cache *lru.Cache[rustExecutableKey, *rustExecutable], target *os.File) *rustExecutable {
 	entry := &rustExecutable{}
 	if key, ok := rustExecutableKeyOf(target); ok {
+		entry.identity = BpfExecutableKeyT{Dev: procs.KernelDeviceNumber(key.dev), Ino: key.ino}
 		if cached, found, _ := cache.PeekOrAdd(key, entry); found {
 			entry = cached
 		}
@@ -77,10 +89,29 @@ func (e *rustExecutable) analyze(target *os.File) {
 		return
 	}
 
+	if procs.ShouldSkipUprobes(f) {
+		e.err = errSkipUprobes
+		return
+	}
+
 	e.probes, e.err = resolveRustProbes(f)
 	if e.err != nil {
 		return
 	}
 
-	e.err = e.resolveABI(f)
+	build, err := rustabi.ReadCompiler(f)
+	if err != nil {
+		e.err = err
+		return
+	}
+	database, err := rustOffsetDatabase()
+	if err != nil {
+		e.err = err
+		return
+	}
+	if e.err = database.CheckCompiler(build); e.err != nil {
+		return
+	}
+
+	e.resolveLayouts(f, build, database)
 }

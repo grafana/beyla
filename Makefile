@@ -42,7 +42,7 @@ HELM_DOCS_IMG ?= $(shell sed -n 's|.*docker://\(jnorwood/helm-docs[^[:space:]]*\
 HELM_UNITTEST_IMG ?= helmunittest/helm-unittest:3.21.0-1.0.3
 
 SHELLCHECK_IMG ?= koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
-HADOLINT_IMG ?= hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+HADOLINT_IMG ?= hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d
 RUMDL_IMG ?= ghcr.io/rvben/rumdl:0.3.10@sha256:3502913d46e1a2850039931a0452fb545c74c43a5ac243e85d806c9e2d27ae30
 TAPLO_IMG ?= tamasfe/taplo:0.10.0@sha256:e0e247250609d2c0f3a77bc8003dc21eaa16ffd1b07ef4bad16c35f6845eec2b
 ACTIONLINT_IMG ?= rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
@@ -360,6 +360,7 @@ debug:
 
 .PHONY: dev
 dev: generate
+	@$(MAKE) java-ensure-built
 	@$(MAKE) compile-for-coverage
 
 # Generated binary can provide coverage stats according to https://go.dev/blog/integration-test-coverage
@@ -390,6 +391,18 @@ java-docker-build:
 	mkdir -p $(JAVA_AGENT_EMBED_DIR)
 	cp -r $(JAVA_AGENT_PATCH_DIR)/* $(JAVA_AGENT_DIR)
 	$(OCI_BIN) build --output type=local,dest=$(JAVA_AGENT_EMBED_DIR) --target=export -f javaagent.Dockerfile .
+
+# OBI commits a text placeholder for the agent, which go mod vendor copies into vendor.
+# CI sets JAVA_AGENT_PREBUILT to the agent its build-java-agent job produced.
+.PHONY: java-ensure-built
+java-ensure-built:
+	@if [ ! -s "$(JAVA_AGENT_EMBED_DIR)/$(JAVA_AGENT)" ] || grep -qFx 'OBI_JAVA_AGENT_PLACEHOLDER' "$(JAVA_AGENT_EMBED_DIR)/$(JAVA_AGENT)"; then \
+		if [ -n "$(JAVA_AGENT_PREBUILT)" ]; then \
+			cp "$(JAVA_AGENT_PREBUILT)" "$(JAVA_AGENT_EMBED_DIR)/$(JAVA_AGENT)"; \
+		else \
+			$(MAKE) java-docker-build; \
+		fi; \
+	fi
 
 .PHONY: java-test
 java-test:
@@ -496,6 +509,7 @@ dev-image-build: vendor-obi
 
 .PHONY: prepare-integration-test
 prepare-integration-test: vendor-obi
+	@$(MAKE) java-ensure-built
 	@echo "### Removing resources from previous integration tests, if any"
 	rm -rf $(TEST_OUTPUT)/* || true
 	$(MAKE) cleanup-integration-test
@@ -621,7 +635,7 @@ itest-coverage-data:
 	grep -vE $(EXCLUDE_COVERAGE_FILES) $(TEST_OUTPUT)/itest-covdata.all.txt > $(TEST_OUTPUT)/itest-covdata.txt || true
 
 OATS_DIR := internal/testgenerated/oats
-OATS_SUITES := sql mongo redis kafka http memcached ai nats amqp
+OATS_SUITES := sql mongo redis kafka http memcached ai nats amqp iso8583
 OATS_TOOLS_DIR := $(PROJECT_DIR)/.tools/oats
 OATS_BIN := $(OATS_TOOLS_DIR)/oats
 GCX_BIN := $(OATS_TOOLS_DIR)/gcx
@@ -639,6 +653,7 @@ oats-build-finalizer: vendor-obi
 
 .PHONY: oats-prereq
 oats-prereq: vendor-obi oats-install-tools oats-build-finalizer
+	@$(MAKE) java-ensure-built
 	mkdir -p $(TEST_OUTPUT)/run
 	DOCKER_BUILDKIT=1 $(OCI_BIN) build -t hatest-obi -f internal/test/beyla_extensions/components/beyla/Dockerfile .
 

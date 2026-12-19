@@ -16,7 +16,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 )
 
-// PIDBitmapWords is the size of a pid-indexed BPF bitmap such as valid_pids (bpf/pid/pid.h)
+// PIDBitmapWords is the size of a pid-indexed BPF bitmap such as valid_pids (bpf/pid/maps/valid_pids.h)
 const PIDBitmapWords = uint32(BpfValidPidsSizeK_validPidsWords)
 
 // PIDBitmap mirrors a pid-indexed BPF bitmap: one bit per pid, as OBI's /proc numbers it

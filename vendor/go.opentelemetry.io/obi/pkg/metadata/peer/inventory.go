@@ -6,13 +6,9 @@ package peer // import "go.opentelemetry.io/obi/pkg/metadata/peer"
 import (
 	"context"
 	"maps"
-	"net/netip"
 	"slices"
 	"sync"
 	"time"
-
-	"github.com/shirou/gopsutil/v4/net"
-	"github.com/shirou/gopsutil/v4/process"
 
 	"go.opentelemetry.io/obi/pkg/appolly/app"
 	"go.opentelemetry.io/obi/pkg/appolly/discover/exec"
@@ -110,34 +106,37 @@ func updateProcesses(ctx context.Context, processes map[processKey]*exec.FileInf
 }
 
 func registerChildProcesses(ctx context.Context, processes map[processKey]*exec.FileInfo, parent processKey) {
+	if ctx.Err() != nil {
+		return
+	}
+
 	start, err := procs.StartTime(app.PID(parent.pid))
 	if err != nil || (parent.start != 0 && start != parent.start) {
 		return
 	}
 
-	proc := &process.Process{Pid: parent.pid}
-	executable, err := proc.ExeWithContext(ctx)
+	executable, err := procs.ExePath(app.PID(parent.pid))
 	if err != nil {
 		return
 	}
 
-	children, err := proc.ChildrenWithContext(ctx)
+	children, err := procs.Children(app.PID(parent.pid))
 	if err != nil {
 		return
 	}
 
 	for _, child := range children {
-		childExecutable, err := child.ExeWithContext(ctx)
+		childExecutable, err := procs.ExePath(child)
 		if err != nil || childExecutable != executable {
 			continue
 		}
 
-		start, err := procs.StartTime(app.PID(child.Pid))
+		start, err := procs.StartTime(child)
 		if err != nil {
 			continue
 		}
 
-		key := processKey{pid: child.Pid, start: start}
+		key := processKey{pid: int32(child), start: start}
 		if _, exists := processes[key]; !exists {
 			processes[key] = processes[parent]
 		}
@@ -170,7 +169,7 @@ func refreshInventory(ctx context.Context, processes map[processKey]*exec.FileIn
 		}
 
 		services[service] = struct{}{}
-		registerListeners(ctx, key.pid, service, listeners)
+		registerListeners(key.pid, service, listeners)
 	}
 
 	serviceList := slices.AppendSeq(make([]Service, 0, len(services)), maps.Keys(services))
@@ -180,26 +179,21 @@ func refreshInventory(ctx context.Context, processes map[processKey]*exec.FileIn
 	return expired
 }
 
-func registerListeners(ctx context.Context, pid int32, service Service, listeners map[Listener]struct{}) {
-	connections, err := net.ConnectionsPidWithoutUidsWithContext(ctx, "inet", pid)
+func registerListeners(pid int32, service Service, listeners map[Listener]struct{}) {
+	sockets, err := procs.Sockets(app.PID(pid))
 	if err != nil {
 		return
 	}
 
-	for _, connection := range connections {
-		if connection.Status != "LISTEN" {
-			continue
-		}
-
-		addr, err := netip.ParseAddr(connection.Laddr.IP)
-		if err != nil {
+	for _, socket := range sockets {
+		if !socket.Listening {
 			continue
 		}
 
 		listeners[Listener{
 			Endpoint: Endpoint{
-				IP:   addr.Unmap().String(),
-				Port: int(connection.Laddr.Port),
+				IP:   socket.LocalAddr.Unmap().String(),
+				Port: int(socket.LocalPort),
 			},
 			Service: service,
 		}] = struct{}{}

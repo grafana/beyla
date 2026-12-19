@@ -11,10 +11,11 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/contrib/detectors/autodetect"
 	"go.opentelemetry.io/contrib/detectors/azure/azurevm"
 	"go.opentelemetry.io/contrib/detectors/gcp"
 	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 
 	attr "go.opentelemetry.io/obi/pkg/export/attributes/names"
 	"go.opentelemetry.io/obi/pkg/internal/helpers/maps"
@@ -100,9 +101,17 @@ type NodeMeta struct {
 	// AzureInstanceID retains the detected VM UUID independently of host.id overrides.
 	AzureInstanceID string
 
-	// Cluster and Region provide resolver defaults and are also retained in Metadata.
-	Cluster  string
-	Region   string
+	// KubernetesClusterName retains a cluster name from explicit shared-resource detection.
+	KubernetesClusterName string
+
+	// Cluster is the detected AWS ECS cluster ARN (aws.ecs.cluster.arn),
+	// used as the default cluster for ECS service-name resolution.
+	Cluster string
+
+	// Region is the detected cloud.region value, also retained in Metadata.
+	// It provides the default AWS region for ECS and Route53 lookups.
+	Region string
+
 	Metadata []Entry
 }
 
@@ -117,17 +126,16 @@ func NewNodeMeta(
 	kubeInformer *kube.MetadataProvider,
 	retryCfg RetryConfig,
 ) NodeMeta {
-	return NewNodeMetaWithMetadataProvider(ctx, overrideHost, &MetadataProvider{
-		K8sInformer:   kubeInformer,
-		CloudMetadata: CloudMetadataConfig{DetectionEnabled: true},
-	}, retryCfg)
+	return NewNodeMetaWithDetectors(ctx, overrideHost, kubeInformer, nil, retryCfg)
 }
 
-// NewNodeMetaWithMetadataProvider applies the provider's cloud detection settings.
-func NewNodeMetaWithMetadataProvider(
+// NewNodeMetaWithDetectors uses the selected resource detectors in list order.
+// Nil selects the automatic detectors; an empty selection disables them.
+func NewNodeMetaWithDetectors(
 	ctx context.Context,
 	overrideHost string,
-	provider *MetadataProvider,
+	kubeInformer *kube.MetadataProvider,
+	detectors ResourceDetectors,
 	retryCfg RetryConfig,
 ) NodeMeta {
 	// some fetchers will only retrieve the host name while others
@@ -135,18 +143,43 @@ func NewNodeMetaWithMetadataProvider(
 	// in order of the priority below (the later the highest)
 	fetchers := []fetcher{
 		linuxLocalFetcher,
-		kubeNodeFetcher(provider.K8sInformer),
+		kubeNodeFetcher(kubeInformer),
 	}
 
-	if provider.CloudMetadata.DetectionEnabled {
-		fetchers = append(fetchers,
-			otelNodeFetcher(ClusterAzureVM, azurevm.NewResourceDetector(
+	retainClusterName := detectors != nil
+	if detectors == nil {
+		detectors = defaultResourceDetectors
+	}
+	for _, detector := range detectors {
+		switch detector {
+		case ResourceDetectorAzureVM:
+			fetchers = append(fetchers, otelNodeFetcher(ClusterAzureVM, azurevm.NewResourceDetector(
 				azurevm.WithAttributeFilter(azureVMAttributeFilter),
-			)),
-			otelNodeFetcher(ClusterGCP, gcp.NewDetector()),
-			ec2NodeFetcher,
-			ecsNodeFetcher,
-		)
+			), retainClusterName))
+		case ResourceDetectorGCP:
+			fetchers = append(fetchers, otelNodeFetcher(ClusterGCP, gcp.NewDetector(), retainClusterName))
+		case ResourceDetectorEC2:
+			fetchers = append(fetchers, ec2NodeFetcher)
+		case ResourceDetectorECS:
+			fetchers = append(fetchers, ecsNodeFetcher)
+		case "host":
+			fetchers = append(fetchers, otelNodeFetcher(0, &hostResourceDetector{}, true))
+		case "os.description":
+			fetchers = append(fetchers, otelNodeFetcher(0, &kernelResourceDetector{}, true))
+		default:
+			if err := ValidateResourceDetector(string(detector)); err != nil {
+				nslog().Warn("ignoring invalid resource detector", "detector", detector, "error", err)
+				continue
+			}
+			// Construct one detector at a time: autodetect's composite does not
+			// guarantee merge order, while fetchEntries preserves list order.
+			instance, err := autodetect.Detector(autodetect.ID(detector))
+			if err != nil {
+				nslog().Warn("can't create resource detector", "detector", detector, "error", err)
+				continue
+			}
+			fetchers = append(fetchers, otelNodeFetcher(0, &sharedResourceDetector{instance}, true))
+		}
 	}
 
 	fetchers = append(fetchers, func(_ context.Context) (NodeMeta, error) {
@@ -240,6 +273,9 @@ func (ns *NodeMeta) merge(src NodeMeta) {
 	if instanceID := strings.TrimSpace(src.AzureInstanceID); instanceID != "" {
 		ns.AzureInstanceID = instanceID
 	}
+	if src.KubernetesClusterName != "" {
+		ns.KubernetesClusterName = src.KubernetesClusterName
+	}
 	if cluster := strings.TrimSpace(src.Cluster); cluster != "" {
 		ns.Cluster = cluster
 	}
@@ -252,7 +288,8 @@ func (ns *NodeMeta) merge(src NodeMeta) {
 		keyPos[att.Key] = i
 	}
 	for _, entry := range src.Metadata {
-		if _, ok := filterAttrs[entry.Key]; ok {
+		if _, ok := filterAttrs[entry.Key]; ok &&
+			(entry.Key != attr.K8sClusterName || src.KubernetesClusterName == "") {
 			continue
 		}
 		if pos, ok := keyPos[entry.Key]; ok {

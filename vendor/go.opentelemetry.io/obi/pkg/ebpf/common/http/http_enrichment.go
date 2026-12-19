@@ -293,7 +293,7 @@ func (e *HTTPEnricher) processBody(
 	return oj.JSON(parsed)
 }
 
-// ruleApplies returns true if the rule matches the given scope, path, and method.
+// ruleApplies returns true if the rule matches the given scope, path, method, and response status code.
 func ruleApplies(rule *config.HTTPParsingRule, scope config.HTTPParsingScope, span *request.Span) bool {
 	return scopeApplies(rule.Scope, scope) &&
 		urlPathMatches(rule.Match.URLPathPatterns, span.Path) &&

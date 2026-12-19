@@ -62,12 +62,15 @@ type CustomRoutesConfig struct {
 	PolicyOverrides *DirectionalRoutePolicyOverrides `yaml:"-" json:"-"`
 }
 
+// Clone returns a copy with its own Patterns and IgnorePatterns slices, so
+// changing them in the copy leaves p unchanged.
 func (p RoutePolicy) Clone() RoutePolicy {
 	p.Patterns = cloneRouteStrings(p.Patterns)
 	p.IgnorePatterns = cloneRouteStrings(p.IgnorePatterns)
 	return p
 }
 
+// Clone returns a copy that shares no pattern slices with p.
 func (p DirectionalRoutePolicies) Clone() DirectionalRoutePolicies {
 	return DirectionalRoutePolicies{
 		Incoming: p.Incoming.Clone(),
@@ -75,6 +78,9 @@ func (p DirectionalRoutePolicies) Clone() DirectionalRoutePolicies {
 	}
 }
 
+// Apply returns a copy of base where each non-nil field of o replaces the base
+// value and each nil field keeps it. A pointer to an empty slice clears the
+// base patterns. A nil o returns a copy of base. Slices are always copied.
 func (o *RoutePolicyOverride) Apply(base RoutePolicy) RoutePolicy {
 	if o == nil {
 		return base.Clone()
@@ -102,6 +108,9 @@ func (o *RoutePolicyOverride) Apply(base RoutePolicy) RoutePolicy {
 	return result
 }
 
+// Apply applies the Incoming and Outgoing overrides separately, each to its
+// own base direction. A missing override keeps a copy of that direction, and a
+// nil o returns a copy of base.
 func (o *DirectionalRoutePolicyOverrides) Apply(base DirectionalRoutePolicies) DirectionalRoutePolicies {
 	if o == nil {
 		return base.Clone()

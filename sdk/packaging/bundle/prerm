@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs the maintainer scripts of the Alloy and injector packages, which this
+# package contains, with the arguments dpkg gave this one.
+set -e
+for p in alloy injector; do
+  /usr/lib/grafana-opentelemetry-bundle/$p.prerm "$@"
+done

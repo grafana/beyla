@@ -446,13 +446,21 @@ func (m *HTTPParsingMatch) UnmarshalYAML(value *yaml.Node) error {
 		if !m.CaseSensitive {
 			compilePattern = strings.ToLower(pattern)
 		}
-		m.Patterns = append(m.Patterns, services.NewGlob(compilePattern))
+		compiled, err := services.CompileGlob(compilePattern)
+		if err != nil {
+			return fmt.Errorf("patterns: %w", err)
+		}
+		m.Patterns = append(m.Patterns, compiled)
 	}
 
 	// Compile route patterns
 	m.URLPathPatterns = make([]services.GlobAttr, 0, len(raw.URLPathPatterns))
 	for _, pattern := range raw.URLPathPatterns {
-		m.URLPathPatterns = append(m.URLPathPatterns, services.NewGlob(pattern))
+		compiled, err := services.CompileGlob(pattern)
+		if err != nil {
+			return fmt.Errorf("url_path_patterns: %w", err)
+		}
+		m.URLPathPatterns = append(m.URLPathPatterns, compiled)
 	}
 
 	// Compile JSONPath expressions

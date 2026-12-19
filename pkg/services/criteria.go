@@ -226,6 +226,11 @@ type BeylaDiscoveryConfig struct {
 	// InferGoServiceNamespace infers a missing service.namespace from the Go module path.
 	InferGoServiceNamespace bool `yaml:"infer_service_namespace" env:"BEYLA_DISCOVERY_INFER_SERVICE_NAMESPACE"`
 
+	// InferJavaServiceNamespace infers a missing service.namespace of a Java service from, in order:
+	// spring.application.group, the Spring Boot build.group, the Maven groupId of the launch JAR,
+	// or the package of the main class. Explicit and Kubernetes namespaces take precedence.
+	InferJavaServiceNamespace bool `yaml:"infer_java_service_namespace" env:"BEYLA_DISCOVERY_INFER_JAVA_SERVICE_NAMESPACE"`
+
 	// Debugging only option. Make sure the kernel side doesn't filter any PIDs, force user space filtering.
 	BPFPidFilterOff bool `yaml:"bpf_pid_filter_off" env:"BEYLA_BPF_PID_FILTER_OFF"`
 

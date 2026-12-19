@@ -29,6 +29,9 @@ func IsGoRuntimeMetricRecord(record *ringbuf.Record) bool {
 	return ebpfcommon.IsGoRuntimeMetricRecord(record)
 }
 
+// RuntimeMetricSnapshot is one reading from the process identified by Service
+// and PID, taken at Time. The non-nil payload fields tell which runtime it
+// belongs to.
 type RuntimeMetricSnapshot struct {
 	Service    svc.Attrs
 	PID        app.PID
@@ -74,10 +77,13 @@ type GoRuntimeHistogramSnapshot struct {
 // CPythonGCGenerationCount matches the entries returned by gc.get_stats.
 const CPythonGCGenerationCount = 3
 
+// PythonRuntimeMetricSnapshot holds the GC counters of the main CPython
+// interpreter, indexed by generation 0, 1 and 2.
 type PythonRuntimeMetricSnapshot struct {
 	Generations [CPythonGCGenerationCount]PythonGCGenerationMetrics
 }
 
+// PythonGCGenerationMetrics holds the cumulative GC counters of one generation.
 type PythonGCGenerationMetrics struct {
 	Collections          uint64
 	CollectedObjects     uint64
@@ -89,6 +95,9 @@ const DotnetGCGenerationCount = 3
 // DotnetHeapGenerationCount includes the large and pinned object heaps.
 const DotnetHeapGenerationCount = 5
 
+// DotnetHeapGenerations returns the heap names in the order used by the
+// snapshot arrays: gen0, gen1, gen2, loh (large object heap) and poh (pinned
+// object heap).
 func DotnetHeapGenerations() [DotnetHeapGenerationCount]string {
 	return [DotnetHeapGenerationCount]string{"gen0", "gen1", "gen2", "loh", "poh"}
 }
@@ -139,6 +148,8 @@ type GoRuntimeMetricSnapshot struct {
 	MemoryGCGoal      *int64
 }
 
+// GoRuntimeCPUTimeSnapshot contains the raw Go CPU time counters. Values are
+// cumulative since the process started and are in nanoseconds.
 type GoRuntimeCPUTimeSnapshot struct {
 	GCAssistTime       int64
 	GCDedicatedTime    int64
@@ -152,10 +163,15 @@ type GoRuntimeCPUTimeSnapshot struct {
 
 const goRuntimeCPUTimeValueCount = 8
 
+// GoRuntimeCPUTimeValue identifies one exported Go CPU time series.
 type GoRuntimeCPUTimeValue struct {
-	State         string
+	// State is the CPU state, such as "user", "gc", "scavenge", or "idle".
+	State string
+	// DetailedState further identifies a state, such as "gc/mark/assist", and is
+	// empty when the state has no detailed series.
 	DetailedState string
-	Nanoseconds   int64
+	// Nanoseconds is the raw counter value.
+	Nanoseconds int64
 }
 
 // GoRuntimeCPUTimeValues returns every CPU time series. A nil snapshot returns
@@ -194,11 +210,15 @@ type NodejsRuntimeMetricSnapshot struct {
 	appruntime.NodejsEventLoopValues
 }
 
+// NodejsGCSnapshot is one Node.js GC event: its kind and its duration in
+// nanoseconds. See devdocs/runtimes/nodejs.md for the exported histogram.
 type NodejsGCSnapshot struct {
 	GCType     appruntime.NodejsGCType
 	DurationNs uint64
 }
 
+// NodejsHeapSpaceSnapshot holds the memory of one V8 heap space, in bytes.
+// It is not a process-wide heap total.
 type NodejsHeapSpaceSnapshot struct {
 	SpaceName string
 	appruntime.NodejsHeapSpaceValues

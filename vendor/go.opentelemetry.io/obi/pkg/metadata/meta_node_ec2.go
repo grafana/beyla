@@ -65,7 +65,7 @@ func newEC2Detector() resource.Detector {
 }
 
 func ec2NodeFetcher(ctx context.Context) (NodeMeta, error) {
-	node, err := otelNodeFetcher(ClusterEC2, newEC2Detector())(ctx)
+	node, err := otelNodeFetcher(ClusterEC2, newEC2Detector(), false)(ctx)
 	if err != nil || !node.Features.Has(ClusterEC2) {
 		return node, err
 	}

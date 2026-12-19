@@ -33,6 +33,8 @@ type AttrReportGroup struct {
 	Attributes map[attr.Name]Default
 }
 
+// NewAttrReportGroup adds extraAttributes to attributes as enabled by default.
+// It keeps the given attributes map and subGroups slice without copying them.
 func NewAttrReportGroup(
 	disabled bool,
 	subGroups []*AttrReportGroup,
@@ -53,6 +55,8 @@ func NewAttrReportGroup(
 // GroupAttributes defines additional attributes for each group
 type GroupAttributes map[AttrGroups][]attr.Name
 
+// NewGroupAttributes accepts the group names "app" and "k8s_app_meta". Other
+// names are logged as a warning and skipped.
 func NewGroupAttributes(groupAttrsCfg map[string][]attr.Name) GroupAttributes {
 	log := alog()
 
@@ -103,7 +107,7 @@ var DefaultSensitiveQueryParams = []string{
 }
 
 // SensitiveQueryParamsConfig controls which query-parameter keys are redacted.
-// The effective list is DefaultSensitiveQueryParams + Add - Remove.
+// The effective list is DefaultSensitiveQueryParams - Remove + Add.
 // When both Add and Remove are empty, DefaultSensitiveQueryParams is used unchanged.
 type SensitiveQueryParamsConfig struct {
 	Add    []string `yaml:"add" env:"OTEL_EBPF_SENSITIVE_QUERY_PARAMS_ADD" envSeparator:","`
@@ -112,6 +116,9 @@ type SensitiveQueryParamsConfig struct {
 	Replacement *string `yaml:"-" env:"-" json:"-"`
 }
 
+// Effective removes the Remove keys from DefaultSensitiveQueryParams, then
+// appends Add, so Add can bring back a removed key. Keys match exactly.
+// Without Add and Remove it returns DefaultSensitiveQueryParams, not a copy.
 func (c SensitiveQueryParamsConfig) Effective() []string {
 	if len(c.Add) == 0 && len(c.Remove) == 0 {
 		return DefaultSensitiveQueryParams

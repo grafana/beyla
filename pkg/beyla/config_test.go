@@ -386,6 +386,7 @@ network:
 		},
 		PeerMetadata:  DefaultConfig().PeerMetadata,
 		CloudMetadata: obi.DefaultConfig.CloudMetadata,
+		GPUDevices:    obi.DefaultConfig.GPUDevices,
 		Processes: process.CollectConfig{
 			RunMode:  process.RunModePrivileged,
 			Interval: 5 * time.Second,
@@ -393,6 +394,7 @@ network:
 		Discovery: servicesextra.BeylaDiscoveryConfig{
 			ExcludeOTelInstrumentedServices: true,
 			InferGoServiceNamespace:         true,
+			InferJavaServiceNamespace:       true,
 			MinProcessAge:                   5 * time.Second,
 			ProcessContextPollInterval:      time.Second,
 			Services: services.RegexDefinitionCriteria{{Metadata: map[string]*services.RegexpAttr{

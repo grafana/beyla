@@ -4,6 +4,7 @@
 package sqlprune // import "go.opentelemetry.io/obi/pkg/internal/sqlprune"
 
 import (
+	"log/slog"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -85,9 +86,21 @@ func SQLQuerySummary(op string, tables []string) string {
 
 // SQLParseOperationAndTables returns the operation and the distinct table
 // names referenced by the statement, in order of appearance
-//
+func SQLParseOperationAndTables(query string) (operation string, tables []string) {
+	defer recoverTokenizer(func() { operation, tables = "", nil })
+	return parseOperationAndTables(query)
+}
+
+// the tokenizer panics on some MySQL version comments, such as /*!*/, and the query comes from the monitored application
+func recoverTokenizer(reset func()) {
+	if r := recover(); r != nil {
+		slog.Debug("can't tokenize SQL query", "error", r)
+		reset()
+	}
+}
+
 //nolint:cyclop
-func SQLParseOperationAndTables(query string) (string, []string) {
+func parseOperationAndTables(query string) (string, []string) {
 	var operation string
 	var lastType int
 	var tables []string
@@ -154,12 +167,16 @@ func SQLParseOperationAndTables(query string) (string, []string) {
 
 // SQLParseUseDatabase returns the database named by a single-statement USE, and
 // whether the query starts with USE at all.
-func SQLParseUseDatabase(query string) (string, bool) {
+func SQLParseUseDatabase(query string) (db string, isUse bool) {
+	// a panic after USE keeps isUse, so the unparseable USE still clears the cached database
+	defer recoverTokenizer(func() { db = "" })
+
 	tokens := sqlparser.NewStringTokenizer(query)
 
 	if scanSkippingComments(tokens) != sqlparser.USE {
 		return "", false
 	}
+	isUse = true
 
 	db, rest := cutDatabaseName(query[nextTokenOffset(tokens, query):])
 	if db == "" {

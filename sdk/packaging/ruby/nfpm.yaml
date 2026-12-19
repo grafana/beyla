@@ -1,0 +1,41 @@
+name: grafana-otel-ruby-autoinstrumentation
+arch: ${SDK_ARCH}
+platform: linux
+version: ${RUBY_SDK_VERSION}
+version_schema: none
+release: ${REVISION}
+section: utils
+priority: optional
+maintainer: Grafana Labs <noreply@grafana.com>
+vendor: Grafana Labs
+homepage: https://github.com/grafana/beyla
+license: Apache-2.0
+description: |-
+  Grafana OpenTelemetry Ruby auto-instrumentation
+  Grafana's distribution of the OpenTelemetry Ruby auto-instrumentation.
+  Install opentelemetry-injector to attach it automatically to Ruby
+  applications; without it, require its opentelemetry-auto-instrumentation.rb
+  with RUBYOPT.
+
+provides:
+  - opentelemetry-ruby-autoinstrumentation1
+conflicts:
+  - opentelemetry-ruby-autoinstrumentation
+replaces:
+  - opentelemetry-ruby-autoinstrumentation
+suggests:
+  - opentelemetry-injector1
+
+contents:
+  - src: ${SDK_DIST}/agents/ruby/glibc
+    dst: /usr/lib/opentelemetry/ruby/glibc
+    type: tree
+    expand: true
+  - src: ruby.conf
+    dst: /etc/opentelemetry/injector/conf.d/ruby.conf
+    file_info:
+      mode: 0644
+  - src: copyright
+    dst: /usr/share/doc/grafana-otel-ruby-autoinstrumentation/copyright
+    file_info:
+      mode: 0644

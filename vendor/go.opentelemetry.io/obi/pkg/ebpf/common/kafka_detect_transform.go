@@ -62,7 +62,24 @@ func (k Operation) String() string {
 // reference multiple topics).
 func ProcessPossibleKafkaEvent(event *TCPRequestInfo, pkt *largebuf.LargeBuffer, rpkt *largebuf.LargeBuffer, kafkaTopicUUIDToName *simplelru.LRU[kafkaparser.UUID, string], groups *KafkaConsumerGroups) ([]*KafkaInfo, bool, error) {
 	proc := KafkaProcess{Ns: event.Pid.Ns, Pid: event.Pid.UserPid}
-	k, ok, err := ProcessKafkaEvent(pkt, rpkt, kafkaTopicUUIDToName, clientGroups(groups, event.Direction), proc, event.ConnInfo)
+	client := clientGroups(groups, event.Direction)
+	if event.ProtocolType == ProtocolTypeKafka && event.ProtocolFlag2 != 0 {
+		// kafka_set_metadata_request saves the original Metadata ID and version.
+		metadata, err := kafkaparser.NewMetadataRequestHeader(int16(event.ProtocolFlag2), int32(event.ProtocolFlag1))
+		if err == nil {
+			_, _, err = processMetadataResponse(rpkt, metadata, kafkaTopicUUIDToName)
+		}
+
+		// A pipelined request is independent of the reply, even if the reply was truncated.
+		hdr, requestErr := kafkaparser.NewKafkaRequestHeader(pkt)
+		if requestErr != nil || hdr.APIKey() == kafkaparser.APIKeyMetadata {
+			return nil, true, err
+		}
+
+		return processKafkaRequest(hdr, kafkaTopicUUIDToName, client, proc, event.ConnInfo)
+	}
+
+	k, ok, err := ProcessKafkaEvent(pkt, rpkt, kafkaTopicUUIDToName, client, proc, event.ConnInfo)
 	if err != nil {
 		// If we are getting the information in the response buffer, the event
 		// must be reversed and that's how we captured it.
@@ -89,13 +106,18 @@ func ProcessKafkaEvent(pkt *largebuf.LargeBuffer, rpkt *largebuf.LargeBuffer, ka
 	if err != nil {
 		return nil, true, err
 	}
+	if hdr.APIKey() == kafkaparser.APIKeyMetadata {
+		return processMetadataResponse(rpkt, hdr, kafkaTopicUUIDToName)
+	}
+	return processKafkaRequest(hdr, kafkaTopicUUIDToName, groups, proc, conn)
+}
+
+func processKafkaRequest(hdr kafkaparser.KafkaRequestHeader, kafkaTopicUUIDToName *simplelru.LRU[kafkaparser.UUID, string], groups *KafkaConsumerGroups, proc KafkaProcess, conn BpfConnectionInfoT) ([]*KafkaInfo, bool, error) {
 	switch hdr.APIKey() {
 	case kafkaparser.APIKeyProduce:
 		return processProduceRequest(hdr, kafkaTopicUUIDToName)
 	case kafkaparser.APIKeyFetch:
 		return processFetchRequest(hdr, kafkaTopicUUIDToName, groups, proc)
-	case kafkaparser.APIKeyMetadata:
-		return processMetadataResponse(rpkt, hdr, kafkaTopicUUIDToName)
 	case kafkaparser.APIKeyOffsetCommit, kafkaparser.APIKeyOffsetFetch, kafkaparser.APIKeyJoinGroup,
 		kafkaparser.APIKeyHeartbeat, kafkaparser.APIKeyLeaveGroup, kafkaparser.APIKeySyncGroup,
 		kafkaparser.APIKeyConsumerGroupHeartbeat:

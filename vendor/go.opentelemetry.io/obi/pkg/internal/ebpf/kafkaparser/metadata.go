@@ -4,6 +4,7 @@
 package kafkaparser // import "go.opentelemetry.io/obi/pkg/internal/ebpf/kafkaparser"
 
 import (
+	"encoding/binary"
 	"errors"
 
 	"go.opentelemetry.io/obi/pkg/internal/largebuf"
@@ -19,6 +20,17 @@ type MetadataResponse struct {
 }
 
 var errNoTopicsInMetadata = errors.New("no Topics found in metadata response")
+
+// NewMetadataRequestHeader restores the fields needed to decode a reply when
+// the TCP record contains a different request. Client ID and tags are empty.
+func NewMetadataRequestHeader(version int16, correlationID int32) (KafkaRequestHeader, error) {
+	var buf [MinKafkaRequestLen + 1]byte
+	binary.BigEndian.PutUint32(buf[:], MinKafkaRequestLen)
+	binary.BigEndian.PutUint16(buf[4:], uint16(APIKeyMetadata))
+	binary.BigEndian.PutUint16(buf[6:], uint16(version))
+	binary.BigEndian.PutUint32(buf[8:], uint32(correlationID))
+	return NewKafkaRequestHeader(largebuf.NewLargeBufferFrom(buf[:]))
+}
 
 func ParseMetadataResponse(r *largebuf.LargeBufferReader, header KafkaRequestHeader) (*MetadataResponse, error) {
 	if err := metadataResponseSkipUntilTopics(r, header); err != nil {

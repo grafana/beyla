@@ -175,7 +175,9 @@
       allowedVersions: '<0.3.0',
     },
     {
-      groupName: 'Go',
+      // Keep vendored diffs smaller. The more specific Go groups below
+      // override this default and inherit its Monday schedule.
+      groupName: 'Go other',
       matchManagers: [
         'gomod',
       ],
@@ -187,6 +189,53 @@
       ],
       schedule: [
         'before 8am on Monday',
+      ],
+    },
+    {
+      groupName: 'Go AWS',
+      matchManagers: [
+        'gomod',
+      ],
+      matchUpdateTypes: [
+        'patch',
+        'digest',
+        'minor',
+        'major',
+      ],
+      matchPackageNames: [
+        'github.com/aws/**',
+      ],
+    },
+    {
+      groupName: 'Go OpenTelemetry',
+      matchManagers: [
+        'gomod',
+      ],
+      matchUpdateTypes: [
+        'patch',
+        'digest',
+        'minor',
+        'major',
+      ],
+      matchPackageNames: [
+        'go.opentelemetry.io/**',
+      ],
+    },
+    {
+      groupName: 'Go Google Cloud and gRPC',
+      matchManagers: [
+        'gomod',
+      ],
+      matchUpdateTypes: [
+        'patch',
+        'digest',
+        'minor',
+        'major',
+      ],
+      matchPackageNames: [
+        'cloud.google.com/**',
+        'google.golang.org/**',
+        'github.com/googleapis/**',
       ],
     },
     {

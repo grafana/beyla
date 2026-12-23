@@ -112,6 +112,43 @@ func TestSurveyMetadataReassignment(t *testing.T) {
 	require.Equal(t, map[svc.UID]string{updated.UID: recentlyAbsent}, points)
 }
 
+func TestSurveySinglePIDReuseAcrossPods(t *testing.T) {
+	points := map[string]string{}
+	state := lifecycle{
+		retention: time.Minute, pids: map[app.PID]identity{}, services: map[identity]*service{},
+		set:    func(a *svc.Attrs, status string) { points[a.Metadata[attr.K8sPodUID]] = status },
+		remove: func(a *svc.Attrs, _ string) { delete(points, a.Metadata[attr.K8sPodUID]) },
+	}
+	old := svc.Attrs{Metadata: map[attr.Name]string{attr.K8sPodUID: "old"}}
+	next := svc.Attrs{Metadata: map[attr.Name]string{attr.K8sPodUID: "new"}}
+	now := time.Now()
+	state.onEvent(processEvent(exec.ProcessEventCreated, 1, old), now.Add(-time.Minute))
+	state.onEvent(processEvent(exec.ProcessEventCreated, 1, next), now)
+	state.expire(now.Add(time.Minute - time.Nanosecond))
+	require.Equal(t, map[string]string{"old": recentlyAbsent, "new": present}, points)
+	state.expire(now.Add(time.Minute))
+	require.Equal(t, map[string]string{"new": present}, points)
+}
+
+func TestSurveyContainerEnrichmentAndReuse(t *testing.T) {
+	points := map[string]string{}
+	state := lifecycle{
+		retention: time.Minute, pids: map[app.PID]identity{}, services: map[identity]*service{},
+		set:    func(a *svc.Attrs, status string) { points[a.Metadata[attr.K8sContainerName]] = status },
+		remove: func(a *svc.Attrs, _ string) { delete(points, a.Metadata[attr.K8sContainerName]) },
+	}
+	now := time.Now()
+	discover := func(container string) {
+		attrs := svc.Attrs{Metadata: map[attr.Name]string{attr.K8sPodUID: "pod", attr.K8sContainerName: container}}
+		state.onEvent(processEvent(exec.ProcessEventCreated, 1, attrs), now)
+	}
+	discover("")
+	discover("app")
+	require.Equal(t, map[string]string{"app": present}, points)
+	discover("sidecar")
+	require.Equal(t, map[string]string{"app": recentlyAbsent, "sidecar": present}, points)
+}
+
 func TestSurveyPIDReuseAcrossPods(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())

@@ -136,7 +136,7 @@ func (s *lifecycle) onEvent(event exec.ProcessEvent, now time.Time) {
 			s.remove(entry.attrs.serviceAttrs(), present)
 		}
 		if tracked && oldID != id {
-			s.replaceIdentity(pid, oldID, id, entry)
+			s.replaceIdentity(pid, oldID, id, entry, now)
 		}
 		entry.pids[pid] = struct{}{}
 		entry.attrs = snapshot(attrs)
@@ -149,24 +149,23 @@ func (s *lifecycle) onEvent(event exec.ProcessEvent, now time.Time) {
 	}
 }
 
-func (s *lifecycle) replaceIdentity(pid app.PID, oldID, id identity, entry *service) {
+func (s *lifecycle) replaceIdentity(pid app.PID, oldID, id identity, entry *service, now time.Time) {
+	podChanged := oldID.podUID != "" && id.podUID != "" && oldID.podUID != id.podUID
+	containerChanged := oldID.podUID != "" && oldID.podUID == id.podUID &&
+		oldID.container != "" && id.container != "" && oldID.container != id.container
+	if podChanged || containerChanged {
+		// PID reuse leaves peers enrolled and starts retention for the last PID.
+		s.onDeparture(pid, oldID, now)
+		return
+	}
+	// Enrichment replaces the entire PID group without retaining stale metadata.
 	old := s.services[oldID]
-	if oldID.podUID == "" || (oldID.podUID == id.podUID && oldID.container == id.container) {
-		// An enrichment update replaces the existing service definition for
-		// its entire PID group, including PIDs that receive no update event.
-		for oldPID := range old.pids {
-			s.pids[oldPID] = id
-			entry.pids[oldPID] = struct{}{}
-		}
-		clear(old.pids)
-	} else {
-		// An event for a different pod or container must leave its peers enrolled.
-		delete(old.pids, pid)
+	for oldPID := range old.pids {
+		s.pids[oldPID] = id
+		entry.pids[oldPID] = struct{}{}
 	}
-	if len(old.pids) == 0 {
-		s.remove(old.attrs.serviceAttrs(), present)
-		delete(s.services, oldID)
-	}
+	s.remove(old.attrs.serviceAttrs(), present)
+	delete(s.services, oldID)
 }
 
 func (s *lifecycle) onDeparture(pid app.PID, id identity, now time.Time) {

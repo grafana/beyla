@@ -28,8 +28,36 @@ type identity struct {
 	container string
 }
 
+// Keep only survey label inputs across events. ServiceAttrs already clones
+// metadata. Retaining the whole service would also pin unrelated environment
+// variables, samplers and route matchers until expiry.
+type seriesAttrs struct {
+	uid                            svc.UID
+	language                       svc.InstrumentableType
+	metadata                       map[attr.Name]string
+	host, runtimeID, resourceAttrs string
+}
+
+const resourceEnv = "OTEL_RESOURCE_ATTRIBUTES"
+
+func snapshot(a svc.Attrs) seriesAttrs {
+	return seriesAttrs{
+		uid: a.UID, language: a.SDKLanguage, metadata: a.Metadata,
+		host: a.HostName, runtimeID: a.RuntimeContainerID, resourceAttrs: a.EnvVars[resourceEnv],
+	}
+}
+
+func (a *seriesAttrs) serviceAttrs() *svc.Attrs {
+	out := &svc.Attrs{UID: a.uid, SDKLanguage: a.language, Metadata: a.metadata,
+		HostName: a.host, RuntimeContainerID: a.runtimeID}
+	if a.resourceAttrs != "" {
+		out.EnvVars = map[string]string{resourceEnv: a.resourceAttrs}
+	}
+	return out
+}
+
 type service struct {
-	attrs    svc.Attrs
+	attrs    seriesAttrs
 	pids     map[app.PID]struct{}
 	deadline time.Time
 	retained *list.Element
@@ -100,20 +128,20 @@ func (s *lifecycle) onEvent(event exec.ProcessEvent, now time.Time) {
 			entry = &service{pids: map[app.PID]struct{}{}}
 			s.services[id] = entry
 		case entry.retained != nil:
-			s.remove(&entry.attrs, recentlyAbsent)
+			s.remove(entry.attrs.serviceAttrs(), recentlyAbsent)
 			s.unlinkAbsent(entry.retained)
 			entry.retained = nil
 			entry.pids = map[app.PID]struct{}{}
 		default:
-			s.remove(&entry.attrs, present)
+			s.remove(entry.attrs.serviceAttrs(), present)
 		}
 		if tracked && oldID != id {
 			s.replaceIdentity(pid, oldID, id, entry)
 		}
 		entry.pids[pid] = struct{}{}
-		entry.attrs = attrs
+		entry.attrs = snapshot(attrs)
 		s.pids[pid] = id
-		s.set(&entry.attrs, present)
+		s.set(entry.attrs.serviceAttrs(), present)
 	case exec.ProcessEventTerminated:
 		if tracked {
 			s.onDeparture(pid, oldID, now)
@@ -136,7 +164,7 @@ func (s *lifecycle) replaceIdentity(pid app.PID, oldID, id identity, entry *serv
 		delete(old.pids, pid)
 	}
 	if len(old.pids) == 0 {
-		s.remove(&old.attrs, present)
+		s.remove(old.attrs.serviceAttrs(), present)
 		delete(s.services, oldID)
 	}
 }
@@ -148,7 +176,7 @@ func (s *lifecycle) onDeparture(pid app.PID, id identity, now time.Time) {
 	if len(entry.pids) != 0 {
 		return
 	}
-	s.remove(&entry.attrs, present)
+	s.remove(entry.attrs.serviceAttrs(), present)
 	if s.retention <= 0 {
 		delete(s.services, id)
 		return
@@ -167,7 +195,7 @@ func (s *lifecycle) onDeparture(pid app.PID, id identity, now time.Time) {
 	entry.deadline = now.Add(s.retention)
 	entry.retained = s.absent.PushBack(id)
 	s.absentByService[group] = append(s.absentByService[group], entry.retained)
-	s.set(&entry.attrs, recentlyAbsent)
+	s.set(entry.attrs.serviceAttrs(), recentlyAbsent)
 }
 
 func (s *lifecycle) expire(now time.Time) {
@@ -181,7 +209,7 @@ func (s *lifecycle) expire(now time.Time) {
 
 func (s *lifecycle) removeAbsent(element *list.Element) {
 	id := element.Value.(identity)
-	s.remove(&s.services[id].attrs, recentlyAbsent)
+	s.remove(s.services[id].attrs.serviceAttrs(), recentlyAbsent)
 	delete(s.services, id)
 	s.unlinkAbsent(element)
 }

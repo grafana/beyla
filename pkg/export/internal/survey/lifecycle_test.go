@@ -211,3 +211,14 @@ func TestSurveyRetentionDisabled(t *testing.T) {
 	require.Empty(t, state.pids)
 	require.Zero(t, state.absent.Len())
 }
+
+func TestSurveySnapshot(t *testing.T) {
+	a := svc.Attrs{UID: svc.UID{Name: "worker", Namespace: "shop", Instance: "pod"},
+		HostName: "host", RuntimeContainerID: "container", Metadata: map[attr.Name]string{attr.K8sPodUID: "pod"},
+		EnvVars: map[string]string{resourceEnv: "region=west", "UNRELATED": "ignored"}}
+	saved := snapshot(a)
+	a.EnvVars[resourceEnv] = "region=east"
+	a.EnvVars = map[string]string{resourceEnv: "region=west"}
+	require.Equal(t, &a, saved.serviceAttrs())
+	require.Nil(t, (&seriesAttrs{}).serviceAttrs().EnvVars)
+}

@@ -239,6 +239,51 @@
       ],
     },
     {
+      groupName: 'Go Kubernetes',
+      matchManagers: [
+        'gomod',
+      ],
+      matchUpdateTypes: [
+        'patch',
+        'digest',
+        'minor',
+        'major',
+      ],
+      matchPackageNames: [
+        'k8s.io/**',
+      ],
+    },
+    {
+      groupName: 'Go extensions',
+      matchManagers: [
+        'gomod',
+      ],
+      matchUpdateTypes: [
+        'patch',
+        'digest',
+        'minor',
+        'major',
+      ],
+      matchPackageNames: [
+        'golang.org/x/**',
+      ],
+    },
+    {
+      groupName: 'Go Moby',
+      matchManagers: [
+        'gomod',
+      ],
+      matchUpdateTypes: [
+        'patch',
+        'digest',
+        'minor',
+        'major',
+      ],
+      matchPackageNames: [
+        'github.com/moby/**',
+      ],
+    },
+    {
       groupName: 'Docker',
       matchManagers: [
         'dockerfile',

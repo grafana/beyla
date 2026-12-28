@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/e2e-framework/pkg/envconf"
 	"sigs.k8s.io/e2e-framework/pkg/features"
 
+	"github.com/grafana/beyla/v3/internal/test/integration/components/kube"
 	"github.com/grafana/beyla/v3/internal/test/integration/components/promtest"
 )
 
@@ -76,7 +77,7 @@ func processMetricsDecoration(
 	metricsSet []string, queryArgs string, expectedLabels map[string]string,
 ) features.Func {
 	return func(ctx context.Context, t *testing.T, _ *envconf.Config) context.Context {
-		pq := promtest.Client{HostPort: prometheusHostPort}
+		pq := kube.PrometheusFromContext(ctx)
 		for _, metric := range metricsSet {
 			t.Run(metric, func(t *testing.T) {
 				var results []promtest.Result

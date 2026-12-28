@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -448,7 +449,7 @@ func (rbf *ringBufForwarder[T]) parserLoop(
 			}
 		}
 
-		// filter into a separate slice so parsed keeps its capacity across iterations
+		// keep the result apart from parsed, whose memory is reused across iterations
 		kept := parsed
 		if rbf.filter != nil {
 			kept = rbf.filter(parsed)
@@ -491,8 +492,17 @@ func (rbf *ringBufForwarder[T]) flushEvents(ctx context.Context, out *msg.Queue[
 	if rbf.metrics != nil {
 		rbf.metrics.TracerFlush(rbf.itemsLen)
 	}
-	out.SendCtx(ctx, rbf.items[:rbf.itemsLen])
-	rbf.items = make([]T, rbf.cfg.BatchLength)
+
+	batch := rbf.items[:rbf.itemsLen]
+	if rbf.itemsLen < len(rbf.items) {
+		// a partial batch waiting in the queues must not keep a full-size array alive
+		batch = slices.Clone(batch)
+		clear(rbf.items[:rbf.itemsLen])
+	} else {
+		rbf.items = make([]T, rbf.cfg.BatchLength)
+	}
+
+	out.SendCtx(ctx, batch)
 	rbf.itemsLen = 0
 }
 

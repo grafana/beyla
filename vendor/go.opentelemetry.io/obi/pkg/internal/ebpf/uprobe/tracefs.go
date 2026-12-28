@@ -22,11 +22,20 @@ func attachTraceFS(path string, prog *ebpf.Program, opts Options) (io.Closer, er
 	for _, address := range opts.Addresses {
 		targets = append(targets, traceFSTarget(path, address, opts.RefCtrOffset))
 	}
+
+	mode := tracefs.AttachModeIoctl
+	if KernelSupportsCookies() {
+		// the ioctl would also accept uprobe_multi programs, whose cookie reads are invalid here
+		mode = tracefs.AttachModeLink
+	}
+
 	return tracefs.Attach(prog, tracefs.Options{
-		Type:    tracefs.Uprobe,
-		Targets: targets,
-		PID:     opts.PID,
-		Return:  opts.Return,
+		Type:       tracefs.Uprobe,
+		Targets:    targets,
+		PID:        opts.PID,
+		Return:     opts.Return,
+		AttachMode: mode,
+		Cookie:     opts.Cookie,
 	})
 }
 

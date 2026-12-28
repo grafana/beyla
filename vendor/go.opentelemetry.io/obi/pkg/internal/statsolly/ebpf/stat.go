@@ -39,13 +39,13 @@ const (
 type TCPFailReasonTypeCode uint8
 
 const (
-	CodeUnknown           = TCPFailReasonTypeCode(StatsTcpFailReasonReasonUnknown)
-	CodeConnectionRefused = TCPFailReasonTypeCode(StatsTcpFailReasonReasonConnectionRefused)
-	CodeConnectionReset   = TCPFailReasonTypeCode(StatsTcpFailReasonReasonConnectionReset)
-	CodeTimedOut          = TCPFailReasonTypeCode(StatsTcpFailReasonReasonTimedOut)
-	CodeHostUnreachable   = TCPFailReasonTypeCode(StatsTcpFailReasonReasonHostUnreachable)
-	CodeNetUnreachable    = TCPFailReasonTypeCode(StatsTcpFailReasonReasonNetUnreachable)
-	CodeOther             = TCPFailReasonTypeCode(StatsTcpFailReasonReasonOther)
+	CodeUnknown           = TCPFailReasonTypeCode(StatsTcpFailReasonK_reasonUnknown)
+	CodeConnectionRefused = TCPFailReasonTypeCode(StatsTcpFailReasonK_reasonConnectionRefused)
+	CodeConnectionReset   = TCPFailReasonTypeCode(StatsTcpFailReasonK_reasonConnectionReset)
+	CodeTimedOut          = TCPFailReasonTypeCode(StatsTcpFailReasonK_reasonTimedOut)
+	CodeHostUnreachable   = TCPFailReasonTypeCode(StatsTcpFailReasonK_reasonHostUnreachable)
+	CodeNetUnreachable    = TCPFailReasonTypeCode(StatsTcpFailReasonK_reasonNetUnreachable)
+	CodeOther             = TCPFailReasonTypeCode(StatsTcpFailReasonK_reasonOther)
 )
 
 type NetworkTCPHandshakeRoleType string
@@ -61,9 +61,9 @@ const (
 type NetworkTCPHandshakeRoleCode uint8
 
 const (
-	CodeRoleUnknown = NetworkTCPHandshakeRoleCode(StatsTcpHandshakeRoleRoleUnknown)
-	CodeRoleClient  = NetworkTCPHandshakeRoleCode(StatsTcpHandshakeRoleRoleClient)
-	CodeRoleServer  = NetworkTCPHandshakeRoleCode(StatsTcpHandshakeRoleRoleServer)
+	CodeRoleUnknown = NetworkTCPHandshakeRoleCode(StatsTcpHandshakeRoleK_roleUnknown)
+	CodeRoleClient  = NetworkTCPHandshakeRoleCode(StatsTcpHandshakeRoleK_roleClient)
+	CodeRoleServer  = NetworkTCPHandshakeRoleCode(StatsTcpHandshakeRoleK_roleServer)
 )
 
 type NetworkIoDirectionType string
@@ -78,8 +78,8 @@ const (
 type NetworkIoDirectionCode uint8
 
 const (
-	CodeDirectionReceive  = NetworkIoDirectionCode(StatsNetworkIoDirectionDirectionReceive)
-	CodeDirectionTransmit = NetworkIoDirectionCode(StatsNetworkIoDirectionDirectionTransmit)
+	CodeDirectionReceive  = NetworkIoDirectionCode(StatsNetworkIoDirectionK_directionReceive)
+	CodeDirectionTransmit = NetworkIoDirectionCode(StatsNetworkIoDirectionK_directionTransmit)
 )
 
 type TCPResetCauseType string
@@ -94,9 +94,9 @@ const (
 type TCPResetCauseCode uint8
 
 const (
-	CodeResetCauseUnknown     = TCPResetCauseCode(StatsTcpResetCauseResetCauseUnknown)
-	CodeResetCauseApplication = TCPResetCauseCode(StatsTcpResetCauseResetCauseApplication)
-	CodeResetCauseTimeout     = TCPResetCauseCode(StatsTcpResetCauseResetCauseTimeout)
+	CodeResetCauseUnknown     = TCPResetCauseCode(StatsTcpResetCauseK_resetCauseUnknown)
+	CodeResetCauseApplication = TCPResetCauseCode(StatsTcpResetCauseK_resetCauseApplication)
+	CodeResetCauseTimeout     = TCPResetCauseCode(StatsTcpResetCauseK_resetCauseTimeout)
 )
 
 // Stat contains accumulated metrics from a stat, with extra metadata

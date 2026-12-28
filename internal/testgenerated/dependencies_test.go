@@ -73,5 +73,6 @@ import (
 	_ "sigs.k8s.io/e2e-framework/pkg/envconf"
 	_ "sigs.k8s.io/e2e-framework/pkg/envfuncs"
 	_ "sigs.k8s.io/e2e-framework/pkg/features"
+	_ "sigs.k8s.io/e2e-framework/support"
 	_ "sigs.k8s.io/e2e-framework/support/kind"
 )

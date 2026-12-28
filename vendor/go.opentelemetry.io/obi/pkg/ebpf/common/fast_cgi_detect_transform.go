@@ -71,26 +71,57 @@ func readFastCGIHeader(b []byte) *fastCGIHeader {
 	}
 }
 
+// readFastCGILength reads a FastCGI name/value length.
+// See FastCGI spec section 3.4 (Name-Value Pairs).
+// Values below 128 use one byte; values with the high bit set use four bytes,
+// with the remaining 31 bits encoded in network byte order.
+func readFastCGILength(b []byte) (int, []byte, bool) {
+	if len(b) == 0 {
+		return 0, b, false
+	}
+
+	if b[0]&0x80 == 0 {
+		return int(b[0]), b[1:], true
+	}
+
+	if len(b) < 4 {
+		return 0, b, false
+	}
+
+	length := binary.BigEndian.Uint32(b[:4]) & 0x7fffffff
+	return int(length), b[4:], true
+}
+
 func parseCGITable(b []byte) map[string]string {
 	res := map[string]string{}
 
-	for {
-		key := ""
-		val := ""
-		if len(b) <= 2 { // key len + val len
+	for len(b) > 2 { // preserve the existing minimum table-entry check
+		keyLen, rest, ok := readFastCGILength(b)
+		if !ok {
 			break
 		}
-
-		keyLen := int(b[0])
-		valLen := int(b[1])
-		b = b[2:]
-
-		if keyLen > 0 && len(b) >= keyLen {
-			key = string(b[:keyLen])
-			b = b[keyLen:]
+		valLen, rest, ok := readFastCGILength(rest)
+		if !ok {
+			break
 		}
+		b = rest
 
-		if valLen > 0 && len(b) >= valLen {
+		if keyLen > len(b) {
+			break
+		}
+		key := string(b[:keyLen])
+		b = b[keyLen:]
+
+		val := ""
+		if valLen > len(b) {
+			// Retain a decoded key when its value is truncated, matching the
+			// parser's previous behavior for incomplete value payloads.
+			if key != "" {
+				res[key] = val
+			}
+			break
+		}
+		if valLen > 0 {
 			val = string(b[:valLen])
 			b = b[valLen:]
 		}

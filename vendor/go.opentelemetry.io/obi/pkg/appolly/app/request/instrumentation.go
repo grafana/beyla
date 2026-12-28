@@ -19,6 +19,17 @@ func IgnoreMetricsFor(s *Span, selection instrumentations.InstrumentationSelecti
 	}
 }
 
+// IgnoreAppRED reports whether OBI drops the span's RED metrics because the
+// service's own OTLP metrics export already records them.
+func IgnoreAppRED(s *Span) bool {
+	instrumentation, ok := s.Type.Instrumentation()
+	if !ok {
+		return s.Service.ExportsOTelMetrics()
+	}
+
+	return s.Service.SuppressedREDMetrics().Enabled(instrumentation)
+}
+
 // Instrumentation returns the instrumentation that produced the event type.
 func (t EventType) Instrumentation() (instrumentations.Instrumentation, bool) {
 	switch t {

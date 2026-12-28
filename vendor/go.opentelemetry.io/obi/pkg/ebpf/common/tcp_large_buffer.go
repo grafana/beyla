@@ -69,10 +69,11 @@ func appendTCPLargeBuffer(parseCtx *EBPFParseContext, record *ringbuf.Record) (r
 	}
 
 	chunk := record.RawSample[hdrSize : hdrSize+event.Len]
+	maxBytes := parseCtx.largeBufferMaxBytes(event.Source)
 
 	initFunc := func(b []byte) {
 		lb := largebuf.NewLargeBuffer()
-		lb.AppendChunk(b)
+		appendLargeBufferChunk(lb, b, maxBytes)
 		parseCtx.largeBuffers.Add(key, lb)
 	}
 
@@ -84,7 +85,7 @@ func appendTCPLargeBuffer(parseCtx *EBPFParseContext, record *ringbuf.Record) (r
 		if !ok {
 			initFunc(chunk)
 		} else {
-			lb.AppendChunk(chunk)
+			appendLargeBufferChunk(lb, chunk, maxBytes)
 		}
 	case largeBufferActionRekey:
 		return request.Span{}, true, rekeyLargeBuffer(parseCtx, key, chunk)
@@ -102,6 +103,26 @@ func appendTCPLargeBuffer(parseCtx *EBPFParseContext, record *ringbuf.Record) (r
 	}
 
 	return request.Span{}, true, nil
+}
+
+// The producers stop each message in BPF, at their protocol's size. The Go uprobes ship only HTTP and can
+// miss where a message starts, which extends the previous buffer, so their buffers are also capped here.
+func (ctx *EBPFParseContext) largeBufferMaxBytes(source uint8) int {
+	switch source {
+	case largeBufferSourceGo:
+		return ctx.goHTTPMaxCapturedBytes
+	default:
+		return 0
+	}
+}
+
+func appendLargeBufferChunk(lb *largebuf.LargeBuffer, chunk []byte, maxBytes int) {
+	if maxBytes > 0 {
+		chunk = chunk[:min(len(chunk), max(maxBytes-lb.Len(), 0))]
+	}
+	if len(chunk) > 0 {
+		lb.AppendChunk(chunk)
+	}
 }
 
 func rekeyLargeBuffer(parseCtx *EBPFParseContext, key largeBufferKey, previousIDs []byte) error {

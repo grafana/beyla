@@ -6,6 +6,7 @@ package appolly // import "go.opentelemetry.io/obi/pkg/appolly"
 import (
 	"container/list"
 	"context"
+	"slices"
 	"time"
 
 	lru "github.com/hashicorp/golang-lru/v2"
@@ -51,6 +52,8 @@ type heldSpan struct {
 type parentSettler struct {
 	output *msg.Queue[[]request.Span]
 	maxTx  time.Duration
+	// the input batches belong to someone else, so they can't be edited in place
+	copyBatches bool
 
 	ends *lru.Cache[spanKey, int64]
 	// held children by the parent they wait for; order tracks deadlines
@@ -59,10 +62,19 @@ type parentSettler struct {
 }
 
 // SettleConditionalParents resolves conditionally-parented spans against their
-// parent's end timestamp before anything downstream sees them.
+// parent's end timestamp before anything downstream sees them. It does not modify
+// the input batches, so the input queue can have other subscribers.
 func SettleConditionalParents(
 	maxTx time.Duration,
 	input, output *msg.Queue[[]request.Span],
+) swarm.InstanceFunc {
+	return settleConditionalParents(maxTx, input, output, true)
+}
+
+func settleConditionalParents(
+	maxTx time.Duration,
+	input, output *msg.Queue[[]request.Span],
+	copyBatches bool,
 ) swarm.InstanceFunc {
 	return func(_ context.Context) (swarm.RunFunc, error) {
 		ends, err := lru.New[spanKey, int64](seenSpanEnds)
@@ -71,11 +83,12 @@ func SettleConditionalParents(
 		}
 
 		s := &parentSettler{
-			output: output,
-			maxTx:  maxTx,
-			ends:   ends,
-			held:   map[spanKey][]*list.Element{},
-			order:  list.New(),
+			output:      output,
+			maxTx:       maxTx,
+			copyBatches: copyBatches,
+			ends:        ends,
+			held:        map[spanKey][]*list.Element{},
+			order:       list.New(),
 		}
 		in := input.Subscribe(msg.SubscriberName("appolly.SettleConditionalParents"))
 
@@ -100,6 +113,9 @@ func (s *parentSettler) run(in <-chan []request.Span) swarm.RunFunc {
 					s.flush(ctx)
 					return
 				}
+				if s.copyBatches {
+					spans = slices.Clone(spans)
+				}
 				s.process(ctx, spans)
 			case now := <-ticker.C:
 				s.expire(ctx, now)
@@ -108,8 +124,11 @@ func (s *parentSettler) run(in <-chan []request.Span) swarm.RunFunc {
 	}
 }
 
+// process takes ownership of the batch and settles its spans in place. It only
+// needs a new slice when the released children don't fit before their parent.
 func (s *parentSettler) process(ctx context.Context, spans []request.Span) {
-	out := make([]request.Span, 0, len(spans))
+	out := spans[:0]
+	inPlace := true
 
 	for i := range spans {
 		span := &spans[i]
@@ -117,22 +136,35 @@ func (s *parentSettler) process(ctx context.Context, spans []request.Span) {
 		// every span is a potential parent for children that arrived first
 		key := spanKey{traceID: span.TraceID, spanID: span.SpanID}
 		s.ends.Add(key, span.End)
-		out = append(out, s.release(key, span.End)...)
 
-		if !span.ParentConditional || !span.ParentSpanID.IsValid() {
-			out = append(out, *span)
-			continue
+		released := s.release(key, span.End)
+		if inPlace && len(out)+len(released) > i {
+			out = append(make([]request.Span, 0, len(spans)+len(released)), out...)
+			inPlace = false
+		}
+		out = append(out, released...)
+
+		if span.ParentConditional && span.ParentSpanID.IsValid() {
+			parent := spanKey{traceID: span.TraceID, spanID: span.ParentSpanID}
+			end, ok := s.ends.Get(parent)
+			if !ok {
+				s.hold(ctx, parent, *span)
+				continue
+			}
+			*span = settle(*span, end)
 		}
 
-		parent := spanKey{traceID: span.TraceID, spanID: span.ParentSpanID}
-		if end, ok := s.ends.Get(parent); ok {
-			out = append(out, settle(*span, end))
+		if inPlace && len(out) == i {
+			out = spans[:i+1]
 			continue
 		}
-
-		s.hold(ctx, parent, *span)
+		out = append(out, *span)
 	}
 
+	if inPlace {
+		// don't keep what the leftover spans reference alive downstream
+		clear(spans[len(out):])
+	}
 	if len(out) > 0 {
 		s.output.SendCtx(ctx, out)
 	}

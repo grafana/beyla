@@ -67,15 +67,20 @@ func (in *inspection) findInterfaceImpls() (map[string]uint64, error) {
 		return implementations, nil
 	}
 	if targetVersion.Compare(minGoRuntimeTypeMetadataVersion) < 0 {
-		if implementations["*net.TCPConn"] == 0 {
-			address, err := in.findTCPConnITab()
-			if err != nil {
-				return nil, err
-			}
-			if address != 0 {
-				implementations["*net.TCPConn"] = address
+		var missing []string
+		for typeName := range legacyITabFirstMethods {
+			if implementations[typeName] == 0 {
+				missing = append(missing, typeName)
 			}
 		}
+		if len(missing) == 0 {
+			return implementations, nil
+		}
+		legacy, err := in.findLegacyITabs(missing)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(implementations, legacy)
 		return implementations, nil
 	}
 
@@ -87,44 +92,82 @@ func (in *inspection) findInterfaceImpls() (map[string]uint64, error) {
 	return implementations, nil
 }
 
-// Legacy (< 1.27) stripped binaries retain .itablink and method names in .gopclntab,
-// we try harder here.
-func (in *inspection) findTCPConnITab() (uint64, error) {
+// ITab.Hash, a copy of the concrete type's hash, follows Inter and Type in every Go version
+const itabHashOffset = 16
+
+var hashedITypes = []string{"*errors.errorString"}
+
+func (in *inspection) itabHashes(itypes map[string]uint64) map[string]uint32 {
+	hashes := map[string]uint32{}
+	for _, typeName := range hashedITypes {
+		itab, ok := itypes[typeName]
+		if !ok || itab == 0 {
+			continue
+		}
+		if hash, ok := readUint32(in.elf, itab+itabHashOffset); ok {
+			hashes[typeName] = hash
+		}
+	}
+	return hashes
+}
+
+// Legacy (< 1.27) stripped binaries retain .itablink and method names in .gopclntab, so the
+// itabs of these types are found by the first method of the interface they implement.
+var legacyITabFirstMethods = map[string]string{
+	"*net.TCPConn":        "net.(*TCPConn).Close",
+	"*errors.errorString": "errors.(*errorString).Error",
+}
+
+func (in *inspection) findLegacyITabs(typeNames []string) (map[string]uint64, error) {
 	ef := in.elf
 	links := ef.Section(".itablink")
+	if links == nil {
+		// a PIE link moves it into the relocated read-only data
+		links = ef.Section(".data.rel.ro.itablink")
+	}
 	if links == nil || ef.Class != elf.ELFCLASS64 {
-		return 0, nil
+		return nil, nil
 	}
 	table, err := in.goSymbolTable()
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	closeMethod := table.LookupFunc("net.(*TCPConn).Close")
-	if closeMethod == nil {
-		return 0, nil
+	typeByMethodEntry := map[uint64]string{}
+	for _, typeName := range typeNames {
+		if method := table.LookupFunc(legacyITabFirstMethods[typeName]); method != nil {
+			typeByMethodEntry[method.Entry] = typeName
+		}
+	}
+	if len(typeByMethodEntry) == 0 {
+		return nil, nil
 	}
 
 	const pointerSize = 8
 	// Before Go 1.27, ITab.Fun follows Inter, Type, and the aligned Hash field.
 	const methodOffset = 3 * pointerSize
 	if links.Size%pointerSize != 0 {
-		return 0, errors.New("truncated Go itab links")
+		return nil, errors.New("truncated Go itab links")
 	}
 	relocs := buildRelocationInfo(ef)
-	var found, concreteType uint64
+	found := map[string]uint64{}
+	concreteTypes := map[string]uint64{}
 	for offset := uint64(0); offset < links.Size; offset += pointerSize {
 		itab := resolveAddr(ef, links.Addr+offset, relocs)
-		if itab == 0 || resolveAddr(ef, itab+methodOffset, relocs) != closeMethod.Entry {
+		if itab == 0 {
+			continue
+		}
+		typeName, ok := typeByMethodEntry[resolveAddr(ef, itab+methodOffset, relocs)]
+		if !ok {
 			continue
 		}
 		typeAddress := resolveAddr(ef, itab+pointerSize, relocs)
 		if typeAddress == 0 {
 			continue
 		}
-		if found != 0 && concreteType != typeAddress {
-			return 0, errors.New("ambiguous Go TCP connection type")
+		if concreteType, seen := concreteTypes[typeName]; seen && concreteType != typeAddress {
+			return nil, fmt.Errorf("ambiguous Go type %s", typeName)
 		}
-		found, concreteType = itab, typeAddress
+		found[typeName], concreteTypes[typeName] = itab, typeAddress
 	}
 	return found, nil
 }

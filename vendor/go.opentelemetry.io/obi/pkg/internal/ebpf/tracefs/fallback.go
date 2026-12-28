@@ -24,12 +24,22 @@ const (
 	shutdownTimeoutMultiplier = 3
 )
 
+type AttachMode uint8
+
+const (
+	AttachModeIoctl AttachMode = iota
+	AttachModeLink
+)
+
 type Options struct {
 	Type ProbeType
 	// Targets are kernel symbols or executable:offset[(ref_ctr_offset)] targets.
-	Targets []string
-	PID     uint32
-	Return  bool
+	Targets    []string
+	PID        uint32
+	Return     bool
+	AttachMode AttachMode
+	// Cookie is ignored with AttachModeIoctl
+	Cookie uint64
 }
 
 var fallbackUsed atomic.Bool

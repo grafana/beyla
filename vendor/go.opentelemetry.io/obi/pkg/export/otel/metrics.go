@@ -1189,7 +1189,7 @@ func spanMetadataAttrs(span *request.Span, names []attr.Name, aliases bool) []at
 }
 
 func otelMetricsAccepted(span *request.Span) bool {
-	return span.Service.Features.AppRED() && !span.Service.ExportsOTelMetrics()
+	return span.Service.Features.AppRED() && !request.IgnoreAppRED(span)
 }
 
 func otelSpanMetricsAccepted(span *request.Span) bool {

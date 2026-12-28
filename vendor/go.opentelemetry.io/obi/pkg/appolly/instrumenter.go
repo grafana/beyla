@@ -40,6 +40,7 @@ type graphFunctions struct {
 // Build instantiates the whole instrumentation --> processing --> submit
 // pipeline graph and returns it as a startable item.
 // Runtime metrics require a caller-owned queue shared with discovery.
+// The pipeline edits the span batches in place, so tracesCh must have no other subscribers.
 func Build(
 	ctx context.Context,
 	config *obi.Config,
@@ -101,7 +102,9 @@ func newGraphBuilderWithProtocolMetricSelection(
 		SanitizeDBQueryText:     config.EBPF.SanitizeDBQueryText,
 	}
 
-	// Second, we register instancers for each pipe node, as well as communication queues between them
+	// Second, we register instancers for each pipe node, as well as communication queues between them.
+	// Each stage owns the span batch it receives until it sends it on, and can edit it in place.
+	// From exportableSpans on, several consumers share the batch, so none of them can modify it.
 	swi.Add(cloud.InventoryRefresherNode(ctxInfo.CloudMetaInventory, config.CloudMetadata.RefreshInterval))
 
 	// TODO: consider moving the queues to a public structure so when OBI is used as library, other components can
@@ -174,8 +177,8 @@ func newGraphBuilderWithProtocolMetricSelection(
 		exportableSpans = msg2.QueueFromConfig[[]request.Span](config, ctxInfo.Metrics, "exportableSpans")
 	}
 	nameResolverToAttrFilter := msg2.QueueFromConfig[[]request.Span](config, ctxInfo.Metrics, "nameResolverToAttrFilter")
-	swi.Add(SettleConditionalParents(config.EBPF.MaxTransactionTime,
-		nameResolverToParentSettler, nameResolverToAttrFilter),
+	swi.Add(settleConditionalParents(config.EBPF.MaxTransactionTime,
+		nameResolverToParentSettler, nameResolverToAttrFilter, false),
 		swarm.WithID("SettleConditionalParents"))
 	attrFilteredSpans := msg2.QueueFromConfig[[]request.Span](config, ctxInfo.Metrics, "attrFilteredSpans")
 	swi.Add(filter.ByAttribute(config.Filters.Application,

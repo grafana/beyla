@@ -23,6 +23,9 @@ type Offsets struct {
 	Funcs  map[string][]FuncOffsets
 	Field  FieldOffsets
 	ITypes map[string]uint64
+	// ITypeHashes key: concrete type name. The itab hash identifies the type without its address,
+	// which differs between the file and each process of a PIE executable.
+	ITypeHashes map[string]uint32
 }
 
 type FuncOffsets struct {
@@ -120,8 +123,9 @@ func inspectOffsets(execElf *exec.FileInfo, in *inspection, funcs []string) (*Of
 	}
 
 	return &Offsets{
-		Funcs:  found,
-		Field:  structFieldOffsets,
-		ITypes: itypes,
+		Funcs:       found,
+		Field:       structFieldOffsets,
+		ITypes:      itypes,
+		ITypeHashes: in.itabHashes(itypes),
 	}, nil
 }

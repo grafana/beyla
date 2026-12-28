@@ -913,7 +913,7 @@ func (p *Tracer) Run(
 		func(drainCtx context.Context, record *ringbuf.Record) (request.Span, bool, error) {
 			return p.processSharedRingbufRecord(drainCtx, parseContext, cfg, record)
 		},
-		p.pidsFilter.Filter,
+		ebpfcommon.FilterInPlace(p.pidsFilter),
 		p.log,
 		p.metrics,
 	)(ctx, []io.Closer{p}, eventsChan)

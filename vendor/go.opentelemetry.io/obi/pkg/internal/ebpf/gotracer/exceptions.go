@@ -196,7 +196,7 @@ func attachGoExceptionProbe(pid app.PID, executable executableIdentity, probe *e
 	if probe.End != nil {
 		program, addresses = probe.End, probe.ReturnOffsets
 	}
-	closer, err := uprobe.Attach(exe, targetPath, program, uprobe.Options{Addresses: addresses, PID: uint32(pid)})
+	closer, err := uprobe.Attach(exe, targetPath, program, uprobe.Options{Addresses: addresses, PID: uint32(pid), Cookie: probe.Cookie})
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +246,6 @@ func (p *Tracer) readExceptionEvents(ctx context.Context, eventContext *ebpfcomm
 // UnregisterExecutable, for whichever of its processes captures exceptions.
 // The symbol table is only loaded for the first exception.
 func (p *Tracer) RegisterExecutable(fileInfo *exec.FileInfo) {
-	p.markGoOffsetsActive(fileInfo)
 	if !p.exceptionsEnabled || fileInfo == nil {
 		return
 	}
@@ -257,7 +256,6 @@ func (p *Tracer) RegisterExecutable(fileInfo *exec.FileInfo) {
 }
 
 func (p *Tracer) UnregisterExecutable(dev, ino uint64) {
-	p.markGoOffsetsStale(dev, ino)
 	if !p.exceptionsEnabled {
 		return
 	}

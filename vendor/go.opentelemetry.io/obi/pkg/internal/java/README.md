@@ -313,7 +313,12 @@ jattach <PID> load instrument false \
   "/path/to/obi-java-agent.jar=runtimeMetrics=true,runtimeMetricsIntervalNanos=1000000000"
 ```
 
-### Enable Debug Mode (stdout)
+### Enable Debug Mode (stderr)
+
+The retransformation summary reports the selected class count, batch attempts,
+JVM rejections and elapsed time. Byte Buddy splits rejected batches until each
+failing class is isolated. `rejectedClasses` counts failed singleton attempts.
+Use `debugBB=true` for errors inside individual transformers.
 
 ```bash
 java -javaagent:/path/to/obi-java-agent.jar=debug=true \
@@ -400,9 +405,9 @@ for tested versions, permissions, diagnostics, and restart requirements.
 
 1. Create a new class in `instrumentations/`
 2. Implement ByteBuddy `AgentBuilder.Transformer`
-3. Register in `Agent.java`
-4. Add to re-transform list in `Agent.java` for dynamic attach
-5. Add tests in `src/test/java/`
+3. Register the type matcher and transformer in `Agent.builder`. Byte Buddy uses
+   the same registrations for already-loaded classes and future loads.
+4. Add tests in `src/test/java/`
 
 ## 📊 Benchmarking
 
@@ -423,6 +428,16 @@ gradle :agent:jmh -Pjmh.profilers=gc,stack
 
 # Measure JVM runtime collection cost
 gradle :agent:jmh -PjmhIncludes=JVMRuntimeMetricsBenchmark -PjmhProfilers=gc -PjmhForks=5
+```
+
+To measure installation on 6,000 already-loaded classes split evenly between
+`Runnable` and `Callable`, run the following from `pkg/internal/java`. The test
+reports elapsed time and batch count for the fixture classes only. It excludes
+class generation and the JVM attach handshake.
+
+```bash
+OBI_RUN_ATTACH_BENCHMARK=true gradle :agent:test --rerun --info \
+  --tests '*AgentRetransformationTest.benchmarkLoadedTasks'
 ```
 
 ### Benchmark Results

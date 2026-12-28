@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/obi/pkg/appolly/services"
 	"go.opentelemetry.io/obi/pkg/export"
 	attr "go.opentelemetry.io/obi/pkg/export/attributes/names"
+	"go.opentelemetry.io/obi/pkg/export/instrumentations"
 	"go.opentelemetry.io/obi/pkg/internal/transform/route"
 	"go.opentelemetry.io/obi/pkg/internal/transform/route/clusterurl"
 )
@@ -67,6 +68,13 @@ func (it InstrumentableType) String() string {
 		return "unknown"
 	}
 }
+
+var (
+	allInstrumentations = instrumentations.NewInstrumentationSelection(
+		[]instrumentations.Instrumentation{instrumentations.InstrumentationALL})
+	dnsInstrumentation = instrumentations.NewInstrumentationSelection(
+		[]instrumentations.Instrumentation{instrumentations.InstrumentationDNS})
+)
 
 type idFlags uint8
 
@@ -246,6 +254,21 @@ func (i *Attrs) SetExportsOTelMetrics() {
 
 func (i *Attrs) ExportsOTelMetrics() bool {
 	return i.getFlag(exportsOTelMetrics)
+}
+
+// SuppressedREDMetrics returns the protocol families OBI must not duplicate for this
+// service. Once it exports OTLP metrics, its SDK is assumed to cover every family
+// except DNS, which only the .NET runtime records (System.Net.NameResolution).
+func (i *Attrs) SuppressedREDMetrics() instrumentations.InstrumentationSelection {
+	if !i.ExportsOTelMetrics() {
+		return 0
+	}
+
+	if i.SDKLanguage == InstrumentableDotnet {
+		return allInstrumentations
+	}
+
+	return allInstrumentations &^ dnsInstrumentation
 }
 
 func (i *Attrs) SetExportsOTelMetricsSpan() {

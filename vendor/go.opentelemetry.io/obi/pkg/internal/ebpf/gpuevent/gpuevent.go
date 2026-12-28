@@ -359,7 +359,7 @@ func (p *Tracer) Run(ctx context.Context, ebpfEventContext *ebpfcommon.EBPFEvent
 		p.cfg.ShutdownTimeout,
 		p.bpfObjects.GpuEvents,
 		p.processCudaEvent,
-		ebpfEventContext.CommonPIDsFilter.Filter,
+		ebpfcommon.FilterInPlace(ebpfEventContext.CommonPIDsFilter),
 		p.log,
 		p.metrics,
 		append(p.closers, &p.bpfObjects)...,

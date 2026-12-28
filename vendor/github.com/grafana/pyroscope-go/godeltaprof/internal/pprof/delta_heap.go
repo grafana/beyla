@@ -34,7 +34,7 @@ func (d *DeltaHeapProfiler) WriteHeapProto(b ProfileBuilder, p []MemProfileRecor
 			continue
 		}
 		blockSize := memRecordBlockSize(r)
-		entry := d.m.Lookup(memRecordStack(r), uintptr(blockSize))
+		entry := d.m.Lookup(r.Stack, uintptr(blockSize))
 		entry.acc.allocObjects += r.AllocObjects
 		entry.acc.inuseObjects += r.InUseObjects()
 	}
@@ -46,7 +46,7 @@ func (d *DeltaHeapProfiler) WriteHeapProto(b ProfileBuilder, p []MemProfileRecor
 			continue
 		}
 		blockSize := memRecordBlockSize(r)
-		entry := d.m.Lookup(memRecordStack(r), uintptr(blockSize))
+		entry := d.m.Lookup(r.Stack, uintptr(blockSize))
 		if entry.acc == (heapAccValue{}) {
 			continue
 		}
@@ -75,7 +75,7 @@ func (d *DeltaHeapProfiler) WriteHeapProto(b ProfileBuilder, p []MemProfileRecor
 
 		hideRuntime := true
 		for range 2 {
-			stk := memRecordStack(r)
+			stk := r.Stack
 			// For heap profiles, all stack
 			// addresses are return PCs, which is
 			// what appendLocsForStack expects.

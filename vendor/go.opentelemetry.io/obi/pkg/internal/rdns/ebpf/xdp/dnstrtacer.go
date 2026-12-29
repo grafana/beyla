@@ -23,6 +23,8 @@ const (
 	gBpfDebug = "g_bpf_debug"
 )
 
+var attachXDP = link.AttachXDP
+
 // tracer represents the main structure for DNS response tracking.
 type tracer struct {
 	bpfObjects *BpfObjects
@@ -77,27 +79,11 @@ func newTracer(ebpfCfg *config.EBPFTracer) (*tracer, error) {
 		return nil, errors.New("no interfaces to attach")
 	}
 
-	log := log()
-
-	for i := range ifaces {
-		link, err := link.AttachXDP(link.XDPOptions{
-			Program:   tracer.bpfObjects.DnsResponseTracker,
-			Interface: ifaces[i].Index,
-		})
-		if err != nil {
-			log.Debug("failed to attach XDP program to interface",
-				"interface", ifaces[i].Name, "error", err)
-			continue
-		}
-
-		log.Debug("attached to interface", "interface", ifaces[i].Name)
-
-		tracer.links = append(tracer.links, &link)
-	}
+	tracer.links = attachToInterfaces(tracer.bpfObjects.DnsResponseTracker, ifaces)
 
 	if len(tracer.links) == 0 {
 		_ = tracer.Close()
-		return nil, errors.New("no interfaces found")
+		return nil, errors.New("XDP program attached to no interface")
 	}
 
 	tracer.ringbuf, err = ringbuf.NewReader(tracer.bpfObjects.RingBuffer)
@@ -106,6 +92,39 @@ func newTracer(ebpfCfg *config.EBPFTracer) (*tracer, error) {
 		return nil, fmt.Errorf("creating ringbuffer reader: %w", err)
 	}
 	return &tracer, nil
+}
+
+// With no mode flag the kernel picks driver mode, which drivers can refuse (for example veth and
+// ENA above about 3.5 KB MTU) without returning the reason to the caller, so each failure is logged
+// with the interface MTU.
+func attachToInterfaces(prog *ebpf.Program, ifaces []net.Interface) []*link.Link {
+	log := log()
+
+	var links []*link.Link
+	attached := make([]string, 0, len(ifaces))
+
+	for i := range ifaces {
+		l, err := attachXDP(link.XDPOptions{
+			Program:   prog,
+			Interface: ifaces[i].Index,
+		})
+		if err != nil {
+			log.Warn("failed to attach XDP program to interface, DNS answers received on it are missed "+
+				"and some hostnames may be reported as IP addresses",
+				"interface", ifaces[i].Name, "mtu", ifaces[i].MTU, "error", err)
+			continue
+		}
+
+		links = append(links, &l)
+		attached = append(attached, ifaces[i].Name)
+	}
+
+	if len(attached) > 0 {
+		log.Debug("attached XDP program to network interfaces",
+			"interfaces", attached, "attached", len(attached), "tried", len(ifaces))
+	}
+
+	return links
 }
 
 // ifacesToAttach returns a list of network interfaces that should be monitored.

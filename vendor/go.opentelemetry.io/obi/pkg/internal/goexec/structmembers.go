@@ -276,6 +276,8 @@ const (
 	GrpcSyscallConnTypeAddress
 	TLSConnTypeAddress
 	TCPConnTypeAddress
+	// Go type hashes
+	ErrorStringHash
 )
 
 //go:embed offsets.json

@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -33,8 +34,15 @@ func ConfigureMulti(disabled bool) {
 }
 
 func multiSupported() bool {
-	return !multiDisabled.Load() && kernelSupportsMulti()
+	// without cookies, programs read dispatch data that only perf events have
+	return !multiDisabled.Load() && KernelSupportsCookies() && kernelSupportsMulti()
 }
+
+// KernelSupportsCookies reports whether every attachment carries [Options.Cookie]. Linux
+// 5.15 added the helper together with the cookies of perf event links.
+var KernelSupportsCookies = sync.OnceValue(func() bool {
+	return features.HaveProgramHelper(ebpf.Kprobe, asm.FnGetAttachCookie) == nil
+})
 
 // one kernel decision shared by load-time attach types and attach-time links
 var kernelSupportsMulti = sync.OnceValue(func() bool {
@@ -223,6 +231,7 @@ type Options struct {
 	RefCtrOffset uint64
 	PID          uint32
 	Return       bool
+	Cookie       uint64
 }
 
 // Attach uses one uprobe_multi link, or perf events where the kernel refuses it with EINVAL.
@@ -230,6 +239,9 @@ type Options struct {
 func Attach(exe *link.Executable, path string, prog *ebpf.Program, opts Options) (io.Closer, error) {
 	if len(opts.Addresses) == 0 {
 		return nil, errors.New("attaching uprobe: no addresses")
+	}
+	if !KernelSupportsCookies() {
+		opts.Cookie = 0
 	}
 	if !multiSupported() {
 		return attachLegacy(exe, path, prog, opts)
@@ -257,7 +269,11 @@ func attachMulti(exe *link.Executable, prog *ebpf.Program, opts Options) (io.Clo
 }
 
 func multiOptions(opts Options) *link.UprobeMultiOptions {
-	multiOpts := &link.UprobeMultiOptions{Addresses: opts.Addresses, PID: opts.PID}
+	multiOpts := &link.UprobeMultiOptions{
+		Addresses: opts.Addresses,
+		PID:       opts.PID,
+		Cookies:   slices.Repeat([]uint64{opts.Cookie}, len(opts.Addresses)),
+	}
 	if opts.RefCtrOffset != 0 {
 		multiOpts.RefCtrOffsets = make([]uint64, len(opts.Addresses))
 		for i := range multiOpts.RefCtrOffsets {
@@ -277,7 +293,7 @@ func attachLegacy(exe *link.Executable, path string, prog *ebpf.Program, opts Op
 func attachPerfEvents(exe *link.Executable, prog *ebpf.Program, opts Options) (io.Closer, error) {
 	links := make(perfEventLinks, 0, len(opts.Addresses))
 	for _, address := range opts.Addresses {
-		perfOpts := &link.UprobeOptions{Address: address, PID: int(opts.PID), RefCtrOffset: opts.RefCtrOffset}
+		perfOpts := &link.UprobeOptions{Address: address, PID: int(opts.PID), RefCtrOffset: opts.RefCtrOffset, Cookie: opts.Cookie}
 		var (
 			l   link.Link
 			err error

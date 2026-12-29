@@ -13,9 +13,11 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"unsafe"
 
 	"github.com/cilium/ebpf"
 	"github.com/prometheus/procfs"
@@ -146,14 +148,47 @@ func attachTraceFSEvent(
 		return nil, errors.Join(attachErr, unix.Close(fd), event.Close())
 	}
 
-	if err := unix.IoctlSetInt(fd, unix.PERF_EVENT_IOC_SET_BPF, prog.FD()); err != nil {
+	linkFD := -1
+	if opts.AttachMode == AttachModeLink {
+		linkFD, err = createPerfEventLink(fd, prog, opts.Cookie)
+	} else {
+		err = unix.IoctlSetInt(fd, unix.PERF_EVENT_IOC_SET_BPF, prog.FD())
+	}
+	if err != nil {
 		return closeOnError(fmt.Errorf("attaching BPF program to tracefs %s: %w", opts.Type, err))
 	}
 	if err := unix.IoctlSetInt(fd, unix.PERF_EVENT_IOC_ENABLE, 0); err != nil {
+		if opts.AttachMode == AttachModeLink {
+			err = errors.Join(err, unix.Close(linkFD))
+		}
 		return closeOnError(fmt.Errorf("enabling tracefs %s: %w", opts.Type, err))
 	}
 
-	return &traceFSLink{fd: fd, event: event}, nil
+	return &traceFSLink{fd: fd, linkFD: linkFD, event: event}, nil
+}
+
+// Part of union bpf_attr: cilium/ebpf only sets the cookie of events that it opens itself
+type perfEventLinkAttr struct {
+	progFD     uint32
+	targetFD   uint32
+	attachType uint32
+	flags      uint32
+	cookie     uint64
+}
+
+func createPerfEventLink(eventFD int, prog *ebpf.Program, cookie uint64) (int, error) {
+	attr := perfEventLinkAttr{
+		progFD:     uint32(prog.FD()),
+		targetFD:   uint32(eventFD),
+		attachType: uint32(ebpf.AttachPerfEvent),
+		cookie:     cookie,
+	}
+	fd, _, errno := unix.Syscall(unix.SYS_BPF, unix.BPF_LINK_CREATE, uintptr(unsafe.Pointer(&attr)), unsafe.Sizeof(attr))
+	runtime.KeepAlive(prog)
+	if errno != 0 {
+		return -1, errno
+	}
+	return int(fd), nil
 }
 
 type traceFSEvent struct {
@@ -271,6 +306,7 @@ func openTraceFSPerfEvent(eventID uint64, pid uint32) (int, error) {
 
 type traceFSLink struct {
 	fd      int
+	linkFD  int // -1 without a BPF link
 	event   *traceFSEvent
 	fdOnce  sync.Once
 	fdError error
@@ -278,7 +314,10 @@ type traceFSLink struct {
 
 func (l *traceFSLink) closePerfEvent() error {
 	l.fdOnce.Do(func() {
-		l.fdError = unix.Close(l.fd)
+		if l.linkFD >= 0 {
+			l.fdError = unix.Close(l.linkFD)
+		}
+		l.fdError = errors.Join(l.fdError, unix.Close(l.fd))
 	})
 	return l.fdError
 }

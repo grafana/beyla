@@ -24,7 +24,6 @@ import (
 
 	"github.com/grafana/beyla/v3/internal/test/integration/components/docker"
 	"github.com/grafana/beyla/v3/internal/test/integration/components/kube"
-	"github.com/grafana/beyla/v3/internal/test/integration/components/promtest"
 	k8s "github.com/grafana/beyla/v3/internal/test/integration/k8s/common"
 	"github.com/grafana/beyla/v3/internal/test/integration/k8s/common/testpath"
 	"github.com/grafana/beyla/v3/internal/test/tools"
@@ -59,7 +58,7 @@ func TestMain(m *testing.M) {
 		kube.LocalImage("beyla:dev"),
 		kube.Deploy(testpath.Manifests+"/01-volumes.yml"),
 		kube.Deploy(testpath.Manifests+"/01-serviceaccount.yml"),
-		kube.Deploy(testpath.Manifests+"/02-prometheus-promscrape.yml"),
+		kube.Deploy(testpath.Manifests+"/02-prometheus-promscrape.yml", kube.PrometheusPort),
 		kube.Deploy(testpath.Manifests+"/05-uninstrumented-service.yml"),
 		kube.Deploy(testpath.Manifests+"/06-beyla-all-processes.yml"),
 	)
@@ -76,7 +75,7 @@ func TestProcessMetrics_NoTraces(t *testing.T) {
 }
 
 func TestServiceIdentityChangesSettingsForRetainedPID(t *testing.T) {
-	pq := promtest.Client{HostPort: prometheusHostPort}
+	pq := cluster.Prometheus()
 	processForJob := func(job string, timeout time.Duration) map[string]string {
 		t.Helper()
 		query := fmt.Sprintf(`process_memory_usage_bytes{k8s_deployment_name="otherinstance",job=%q}`, job)
@@ -122,12 +121,10 @@ func TestServiceIdentityChangesSettingsForRetainedPID(t *testing.T) {
 	require.Equal(t, before["k8s_pod_uid"], unmatched["k8s_pod_uid"])
 }
 
-const prometheusHostPort = "localhost:39090"
-
 func waitForSomeMetrics() features.Feature {
 	return features.New("wait for some metrics to appear before starting the actual test").
 		Assess("smoke test", func(ctx context.Context, t *testing.T, config *envconf.Config) context.Context {
-			pq := promtest.Client{HostPort: prometheusHostPort}
+			pq := kube.PrometheusFromContext(ctx)
 			// timeout needs to be high, as the K8s cluster needs to be spinned up at this right moment
 			require.EventuallyWithT(t, func(t *assert.CollectT) {
 				results, err := pq.Query("process_cpu_time_seconds_total")

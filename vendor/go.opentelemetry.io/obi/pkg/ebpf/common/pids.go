@@ -298,6 +298,39 @@ func (pf *PIDsFilter) normalizeTraceContext(span *request.Span) {
 	}
 }
 
+// FilterInPlace returns a filter for batches that the caller owns. Unlike
+// ServiceFilter.Filter, it can compact a batch in place instead of copying it.
+func FilterInPlace(filter ServiceFilter) BatchFilterFunc[request.Span] {
+	if pf, ok := filter.(*PIDsFilter); ok {
+		return pf.filterInPlace
+	}
+
+	return filter.Filter
+}
+
+func (pf *PIDsFilter) filterInPlace(spans []request.Span) []request.Span {
+	pf.mux.RLock()
+	defer pf.mux.RUnlock()
+
+	kept := 0
+	for i := range spans {
+		if !pf.admit(&spans[i]) {
+			continue
+		}
+		if kept != i {
+			spans[kept] = spans[i]
+		}
+		kept++
+	}
+
+	// don't keep what the leftover spans reference alive downstream
+	clear(spans[kept:])
+
+	pf.logFiltered(len(spans), kept)
+	return spans[:kept]
+}
+
+// Filter decorates the allowed spans and returns them in a new slice.
 func (pf *PIDsFilter) Filter(inputSpans []request.Span) []request.Span {
 	pf.mux.RLock()
 	defer pf.mux.RUnlock()
@@ -305,34 +338,46 @@ func (pf *PIDsFilter) Filter(inputSpans []request.Span) []request.Span {
 	// of filtered spans
 	outputSpans := make([]request.Span, 0, len(inputSpans))
 	for i := range inputSpans {
-		span := &inputSpans[i]
-
-		fileInfo := pf.fileInfoFor(span)
-		if fileInfo == nil {
-			continue
+		if pf.admit(&inputSpans[i]) {
+			outputSpans = append(outputSpans, inputSpans[i])
 		}
-		if pf.ignoreOtel || pf.ignoreOtelSpan {
-			setOTLPExportCheckEnv(fileInfo, span)
-		}
-		if pf.ignoreOtel {
-			pf.checkIfExportsOTel(fileInfo, span, pf.defaultOtlpGRPCPort)
-		}
-		if pf.ignoreOtelSpan {
-			pf.checkIfExportsOTelSpanMetrics(fileInfo, span, pf.defaultOtlpGRPCPort)
-		}
-		// Must use the unsafe version to avoid massive memory pressure here.
-		inputSpans[i].Service = fileInfo.UnsafeServiceAttrs()
-		pf.normalizeTraceContext(&inputSpans[i])
-		outputSpans = append(outputSpans, inputSpans[i])
 	}
 
-	if len(outputSpans) != len(inputSpans) {
-		pf.log.Debug("filtered spans from processes that did not match discovery",
-			"function", "PIDsFilter.Filter", "inLen", len(inputSpans), "outLen", len(outputSpans),
-			"pids", pf.current,
-		)
-	}
+	pf.logFiltered(len(inputSpans), len(outputSpans))
 	return outputSpans
+}
+
+// admit decorates the span if its process is allowed. Callers must hold pf.mux.
+func (pf *PIDsFilter) admit(span *request.Span) bool {
+	fileInfo := pf.fileInfoFor(span)
+	if fileInfo == nil {
+		return false
+	}
+	if pf.ignoreOtel || pf.ignoreOtelSpan {
+		setOTLPExportCheckEnv(fileInfo, span)
+	}
+	if pf.ignoreOtel {
+		pf.checkIfExportsOTel(fileInfo, span, pf.defaultOtlpGRPCPort)
+	}
+	if pf.ignoreOtelSpan {
+		pf.checkIfExportsOTelSpanMetrics(fileInfo, span, pf.defaultOtlpGRPCPort)
+	}
+	// Must use the unsafe version to avoid massive memory pressure here.
+	span.Service = fileInfo.UnsafeServiceAttrs()
+	pf.normalizeTraceContext(span)
+
+	return true
+}
+
+func (pf *PIDsFilter) logFiltered(inLen, outLen int) {
+	if outLen == inLen {
+		return
+	}
+
+	pf.log.Debug("filtered spans from processes that did not match discovery",
+		"function", "PIDsFilter.Filter", "inLen", inLen, "outLen", outLen,
+		"pids", pf.current,
+	)
 }
 
 func (pf *PIDsFilter) fileInfoFor(span *request.Span) *exec.FileInfo {

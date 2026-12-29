@@ -38,17 +38,26 @@ func ptlog() *slog.Logger { return slog.With("component", "ebpf.ProcessTracer") 
 
 type instrumenter struct {
 	key                   ExecutableKey
-	uprobeKey             ExecutableKey
+	uprobeTarget          uint64
 	offsets               *goexec.Offsets
 	closables             []io.Closer
 	processScopedGoProbes []processScopedGoProbeRegistration
-	modules               map[uint64]struct{}
+	modules               map[tracerModule]struct{}
 	metrics               imetrics.Reporter
 	processName           string
 }
 
+// Modules are tracked per tracer because each tracer attaches its own probes to
+// a module and counts its own references to it.
+type tracerModule struct {
+	tracer Tracer
+	ino    uint64
+}
+
 type uprobeTargetResolver interface {
-	ResolveUprobeTarget(*link.Executable, string, uint64) (uint64, uint64, error)
+	ResolveUprobeTarget(*link.Executable, string, uint64) (uint64, error)
+	SetUprobeTargetOffsets(uint64, *goexec.Offsets) error
+	RemoveUprobeTargetOffsets(uint64)
 }
 
 const goUprobeTargetProbeSymbol = "runtime.newproc1"
@@ -440,11 +449,11 @@ func (pt *ProcessTracer) NewExecutableInstance(ie *Instrumentable) error {
 	return nil
 }
 
-// NewExecutable attaches probes to exe.
+// NewExecutable attaches probes to the executable that ie was inspected from, and
+// fails if its process no longer runs it. The supplied link.Executable is ignored.
 //
-// Compatibility v1: Use [ProcessTracer.NewExecutableFile] to pin the attachment target instead.
-// link.Executable is unstable for processes that replace the binary with exec.
-func (pt *ProcessTracer) NewExecutable(exe *link.Executable, ie *Instrumentable) error {
+// Deprecated: Use [ProcessTracer.NewExecutableFile] instead.
+func (pt *ProcessTracer) NewExecutable(_ *link.Executable, ie *Instrumentable) error {
 	pt.instrumentablesMu.Lock()
 	defer pt.instrumentablesMu.Unlock()
 
@@ -452,7 +461,13 @@ func (pt *ProcessTracer) NewExecutable(exe *link.Executable, ie *Instrumentable)
 		return errTracerStopped
 	}
 
-	return pt.attachExecutable(exe, ie.FileInfo.ProExeLinkPath(), ie)
+	file, err := ie.FileInfo.OpenExecutable()
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	return pt.attachExecutableFile(file, ie)
 }
 
 // NewExecutableFile attaches to a pinned executable. The caller owns file and must
@@ -466,6 +481,10 @@ func (pt *ProcessTracer) NewExecutableFile(file *os.File, ie *Instrumentable) er
 		return errTracerStopped
 	}
 
+	return pt.attachExecutableFile(file, ie)
+}
+
+func (pt *ProcessTracer) attachExecutableFile(file *os.File, ie *Instrumentable) error {
 	exePath := fmt.Sprintf("/proc/self/fd/%d", file.Fd())
 	exe, err := link.OpenExecutable(exePath)
 	if err != nil {
@@ -475,12 +494,13 @@ func (pt *ProcessTracer) NewExecutableFile(file *os.File, ie *Instrumentable) er
 	return pt.attachExecutable(exe, exePath, ie)
 }
 
-// The caller holds instrumentablesMu for the entire attachment and commit.
+// The caller holds instrumentablesMu for the entire attachment and commit, and the
+// file of exe open: it holds the inode until the probes do.
 func (pt *ProcessTracer) attachExecutable(exe *link.Executable, exePath string, ie *Instrumentable) error {
 	i := instrumenter{
 		key:         ExecutableKey{Dev: ie.FileInfo.Dev(), Ino: ie.FileInfo.Ino()},
 		offsets:     ie.Offsets, // this is needed for the function offsets, not fields
-		modules:     map[uint64]struct{}{},
+		modules:     map[tracerModule]struct{}{},
 		metrics:     pt.metrics,
 		processName: ie.FileInfo.ExecutableName(),
 	}
@@ -489,6 +509,7 @@ func (pt *ProcessTracer) attachExecutable(exe *link.Executable, exePath string, 
 	defer func() {
 		// an uncommitted instrumenter owns probes nobody else will ever close
 		if !committed {
+			pt.removeUprobeTargetOffsets(i.uprobeTarget)
 			pt.unlinkInstrumenter(&i)
 			if offsetsRegistered {
 				keepExecutable := pt.Instrumentables[i.key] != nil
@@ -511,9 +532,12 @@ func (pt *ProcessTracer) attachExecutable(exe *link.Executable, exePath string, 
 	}
 	offsetsRegistered = true
 
-	if uprobeKey, ok := pt.resolveUprobeTarget(exe, exePath, ie.Offsets); ok {
-		i.uprobeKey = uprobeKey
-		if existing := pt.instrumenterForUprobeTarget(uprobeKey); existing != nil {
+	target, err := pt.resolveUprobeTarget(exe, exePath, ie.Offsets)
+	if err != nil {
+		return err
+	}
+	if target != 0 {
+		if existing := pt.instrumenterForUprobeTarget(target); existing != nil {
 			for _, p := range pt.Programs {
 				if err := existing.uprobes(ie.FileInfo.Pid(), p, maps); err != nil {
 					printVerifierErrorInfo(err)
@@ -530,14 +554,22 @@ func (pt *ProcessTracer) attachExecutable(exe *link.Executable, exePath string, 
 			committed = true
 			return nil
 		}
+
+		i.uprobeTarget = target
+		if err := pt.setUprobeTargetOffsets(target, ie.Offsets); err != nil {
+			return fmt.Errorf("setting the Go offsets: %w", err)
+		}
 	}
 
+	goProbesAttached := false
 	for _, p := range pt.Programs {
 		// Go style Uprobes
+		attached := len(i.closables)
 		if err := i.goprobes(exe, exePath, p); err != nil {
 			printVerifierErrorInfo(err)
 			return err
 		}
+		goProbesAttached = goProbesAttached || len(i.closables) > attached
 
 		// Uprobes to be used for native module instrumentation points
 		if err := i.uprobes(ie.FileInfo.Pid(), p, maps); err != nil {
@@ -551,24 +583,32 @@ func (pt *ProcessTracer) attachExecutable(exe *link.Executable, exePath string, 
 		}
 	}
 
+	if i.uprobeTarget != 0 && !goProbesAttached {
+		// nothing holds the inode once this returns, its address may be reused
+		pt.removeUprobeTargetOffsets(i.uprobeTarget)
+		i.uprobeTarget = 0
+		i.processScopedGoProbes = nil
+	}
+
 	pt.commitInstrumenter(&i, ie)
 	committed = true
 
 	return nil
 }
 
+// The target is 0 if no tracer or function needs one.
 func (pt *ProcessTracer) resolveUprobeTarget(
 	exe *link.Executable,
 	exePath string,
 	offsets *goexec.Offsets,
-) (ExecutableKey, bool) {
+) (uint64, error) {
 	if pt.Type != Go || offsets == nil {
-		return ExecutableKey{}, false
+		return 0, nil
 	}
 
-	probes, ok := offsets.Funcs[goUprobeTargetProbeSymbol]
-	if !ok || len(probes) == 0 {
-		return ExecutableKey{}, false
+	address, ok := uprobeTargetProbeAddress(offsets)
+	if !ok {
+		return 0, nil
 	}
 
 	for _, p := range pt.Programs {
@@ -577,22 +617,52 @@ func (pt *ProcessTracer) resolveUprobeTarget(
 			continue
 		}
 
-		dev, ino, err := resolver.ResolveUprobeTarget(exe, exePath, probes[0].Start)
+		target, err := resolver.ResolveUprobeTarget(exe, exePath, address)
 		if err != nil {
-			ptlog().Debug("resolving kernel uprobe target failed", "error", err)
-			return ExecutableKey{}, false
+			return 0, fmt.Errorf("resolving the Go uprobe target: %w", err)
 		}
 
-		return ExecutableKey{Dev: dev, Ino: ino}, true
+		return target, nil
 	}
 
-	return ExecutableKey{}, false
+	return 0, nil
+}
+
+func uprobeTargetProbeAddress(offsets *goexec.Offsets) (uint64, bool) {
+	if probes := offsets.Funcs[goUprobeTargetProbeSymbol]; len(probes) > 0 {
+		return probes[0].Start, true
+	}
+	for _, probes := range offsets.Funcs {
+		if len(probes) > 0 {
+			return probes[0].Start, true
+		}
+	}
+	return 0, false
+}
+
+func (pt *ProcessTracer) setUprobeTargetOffsets(target uint64, offsets *goexec.Offsets) error {
+	for _, p := range pt.Programs {
+		if resolver, ok := p.(uprobeTargetResolver); ok {
+			if err := resolver.SetUprobeTargetOffsets(target, offsets); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (pt *ProcessTracer) removeUprobeTargetOffsets(target uint64) {
+	for _, p := range pt.Programs {
+		if resolver, ok := p.(uprobeTargetResolver); ok && target != 0 {
+			resolver.RemoveUprobeTargetOffsets(target)
+		}
+	}
 }
 
 // the instrumentable maps below are read and written with instrumentablesMu held by the caller
-func (pt *ProcessTracer) instrumenterForUprobeTarget(key ExecutableKey) *instrumenter {
+func (pt *ProcessTracer) instrumenterForUprobeTarget(target uint64) *instrumenter {
 	for _, i := range pt.Instrumentables {
-		if i.uprobeKey == key {
+		if i.uprobeTarget == target {
 			return i
 		}
 	}
@@ -683,6 +753,7 @@ func (pt *ProcessTracer) removeInstrumenter(key ExecutableKey, i *instrumenter) 
 			return
 		}
 	}
+	pt.removeUprobeTargetOffsets(i.uprobeTarget)
 	pt.unlinkInstrumenter(i)
 }
 
@@ -707,16 +778,15 @@ func (pt *ProcessTracer) unlinkInstrumenter(i *instrumenter) {
 			}
 		})
 	}
-	for ino := range i.modules {
-		for _, p := range pt.Programs {
-			wg.Go(func() { p.UnlinkInstrumentedLib(ino) })
-		}
+	for m := range i.modules {
+		wg.Go(func() { m.tracer.UnlinkInstrumentedLib(m.ino) })
 	}
 	wg.Wait()
 }
 
 // probes still open at exit are released one by one by the kernel. Waits for an
-// attachment that already started and rejects the ones that have not
+// attachment that already started and rejects the ones that have not. The offsets
+// stay: the tracers may be closing their maps, and no new probe can look them up
 func (pt *ProcessTracer) closeInstrumenters() {
 	pt.instrumentablesMu.Lock()
 	defer pt.instrumentablesMu.Unlock()

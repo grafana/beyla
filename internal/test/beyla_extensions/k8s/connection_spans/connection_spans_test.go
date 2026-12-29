@@ -26,12 +26,7 @@ import (
 	"github.com/grafana/beyla/v3/internal/test/tools"
 )
 
-const (
-	testTimeout = 3 * time.Minute
-
-	jaegerHost     = "http://localhost:36686"
-	jaegerQueryURL = jaegerHost + "/api/traces"
-)
+const testTimeout = 3 * time.Minute
 
 var cluster *kube.Kind
 
@@ -60,10 +55,10 @@ func TestMain(m *testing.M) {
 		kube.LocalImage("httppinger:dev"),
 		kube.Deploy(testpath.Manifests+"/01-volumes.yml"),
 		kube.Deploy(testpath.Manifests+"/01-serviceaccount.yml"),
-		kube.Deploy(testpath.Manifests+"/02-prometheus-otelscrape.yml"),
+		kube.Deploy(testpath.Manifests+"/02-prometheus-otelscrape.yml", kube.PrometheusPort),
 		kube.Deploy(testpath.Manifests+"/03-otelcol.yml"),
-		kube.Deploy(testpath.Manifests+"/04-jaeger.yml"),
-		kube.Deploy(testpath.Manifests+"/05-uninstrumented-service.yml"),
+		kube.Deploy(testpath.Manifests+"/04-jaeger.yml", kube.JaegerPort),
+		kube.Deploy(testpath.Manifests+"/05-uninstrumented-service.yml", 8080),
 		kube.Deploy(testpath.Manifests+"/06-beyla-daemonset-topology-extern.yml"),
 	)
 
@@ -103,7 +98,7 @@ func featureConnectionSpans() features.Feature {
 		Assess("it creates connection spans for external traffic",
 			func(ctx context.Context, t *testing.T, config *envconf.Config) context.Context {
 				// establishing a connection from outside the cluster
-				resp, err := http.Get("http://localhost:38080/testing-external-traces")
+				resp, err := http.Get(cluster.HTTPURL(8080) + "/testing-external-traces")
 				require.NoError(t, err)
 				require.NotNil(t, resp)
 				require.Equal(t, http.StatusOK, resp.StatusCode)
@@ -122,7 +117,7 @@ func featureConnectionSpans() features.Feature {
 }
 
 func getTraces(t require.TestingT, query string) jaeger.TracesQuery {
-	resp, err := http.Get(jaegerQueryURL + query)
+	resp, err := http.Get(cluster.JaegerQueryURL() + query)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	require.Equal(t, http.StatusOK, resp.StatusCode)

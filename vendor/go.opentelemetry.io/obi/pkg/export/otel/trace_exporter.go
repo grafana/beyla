@@ -250,10 +250,8 @@ func (e *obiTracesExporter) runQueue(ctx context.Context) {
 			}
 			e.queueSlots.Release(queued.spans)
 			if e.batchMaxSize == 0 {
-				for _, resource := range queued.traces.ResourceSpans().All() {
-					resource.CopyTo(batch.ResourceSpans().AppendEmpty())
-				}
 				batchSpans += queued.traces.SpanCount()
+				queued.traces.ResourceSpans().MoveAndAppendTo(batch.ResourceSpans())
 				flush()
 			} else {
 				for _, resource := range queued.traces.ResourceSpans().All() {
@@ -275,7 +273,7 @@ func (e *obiTracesExporter) runQueue(ctx context.Context) {
 								dstScope.SetSchemaUrl(scope.SchemaUrl())
 								haveScope = true
 							}
-							span.CopyTo(dstScope.Spans().AppendEmpty())
+							span.MoveTo(dstScope.Spans().AppendEmpty())
 							batchSpans++
 							if batchSpans == e.batchMaxSize {
 								flush()

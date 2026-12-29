@@ -609,20 +609,34 @@ func resolveAddr(elfF *elf.File, vaddr uint64, relocs relocationInfo) uint64 {
 
 // readAddr reads a 64-bit word from the ELF section containing the given virtual address.
 func readAddr(elfF *elf.File, vaddr uint64) uint64 {
+	data := make([]byte, 8)
+	if !readLoaded(elfF, vaddr, data) {
+		return 0
+	}
+	return elfF.ByteOrder.Uint64(data)
+}
+
+func readUint32(elfF *elf.File, vaddr uint64) (uint32, bool) {
+	data := make([]byte, 4)
+	if !readLoaded(elfF, vaddr, data) {
+		return 0, false
+	}
+	return elfF.ByteOrder.Uint32(data), true
+}
+
+func readLoaded(elfF *elf.File, vaddr uint64, data []byte) bool {
+	size := uint64(len(data))
 	for _, prog := range elfF.Progs {
 		if prog.Type != elf.PT_LOAD {
 			continue
 		}
-		if vaddr < prog.Vaddr || vaddr+8 > prog.Vaddr+prog.Memsz {
+		if vaddr < prog.Vaddr || vaddr+size > prog.Vaddr+prog.Memsz {
 			continue
 		}
-		data := make([]byte, 8)
-		if _, err := prog.ReadAt(data, int64(vaddr-prog.Vaddr)); err != nil {
-			return 0
-		}
-		return elfF.ByteOrder.Uint64(data)
+		_, err := prog.ReadAt(data, int64(vaddr-prog.Vaddr))
+		return err == nil
 	}
-	return 0
+	return false
 }
 
 // inWritableSection reports whether addr falls within a writable ELF section.

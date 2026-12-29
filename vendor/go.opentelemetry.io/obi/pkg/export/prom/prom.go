@@ -1292,7 +1292,7 @@ func (r *metricsReporter) observeBodySizes(span *request.Span) {
 }
 
 func (r *metricsReporter) otelMetricsObserved(span *request.Span) bool {
-	return span.Service.Features.AppRED() && !span.Service.ExportsOTelMetrics()
+	return span.Service.Features.AppRED() && !request.IgnoreAppRED(span)
 }
 
 func (r *metricsReporter) otelSpanMetricsObserved(span *request.Span) bool {

@@ -1,5 +1,4 @@
 //go:build !go1.27
-// +build !go1.27
 
 package pprof
 
@@ -22,9 +21,6 @@ type BlockProfileRecord struct {
 	Cycles int64
 	Stack  []uintptr
 }
-
-func memRecordStack(r *MemProfileRecord) []uintptr     { return r.Stack }
-func blockRecordStack(r *BlockProfileRecord) []uintptr { return r.Stack }
 
 func memRecordIsFresh(r *MemProfileRecord) bool {
 	return r.AllocBytes == 0 && r.AllocObjects == 0 && r.FreeObjects == 0 && r.FreeBytes == 0

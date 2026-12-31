@@ -1,3 +1,3 @@
-fastapi==0.169.0
+fastapi==0.169.1
 uvicorn==0.58.0
 requests==2.33.0

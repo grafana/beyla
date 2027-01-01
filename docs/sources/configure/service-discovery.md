@@ -384,9 +384,42 @@ In the example above, we have global route matching pattern definition for the H
 
 In survey mode, Beyla only performs service discovery and detects the programming language of each service, but doesn't instrument any discovered services.
 
-Beyla writes the discovered information from survey mode to a metric called `survey_info`, which uses the same attributes as the `target_info` metric. The Prometheus exporter creates this metric based on the OpenTelemetry metric resource attributes. You can use survey mode to build external automated instrumentation solutions. For example, you can use the `survey_info` metric to list available instrumentation targets and choose which ones to instrument.
+Beyla writes the discovered information from survey mode to a metric called `survey_info`, which includes the attributes of the `target_info` metric and a `survey_state` attribute. The Prometheus exporter creates this metric based on the OpenTelemetry metric resource attributes. You can use survey mode to build external automated instrumentation solutions. For example, you can use the `survey_info` metric to list available instrumentation targets and choose which ones to instrument.
 
 Configure the `survey` section exactly like the `instrument` section. For more details, see the [discovery services section](#discovery-services) of this document.
+
+### Retain survey information after an instance leaves discovery
+
+Prometheus and OTLP report `survey_info` with value `1` and
+`survey_state="present"` while at least one process is observed for the
+service instance. Set `discovery.survey_retention` to keep the last observed
+attributes with `survey_state="recently_absent"` after its last process leaves
+survey discovery. This can happen when a process exits or replaces its
+executable and no longer matches the survey selection. The series expires after
+the configured duration. A process observed again for the same instance
+restores `present` immediately.
+
+```yaml
+discovery:
+  survey:
+    - exe_path: "/opt/worker"
+  survey_retention: 5m
+```
+
+The equivalent environment variable is `BEYLA_DISCOVERY_SURVEY_RETENTION`.
+The default is `0s`, which removes the series immediately after its last process
+leaves survey discovery. The duration is independent of exporter metric TTLs.
+Each exporter retains the three most recently absent instances per service name
+and namespace, up to 10,000 absent instances total. When a limit is reached, the
+oldest absence within that limit is evicted first.
+
+In Kubernetes, a container restart within the same pod can restore `present`
+for the same instance. A pod created with the same name and a new pod UID has
+its own lifecycle. The state reflects observed processes. Containers whose
+processes were never observed have no survey series. Outside Kubernetes, the
+default instance ID includes the PID, so a restart with a new PID can appear as
+a new instance alongside the retained old instance. An absence that starts and
+ends between scrapes or exports can go unobserved.
 
 ### Survey only applications with sockets
 

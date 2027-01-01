@@ -3,6 +3,7 @@ package beyla
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -85,4 +86,26 @@ discovery:
 		cfg.Discovery.Survey = servicesextra.SurveyDefinitionCriteria{{SocketApps: servicesextra.SocketAppSelector{Enabled: true}}}
 		assert.NotPanics(t, func() { cfg.AsOBI() })
 	})
+}
+
+func TestSurveyRetentionConfig(t *testing.T) {
+	cfg, err := loadConfigFile(nil, map[string]string{})
+	require.NoError(t, err)
+	require.Zero(t, cfg.Discovery.SurveyRetention)
+
+	const yaml = "discovery:\n  survey_retention: 30s\n"
+	cfg, err = loadConfigFile(strings.NewReader(yaml), map[string]string{})
+	require.NoError(t, err)
+	require.Equal(t, 30*time.Second, cfg.Discovery.SurveyRetention)
+
+	cfg, err = loadConfigFile(strings.NewReader(yaml), map[string]string{
+		"BEYLA_DISCOVERY_SURVEY_RETENTION": "2m",
+	})
+	require.NoError(t, err)
+	require.Equal(t, 2*time.Minute, cfg.Discovery.SurveyRetention)
+	overrideFromOBI(cfg, cfg.AsOBI())
+	require.Equal(t, 2*time.Minute, cfg.Discovery.SurveyRetention)
+
+	cfg.Discovery.SurveyRetention = -time.Second
+	require.ErrorContains(t, cfg.Validate(), "discovery.survey_retention must be non-negative")
 }

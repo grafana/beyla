@@ -40,6 +40,7 @@ func overrideFromOBI(dst *Config, c *obi.Config) {
 		".Grafana":                         cfgutil.SkipConversion,
 		".Topology":                        cfgutil.SkipConversion,
 		".Discovery.Survey":                cfgutil.SkipConversion,
+		".Discovery.SurveyRetention":       cfgutil.SkipConversion,
 		".Discovery.InstrumentAllLocal":    cfgutil.SkipConversion,
 		".Injector":                        cfgutil.SkipConversion,
 		".Attributes.SanitizeSQLQueryText": cfgutil.SkipConversion,

@@ -228,8 +228,8 @@ func (pf *ProcessFinder) connectSurveySubPipeline(ctx context.Context, swi *swar
 		surveyEvents = hostEvents
 	}
 
-	swi.Add(otel.SurveyInfoMetrics(pf.ctxInfo, &pf.cfg.OTELMetrics, surveyEvents),
+	swi.Add(otel.SurveyInfoMetrics(pf.ctxInfo, &pf.cfg.OTELMetrics, pf.cfg.Discovery.SurveyRetention, surveyEvents),
 		swarm.WithID("SurveyInfoMetrics"))
-	swi.Add(prom.SurveyPrometheusEndpoint(ctx, pf.ctxInfo, &pf.cfg.Prometheus, surveyEvents),
+	swi.Add(prom.SurveyPrometheusEndpoint(ctx, pf.ctxInfo, &pf.cfg.Prometheus, pf.cfg.Discovery.SurveyRetention, surveyEvents),
 		swarm.WithID("SurveyPrometheusEndpoint"))
 }
